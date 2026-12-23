@@ -1,0 +1,121 @@
+// 半导体城 · 公共小工具：材质、方块、圆柱、树、绿篱、围墙、文字贴图
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+export const C = {
+  bg: 0xf4f2ee, ground: 0xe9e5dd, plot: 0xf3f0ea, road: 0xd9d4ca, walk: 0xeeeae3, line: 0xb09673,
+  grass: 0xd5dcc6, hedge: 0xb9c6a4, tree: 0xadbd99, trunk: 0x9c8a74,
+  white: 0xf8f7f4, wall: 0xf2efe9, wallDark: 0xe2ddd4, tan: 0xb09673, tanLight: 0xd9cbb5, tanPale: 0xeee5d8,
+  red: 0xb22e29, dark: 0x313131, glass: 0xd8e2e5, metal: 0xc9cdd0, steel: 0x9aa1a6, gold: 0xc8a457,
+  silicon: 0x8d96a3, wafer: 0xa9b3be, copper: 0xc07a4a, substrate: 0xcbb994, die: 0x4a4f57, mold: 0x3c3c3c,
+};
+export const FONT = '"Microsoft YaHei","微软雅黑","PingFang SC","Hiragino Sans GB","Noto Sans SC",sans-serif';
+
+const cache = {};
+export function mat(color, o = {}) {
+  const key = color + JSON.stringify(o);
+  return cache[key] || (cache[key] = new THREE.MeshStandardMaterial({ color, roughness: 0.78, metalness: 0.02, ...o }));
+}
+export function box(w, h, d, color, x = 0, y = 0, z = 0, o = {}) {
+  const g = o.r ? new RoundedBoxGeometry(w, h, d, 2, Math.min(o.r, w / 2, h / 2, d / 2)) : new THREE.BoxGeometry(w, h, d);
+  const m = new THREE.Mesh(g, o.material || mat(color, o.m));
+  m.position.set(x, y + h / 2, z);
+  m.castShadow = o.cast !== false; m.receiveShadow = true;
+  return m;
+}
+export function cyl(rt, rb, h, color, x = 0, y = 0, z = 0, o = {}) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, o.seg || 24), o.material || mat(color, o.m));
+  m.position.set(x, y + h / 2, z);
+  m.castShadow = o.cast !== false; m.receiveShadow = true;
+  return m;
+}
+export function tree(x, z, s = 1) {
+  const g = new THREE.Group();
+  g.add(cyl(0.12 * s, 0.16 * s, 0.9 * s, C.trunk, 0, 0, 0, { seg: 8 }));
+  const top = new THREE.Mesh(new THREE.IcosahedronGeometry(0.75 * s, 0), mat(C.tree, { flatShading: true }));
+  top.position.y = 1.35 * s; top.castShadow = true;
+  g.add(top);
+  g.position.set(x, 0, z);
+  return g;
+}
+// 文字贴图（平放在地上或贴在墙上）
+export function textPlane(text, w, h, o = {}) {
+  const px = 64, cw = Math.round(w * px), ch = Math.round(h * px);
+  const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+  const g = cv.getContext('2d');
+  if (o.bg) { g.fillStyle = o.bg; g.fillRect(0, 0, cw, ch); }
+  g.fillStyle = o.color || '#313131';
+  g.font = `${o.weight || 700} ${Math.round(ch * (o.size || 0.62))}px ${FONT}`;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, cw / 2, ch / 2 + 2);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: !o.bg, depthWrite: !!o.bg }));
+  return m;
+}
+// 小区地块：抬高的地坪 + 一圈矮墙和绿篱，留出路口（gaps: [{side:'w'|'e'|'n'|'s', at, w}]）
+export function plotFrame(w, d, gaps = [], tint = C.plot) {
+  const g = new THREE.Group();
+  const base = box(w, 0.16, d, tint, 0, 0, 0, { cast: false });
+  g.add(base);
+  const edge = box(w + 0.3, 0.06, d + 0.3, C.tan, 0, 0, 0, { cast: false });
+  g.add(edge);
+  const sides = {
+    n: { len: w, pos: (t) => [t, -d / 2], rot: 0 },
+    s: { len: w, pos: (t) => [t, d / 2], rot: 0 },
+    w: { len: d, pos: (t) => [-w / 2, t], rot: Math.PI / 2 },
+    e: { len: d, pos: (t) => [w / 2, t], rot: Math.PI / 2 },
+  };
+  for (const [k, s] of Object.entries(sides)) {
+    const holes = gaps.filter((p) => p.side === k).map((p) => [p.at - p.w / 2, p.at + p.w / 2]).sort((a, b) => a[0] - b[0]);
+    let cur = -s.len / 2;
+    const segs = [];
+    for (const [a, b] of holes) { if (a > cur) segs.push([cur, a]); cur = Math.max(cur, b); }
+    if (cur < s.len / 2) segs.push([cur, s.len / 2]);
+    for (const [a, b] of segs) {
+      const L = b - a; if (L < 0.4) continue;
+      const mid = (a + b) / 2; const [x, z] = s.pos(mid);
+      const wall = box(L, 0.55, 0.28, C.wall, 0, 0.16, 0, { r: 0.05 });
+      const cap = box(L, 0.06, 0.34, C.tan, 0, 0.71, 0, { cast: false });
+      const hedge = box(L, 0.75, 0.55, C.hedge, 0, 0.16, k === 'n' || k === 'w' ? 0.6 : -0.6, { r: 0.2, m: { roughness: 1 } });
+      const seg = new THREE.Group(); seg.add(wall, cap, hedge);
+      seg.position.set(x, 0, z); seg.rotation.y = s.rot;
+      g.add(seg);
+    }
+    // 路口两侧门柱
+    for (const [a, b] of holes) for (const t of [a, b]) {
+      const [x, z] = s.pos(t);
+      const p = box(0.6, 1.6, 0.6, C.white, x, 0.16, z, { r: 0.08 });
+      g.add(p);
+      g.add(box(0.66, 0.12, 0.66, C.tan, x, 1.76, z, { cast: false }));
+    }
+  }
+  return g;
+}
+// 路：从 (x0,z0) 到 (x1,z1) 的直路（只支持水平或竖直），带中线
+export function road(x0, z0, x1, z1, w = 6) {
+  const g = new THREE.Group();
+  const horiz = Math.abs(z1 - z0) < 1e-6;
+  const L = horiz ? Math.abs(x1 - x0) : Math.abs(z1 - z0);
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const r = box(horiz ? L : w, 0.05, horiz ? w : L, C.road, cx, 0.01, cz, { cast: false });
+  g.add(r);
+  for (const side of [-1, 1]) {
+    const off = side * (w / 2 + 0.6);
+    g.add(box(horiz ? L : 1.2, 0.08, horiz ? 1.2 : L, C.walk, horiz ? cx : cx + off, 0.01, horiz ? cz + off : cz, { cast: false }));
+  }
+  const n = Math.floor(L / 3);
+  const dash = new THREE.InstancedMesh(new THREE.BoxGeometry(horiz ? 1.4 : 0.14, 0.02, horiz ? 0.14 : 1.4), mat(C.line), n);
+  const m4 = new THREE.Matrix4();
+  for (let i = 0; i < n; i++) {
+    const t = -L / 2 + 1.5 + i * 3;
+    m4.setPosition(horiz ? cx + t : cx, 0.07, horiz ? cz : cz + t);
+    dash.setMatrixAt(i, m4);
+  }
+  g.add(dash);
+  return g;
+}
+export function tagAll(obj, station) {
+  obj.traverse((o) => { if (o.isMesh) o.userData.cityStation = station; });
+  return obj;
+}

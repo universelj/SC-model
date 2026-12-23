@@ -1,0 +1,136 @@
+// 晶圆制造小区：按产品线分成几座晶圆厂（先进逻辑、成熟逻辑、DRAM、3D NAND、特色工艺、化合物半导体）
+// 讲解里带数字的段落沿用 districts/fab/fab-data.js（每个数字都有来源）；新加的产品线文字只写公认事实，不写没核实的数字。
+import * as THREE from 'three';
+import { STATIONS as FAB, SOURCES } from '../../districts/fab/fab-data.js';
+import { C, box, cyl, mat, textPlane, tagAll, tree } from './kit.js';
+
+export const info = {
+  id: 'fab', tier: '中游', name: '晶圆制造小区', tagline: '芯片在这里被“印”出来',
+  plot: { x: 0, z: 0, w: 66, d: 46 },
+  gaps: [{ side: 'w', at: 0, w: 8 }, { side: 'e', at: 0, w: 8 }, { side: 'n', at: 0, w: 8 }, { side: 's', at: 0, w: 8 }],
+  oldPage: '../districts/fab/',
+};
+
+const get = (id) => FAB.find((s) => s.id === id) || {};
+const rowsOf = (s) => [...(s.blocks || []), ...(s.investor ? [['投资人看什么', s.investor]] : [])];
+
+// 一座晶圆厂：主厂房 + 棕金腰线 + 屋顶空调机组 + 排气烟囱 + 屋顶晶圆尺寸标志
+function fabBuilding({ w, d, h, wafer = 12, label, accent = C.tan }) {
+  const g = new THREE.Group();
+  g.add(box(w, h, d, C.white, 0, 0, 0, { r: 0.18 }));
+  g.add(box(w + 0.06, 0.4, d + 0.06, accent, 0, h * 0.62, 0, { cast: false }));
+  // 玻璃门厅（朝南）
+  g.add(box(w * 0.32, h * 0.45, 1.4, C.glass, -w * 0.22, 0, d / 2 + 0.5, { m: { roughness: 0.15, metalness: 0.3, transparent: true, opacity: 0.85 } }));
+  g.add(box(w * 0.34, 0.2, 1.6, C.tan, -w * 0.22, h * 0.45, d / 2 + 0.5, { cast: false }));
+  // 屋顶机组
+  const nx = Math.max(2, Math.floor(w / 4)), nz = Math.max(1, Math.floor(d / 5));
+  for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
+    if (i === nx - 1 && k === 0) continue;
+    g.add(box(1.8, 0.7, 1.6, C.wallDark, -w / 2 + 2 + i * ((w - 4) / Math.max(1, nx - 1)), h, -d / 2 + 2.2 + k * ((d - 4.4) / Math.max(1, nz - 1 || 1)), { r: 0.08 }));
+  }
+  for (const s of [-1, 1]) g.add(cyl(0.35, 0.4, 3.2, C.metal, w / 2 - 1.2, h, s * (d / 2 - 1.4), { seg: 12 }));
+  // 屋顶的晶圆标志：12 英寸大、8 英寸小、6 英寸更小
+  const r = wafer === 12 ? 2.1 : wafer === 8 ? 1.45 : 1.1;
+  const disc = cyl(r, r, 0.12, C.wafer, w / 2 - r - 1.4, h + 0.05, -d / 2 + r + 0.9, { m: { metalness: 0.6, roughness: 0.25 }, seg: 40 });
+  g.add(disc);
+  g.add(cyl(r * 0.92, r * 0.92, 0.02, C.tanLight, w / 2 - r - 1.4, h + 0.17, -d / 2 + r + 0.9, { seg: 40, cast: false }));
+  const t = textPlane(label, Math.min(w * 0.8, label.length * 1.05 + 1), 1.0, { bg: '#ffffff' });
+  t.position.set(w * 0.12, h * 0.8, d / 2 + 0.02);
+  g.add(t);
+  return g;
+}
+
+export function build() {
+  const group = new THREE.Group();
+  const add = (o) => (group.add(o), o);
+  // 内部十字路
+  add(box(66, 0.05, 6, C.road, 0, 0.16, 0, { cast: false }));
+  add(box(6, 0.05, 46, C.road, 0, 0.16, 0, { cast: false }));
+  const plaza = cyl(5.2, 5.2, 0.08, C.tanPale, 0, 0.17, 0, { seg: 48, cast: false });
+  add(plaza);
+  // 中心广场：一片巨大的晶圆雕塑（展示一片晶圆上几百颗芯片）
+  const sculpt = new THREE.Group();
+  const w = cyl(2.6, 2.6, 0.14, C.wafer, 0, 0, 0, { m: { metalness: 0.65, roughness: 0.2 }, seg: 64 });
+  sculpt.add(w);
+  const grid = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 0.03, 0.34), mat(C.tan), 200);
+  let n = 0; const m4 = new THREE.Matrix4();
+  for (let i = -6; i <= 6; i++) for (let k = -6; k <= 6; k++) {
+    const x = i * 0.38, z = k * 0.38;
+    if (Math.hypot(x, z) < 2.3) { m4.setPosition(x, 0.15, z); grid.setMatrixAt(n++, m4); }
+  }
+  grid.count = n; sculpt.add(grid);
+  sculpt.rotation.x = -0.5; sculpt.position.set(0, 2.2, 0);
+  add(sculpt);
+  add(cyl(0.25, 0.4, 1.9, C.tan, 0, 0.16, 0.6, { seg: 12 }));
+  tagAll(sculpt, 'overview');
+
+  const B = (opts, x, z, id) => { const b = fabBuilding(opts); b.position.set(x, 0.16, z); tagAll(b, id); return add(b); };
+  B({ w: 24, d: 14, h: 6.5, wafer: 12, label: '先进逻辑 12英寸' }, -16.5, -12.5, 'adv');
+  B({ w: 22, d: 14, h: 5.2, wafer: 12, label: '成熟逻辑 12英寸' }, 17, -12.5, 'mature');
+  B({ w: 13, d: 12, h: 5.6, wafer: 12, label: 'DRAM' }, -23.5, 13, 'dram');
+  B({ w: 13, d: 12, h: 6.2, wafer: 12, label: '3D NAND' }, -9, 13, 'nand');
+  B({ w: 13, d: 12, h: 4.2, wafer: 8, label: '特色工艺 8英寸' }, 10.5, 13, 'special');
+  B({ w: 9, d: 10, h: 3.6, wafer: 6, label: 'SiC/GaN' }, 25, 13.5, 'compound');
+
+  // 产品线的小记号：先进逻辑屋顶上的 EUV 光刻机（最贵的那台），NAND 一摞层，DRAM 一格格存储单元
+  const euv = new THREE.Group();
+  euv.add(box(4.2, 1.4, 2.2, C.white, 0, 0, 0, { r: 0.2 }));
+  euv.add(box(4.25, 0.25, 2.25, C.red, 0, 0.9, 0, { cast: false }));
+  euv.position.set(-21, 6.66, -14);
+  tagAll(euv, 'adv'); add(euv);
+  for (let i = 0; i < 9; i++) { const s = box(3.2, 0.16, 3.2, i % 2 ? C.tan : C.tanLight, -10.5, 6.36 + i * 0.2, 11.5, { cast: i === 8 }); tagAll(s, 'nand'); add(s); }
+  for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) { const c = box(0.6, 0.3, 0.6, (i + k) % 2 ? C.tan : C.die, -25.5 + i * 0.8, 5.76, 11 + k * 0.8); tagAll(c, 'dram'); add(c); }
+  // 厂务：变电站和纯水罐
+  for (let i = 0; i < 3; i++) add(cyl(0.9, 0.9, 2.8, C.white, 16 + i * 2.2, 0.16, -4.3, { seg: 20 }));
+  // 树
+  for (const [x, z] of [[-30, -4], [-26, -4], [-30, 4], [-4.5, -20], [4.5, -20], [-4.5, 21], [4.5, 21], [30, 4.5], [30, -4.5], [-14, 4], [14, 4]]) add(tree(x, z, 1.1));
+
+  const ov = get('overview'), stock = get('stocker'), litho = get('litho'), metro = get('metro'), loop = get('loop');
+  const stations = [
+    { id: 'overview', no: '00', name: '晶圆制造小区总览', tag: '先看全局', lead: ov.lead,
+      rows: [['打个比方', (ov.blocks || [])[0]?.[1]], ['正式名称', (ov.blocks || [])[1]?.[1]],
+        ['怎么逛', '小区按产品线分成六座晶圆厂：北边两座做逻辑芯片（先进、成熟），南边是存储（DRAM、3D NAND）、特色工艺和化合物半导体。厂房里面的机器在北边的设备园区，原料在南边的材料园区。'],
+        ['投资人看什么', ov.investor]].filter((r) => r[1]),
+      focus: [0, 0, 1], dist: 60, dir: [0, 0.95, 0.8] },
+    { id: 'adv', no: '01', name: '先进逻辑晶圆厂', tag: '产品线 · 7nm 及以下', lead: '做手机 SoC、电脑 CPU、GPU 和 AI 芯片的地方，全是 12 英寸晶圆。屋顶那台带红边的白色机器代表 EUV 光刻机，先进工艺离不开它。',
+      rows: [...(litho.blocks || []).filter((b) => ['制程节点', '真实数据'].includes(b[0])),
+        ['晶体管结构', '早年是平面晶体管；从 16/14nm 起改用鳍式（FinFET），晶体管像竖起来的鱼鳍；2nm 一代开始换成环绕栅极（GAA），控制电流更精准。'],
+        ['谁在做', '全球能量产最先进工艺的只有台积电、三星、英特尔几家。国内中芯国际在追赶，但先进光刻设备受出口管制限制。'],
+        ['投资人看什么', litho.investor]].filter((r) => r[1]),
+      focus: [-16.5, 3, -12], dist: 30, dir: [0.2, 0.7, 1] },
+    { id: 'mature', no: '02', name: '成熟逻辑晶圆厂', tag: '产品线 · 28nm 及以上', lead: '大部分芯片其实不需要最先进的工艺：单片机、显示驱动、电源管理、图像传感器、物联网芯片，多在 28nm 及以上的成熟工艺生产。',
+      rows: [['做什么', '单片机（MCU）、显示驱动、电源管理、射频、图像传感器等，用在家电、汽车、工业设备。'],
+        ['谁在做', '台积电、联电、格芯、中芯国际、华虹、晶合集成等。'],
+        ['特点', '设备多已折旧完，成本低、需求稳；但国内近年扩产多，要留意价格竞争。'],
+        ['投资人看什么', '看产能利用率、平均售价走势和客户结构。成熟工艺比的是成本和稳定交付，不是工艺有多先进。']],
+      focus: [17, 2.6, -12], dist: 28, dir: [0.2, 0.7, 1] },
+    { id: 'dram', no: '03', name: 'DRAM 内存晶圆厂', tag: '产品线 · 存储', lead: 'DRAM 就是内存：电脑、手机运行程序时临时放数据的地方，断电就清空。屋顶一格一格的方块代表存储单元。',
+      rows: [['怎么做', '每个存储单元由一个晶体管加一个电容组成，靠电容里有没有电荷记 0 和 1。工艺特点是要把电容做得又深又窄。'],
+        ['HBM', 'AI 服务器里贴在 GPU 旁边的“高带宽内存”，是把多层 DRAM 芯片叠起来做成的，封测小区的 3D 堆叠展台有讲。'],
+        ['谁在做', '三星、SK 海力士、美光三家占全球绝大部分；国内是长鑫存储。存储大厂一般自己设计、自己制造（IDM）。'],
+        ['投资人看什么', '存储是典型的强周期行业：缺货时价格猛涨，过剩时大跌。看扩产节奏和价格周期所处位置。']],
+      focus: [-23.5, 2.8, 13], dist: 24, dir: [-0.1, 0.75, 1] },
+    { id: 'nand', no: '04', name: '3D NAND 闪存晶圆厂', tag: '产品线 · 存储', lead: 'NAND 闪存是“仓库”：固态硬盘、手机存储都是它，断电数据也不丢。屋顶那一摞薄片，代表它把存储单元一层层往上叠。',
+      rows: [['怎么做', '平面做不下了就往上盖楼：把存储单元一层层竖着叠起来，所以叫 3D NAND。叠的层数是各家比拼的重点，已经叠到两百多层以上。'],
+        ['工艺特点', '要在很厚的叠层里打又深又直的孔，刻蚀和薄膜沉积设备用得特别多。'],
+        ['谁在做', '三星、SK 海力士、铠侠、美光、闪迪等；国内是长江存储。'],
+        ['投资人看什么', '和 DRAM 一样周期性强；层数和单位成本决定竞争力。']],
+      focus: [-9, 3.2, 13], dist: 24, dir: [0.1, 0.75, 1] },
+    { id: 'special', no: '05', name: '特色工艺晶圆厂', tag: '产品线 · 8 英寸为主', lead: '功率、模拟、传感器这些芯片比的不是“线有多细”，而是耐高压、低噪声、能感光等特殊本领，所以叫特色工艺，很多用 8 英寸晶圆。',
+      rows: [['做什么', '功率器件（IGBT、MOSFET）、电源管理与模拟（BCD 工艺）、MEMS 传感器、图像传感器、射频等。'],
+        ...(stock.blocks || []).filter((b) => ['正式名称', '现状'].includes(b[0])).map(([k, v]) => [k === '正式名称' ? '晶圆尺寸' : '8 英寸还在用吗', v]),
+        ['谁在做', '海外：世界先进、高塔半导体，以及英飞凌、意法这类自己有厂的 IDM；国内：华虹、华润微、士兰微、中芯集成、粤芯等。'],
+        ['投资人看什么', stock.investor]].filter((r) => r[1]),
+      focus: [10.5, 2, 13], dist: 24, dir: [0, 0.75, 1] },
+    { id: 'compound', no: '06', name: '化合物半导体产线', tag: '产品线 · 碳化硅 / 氮化镓', lead: '不用硅，改用碳化硅（SiC）、氮化镓（GaN）这类“化合物”材料做芯片，更耐高压、高温，开关更快。晶圆小一些，主流是 6 英寸，正往 8 英寸走。',
+      rows: [['用在哪', '碳化硅：电动车的主驱逆变器、充电桩、光伏逆变器。氮化镓：手机快充、5G 基站射频、数据中心电源。'],
+        ['难点', '衬底（晶圆本身）难长、贵，是成本大头；良率爬坡慢。'],
+        ['谁在做', '海外：Wolfspeed、英飞凌、意法、安森美、罗姆；国内：天岳先进、天科合达（衬底），三安光电、斯达半导等。'],
+        ['投资人看什么', '看衬底自给能力、车规认证进度和电动车需求；扩产快的赛道要防价格战。']],
+      focus: [25, 1.8, 13.5], dist: 20, dir: [0.2, 0.75, 1] },
+    { id: 'yield', no: '07', name: '良率与生产周期', tag: '所有产线都看', lead: metro.lead,
+      rows: [...(metro.blocks || []), ...(loop.blocks || []).filter((b) => b[0] !== '看屏幕左上角'), ['投资人看什么', metro.investor]].filter((r) => r[1]),
+      focus: [0, 2, 0], dist: 16, dir: [0.4, 0.8, 1] },
+  ];
+  return { group, stations, sources: SOURCES, update(t) { sculpt.rotation.y = t * 0.25; } };
+}
