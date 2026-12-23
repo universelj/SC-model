@@ -29,7 +29,7 @@ export function build() {
     const dir = st.view.clone().normalize();
     stations.push({
       id: m.id, no: m.no, name: m.name, tag: m.tag, lead: m.oneLine,
-      rows: [['是什么', m.what], ['送到哪', m.feeds], ['市场规模', m.market], ['国产化', m.local], ['全球龙头', m.leaders], ['国内代表', m.china], ['机会', m.upside], ['风险', m.risk]].filter((r) => r[1]),
+      rows: [['是什么', m.what], ['主要品种', m.kinds], ['送到哪', m.feeds], ['市场规模', m.market], ['国产化', m.local], ['全球龙头', m.leaders], ['国内代表', m.china], ['机会', m.upside], ['风险', m.risk], ['本类出处', (m.sources || []).join('；')]].filter((r) => r[1]),
       focus: [f.x, 1, f.z], dist: 20, dir: [dir.x, Math.max(dir.y, 0.55), dir.z],
     });
   }

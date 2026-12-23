@@ -1,5 +1,6 @@
 // 封装测试小区（重做）：北边一条传统封装产线（逐台机器），南边五座先进封装展台（倒装、晶圆级、2.5D、3D/HBM、SiP）
 // 讲解沿用 districts/packaging/data/stations.js 的文字；新增的倒装、晶圆级封装、SiP 只写公认事实，不写没核实的数字。
+// 页面上出现的数字都在下面 SOURCES 里有出处。
 import * as THREE from 'three';
 import '../../districts/packaging/data/stations.js';
 import { C, box, cyl, mat, textPlane, tagAll, tree } from './kit.js';
@@ -11,10 +12,25 @@ export const info = {
   oldPage: '../districts/packaging/',
 };
 
+const SOURCES = [
+  '证券之星：长电科技：低毛利困境待解，加码先进封装隐忧尚存（2026-07-12，2025 年主营业务毛利率 13.95%）',
+  '日月光投控：2025 年第四季及全年未经审计合并财务结果（2026-02-05，2025 年合并毛利率 17.7%）',
+  'TrendForce：台积电 CoWoS 供需缺口有望在 2026 年底收窄，转引台湾《经济日报》（2026-06-15）',
+  'TrendForce：业界考虑把 HBM 厚度标准放宽到 825～900 微米（2026-03-06，HBM3E 为止标准 720 微米）',
+  'EE Times Japan：SK 海力士“业界首家”量产 12 层 HBM3E，与 8 层产品同厚、容量增 50%（2024-09-27）',
+  '台积电 3DFabric 官网：CoWoS-S / CoWoS-R / CoWoS-L 技术介绍（2026-12 查阅）',
+  '台积电官网：HPC 晶圆级系统整合（SoIC）介绍（2026-12 查阅）',
+  'AnandTech：TSMC’s 3D Stacked SoIC Packaging Making Quick Progress（2024-05-31）',
+  'IT之家：长电科技 XDFOI Chiplet 高密度多维异构集成系列工艺实现稳定量产（2023-01-05）',
+  '证券之星：通富微电在投资者互动平台介绍 VISIONS 平台（2026-09-12）',
+  '迪思科（DISCO）官网：DAD3351 划片机规格（主轴最高 60,000 转/分钟，2026-12 查阅）',
+  '维基百科：Wafer backgrinding（晶圆背面研磨）词条（晶圆约 750 微米，常见减薄到 50～75 微米，2026-12 查阅）',
+];
+
 const EXTRA = {
   fc: {
     name: '倒装封装（FC）', sub: '把芯片翻过来，用一排小凸点“按”在基板上',
-    oneLine: '芯片正面朝下，用成百上千个微小的焊料凸点直接接到封装基板上，取代一根根引线。',
+    oneLine: '芯片正面朝下，用一大片微小的焊料凸点直接接到封装基板上，取代一根根引线。',
     analogy: '打线像用电线把台灯接到插座；倒装像把插头直接插进插座，路更短、接口更多。',
     points: ['展台上芯片悬在基板上方，就是为了让你看清下面那排小凸点（Bump）。', '凸点在晶圆阶段就做好（凸块工艺），再切割、翻转、贴到基板上，最后在缝隙里灌“底部填充胶”加固。', '电脑 CPU、显卡、手机处理器大多用倒装，常见形式叫 FC-BGA、FC-CSP。'],
     money: '倒装离不开高端封装基板（ABF 载板），基板是这类封装里最贵的材料之一。',
@@ -141,7 +157,7 @@ function hero(kind) {
     g.add(box(2.4, 0.06, 2.4, C.tanLight, 0, 0.6, 0, { cast: false }));
     const die = new THREE.Group();
     balls(2.2, 2.2, 0.22, 0.0, 0.07, C.metal, die);
-    die.add(box(2.4, 0.4, 2.4, C.die, 0, 0.07, 0, { r: 0.03 }));
+    die.add(box(2.4, 0.4, 2.4, C.silicon, 0, 0.07, 0, { r: 0.03 }));
     die.position.y = 1.25; g.add(die);
     return { g, float: die, baseY: 1.25 };
   }
@@ -153,8 +169,8 @@ function hero(kind) {
     im.count = n; g.add(im);
     // 一颗放大拎出来：芯片 + 扇出的铜线 + 焊球
     const one = new THREE.Group();
-    one.add(box(1.0, 0.2, 1.0, C.die, 0, 0, 0));
-    one.add(box(2.0, 0.08, 2.0, C.mold, 0, 0.2, 0, { cast: false }));
+    one.add(box(1.0, 0.2, 1.0, C.silicon, 0, 0, 0));
+    one.add(box(2.0, 0.08, 2.0, C.tanLight, 0, 0.2, 0, { cast: false }));
     for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; const l = box(0.9, 0.02, 0.06, C.copper, Math.cos(a) * 0.55, 0.29, Math.sin(a) * 0.55, { cast: false }); l.rotation.y = -a; one.add(l); }
     balls(1.8, 1.8, 0.36, 0.38, 0.09, C.metal, one);
     one.position.set(1.4, 2.0, 1.2); g.add(one);
@@ -163,30 +179,30 @@ function hero(kind) {
   if (kind === 'cowos') {
     g.add(box(5.6, 0.3, 4.6, C.substrate, 0, 0.15, 0, { r: 0.04 }));
     const up = new THREE.Group();
-    up.add(box(4.6, 0.16, 3.4, C.silicon, 0, 0, 0, { m: { metalness: 0.4, roughness: 0.35 } }));
-    up.add(box(1.9, 0.45, 2.6, C.die, 0, 0.16, 0, { r: 0.03 }));
+    up.add(box(4.6, 0.16, 3.4, C.wafer, 0, 0, 0, { m: { metalness: 0.4, roughness: 0.35 } }));
+    up.add(box(1.9, 0.45, 2.6, C.silicon, 0, 0.16, 0, { r: 0.03 }));
     up.add(box(1.5, 0.02, 2.2, C.tan, 0, 0.62, 0, { cast: false }));
-    for (const x of [-1.55, 1.55]) for (const z of [-0.95, 0, 0.95]) for (let i = 0; i < 8; i++) up.add(box(0.75, 0.055, 0.8, i % 2 ? C.silicon : C.die, x, 0.16 + i * 0.058, z, { cast: i === 7 }));
+    for (const x of [-1.55, 1.55]) for (const z of [-0.95, 0, 0.95]) for (let i = 0; i < 8; i++) up.add(box(0.75, 0.055, 0.8, i % 2 ? C.tanLight : C.silicon, x, 0.16 + i * 0.058, z, { cast: i === 7 }));
     up.position.y = 0.95; g.add(up);
     return { g, float: up, baseY: 0.95 };
   }
   if (kind === 'hbm') {
     g.add(box(3.6, 0.3, 3.0, C.substrate, 0, 0.15, 0, { r: 0.04 }));
-    g.add(box(3.0, 0.3, 2.5, C.die, 0, 0.45, 0));
+    g.add(box(3.0, 0.3, 2.5, C.silicon, 0, 0.45, 0));
     const stack = new THREE.Group();
     for (let i = 0; i < 12; i++) {
-      stack.add(box(2.4, 0.14, 2.0, C.die, 0, i * 0.24, 0, { cast: i === 11 }));
+      stack.add(box(2.4, 0.14, 2.0, i % 2 ? C.silicon : C.wafer, 0, i * 0.24, 0, { cast: i === 11 }));
       stack.add(box(2.36, 0.1, 1.96, C.tanLight, 0, i * 0.24 + 0.14, 0, { cast: false }));
     }
     for (const x of [-0.7, -0.35, 0, 0.35, 0.7]) stack.add(cyl(0.04, 0.04, 12 * 0.24, C.copper, x, 0, 1.02, { seg: 8, cast: false, m: { metalness: 0.7, roughness: 0.3 } }));
     stack.position.y = 0.75; g.add(stack);
-    const top = box(2.4, 0.14, 2.0, C.die, 0, 0, 0); top.position.y = 4.4; g.add(top);
+    const top = box(2.4, 0.14, 2.0, C.wafer, 0, 0, 0); top.position.y = 4.4; g.add(top);
     for (let i = -3; i <= 3; i++) for (let k = -2; k <= 2; k++) g.add(cyl(0.06, 0.06, 0.04, C.copper, i * 0.3, 4.36, k * 0.3, { seg: 8, cast: false }));
     return { g, float: top, baseY: 4.4 };
   }
   if (kind === 'sip') {
     g.add(box(5, 0.22, 4, C.substrate, 0, 0.2, 0, { r: 0.04 }));
-    const parts = [[1.4, 0.3, 1.4, C.die, -1.2, -0.6], [1.0, 0.25, 0.8, C.die, 0.6, -0.9], [0.8, 0.2, 0.8, C.mold, 1.6, 0.6], [0.5, 0.3, 0.3, C.tan, 0.1, 0.8], [0.5, 0.3, 0.3, C.tan, 0.7, 0.8], [0.3, 0.2, 0.2, C.metal, -0.4, 1.2], [0.3, 0.2, 0.2, C.metal, -0.8, 1.2], [1.2, 0.08, 0.3, C.copper, -1.3, 1.4]];
+    const parts = [[1.4, 0.3, 1.4, C.silicon, -1.2, -0.6], [1.0, 0.25, 0.8, C.wafer, 0.6, -0.9], [0.8, 0.2, 0.8, C.mold, 1.6, 0.6], [0.5, 0.3, 0.3, C.tan, 0.1, 0.8], [0.5, 0.3, 0.3, C.tan, 0.7, 0.8], [0.3, 0.2, 0.2, C.metal, -0.4, 1.2], [0.3, 0.2, 0.2, C.metal, -0.8, 1.2], [1.2, 0.08, 0.3, C.copper, -1.3, 1.4]];
     for (const [w, h, d, c, x, z] of parts) g.add(box(w, h, d, c, x, 0.42, z));
     const shield = box(2.6, 0.6, 2.0, C.metal, 1.0, 0, 0, { m: { metalness: 0.7, roughness: 0.35, transparent: true, opacity: 0.55 } });
     shield.position.set(-1.0, 2.0, 0.2);
@@ -214,7 +230,7 @@ export function build() {
   hall.add(box(52, 0.5, 0.06, C.glass, 0, 0.9, 6.5, { cast: false, m: { transparent: true, opacity: 0.5, roughness: 0.1 } }));
   // 传送带
   hall.add(box(48, 0.5, 0.7, C.wallDark, 0, 0, 2.8, { r: 0.05 }));
-  hall.add(box(48, 0.04, 0.6, C.dark, 0, 0.5, 2.8, { cast: false }));
+  hall.add(box(48, 0.04, 0.6, C.tanLight, 0, 0.5, 2.8, { cast: false }));
   const trays = [];
   for (let i = 0; i < 10; i++) { const t = box(0.6, 0.08, 0.45, C.tan, 0, 0.54, 2.8); hall.add(t); trays.push(t); }
   const sign = textPlane('传统封装产线：晶圆进 → 芯片出', 16, 1.2, { bg: '#ffffff', color: '#8a7354' });
@@ -259,14 +275,16 @@ export function build() {
   const rowsOf = (s) => [
     ['打个比方', s.analogy], ['要点', (s.points || []).filter((p) => !p.includes('待核实')).join(' ')],
     ['投资视角', s.money], ['主要设备和材料', s.gear], ['代表公司', s.players],
-  ].filter((r) => r[1]);
+    ...(s.extra || []),
+  ].filter((r) => r && r[1]);
   const order = ['incoming', 'thinning', 'dicing', 'attach', 'bonding', 'molding', 'final-test', 'fc', 'wlp', 'cowos', 'hbm', 'sip', 'shipping'];
   const stations = [{
     id: 'overview', no: '00', name: '封测小区总览', tag: '先看全局',
     lead: '晶圆厂交来的是一整片晶圆。封测要把它切成一颗颗芯片，装上“外壳”和引脚，再逐颗测试，合格的才出厂。',
     rows: [['怎么逛', '北边是一条传统封装产线，按顺序走 7 台机器：测试、减薄、切割、贴片、键合、塑封、成品测试。南边是先进封装展区，五座展台各讲一种产品线：倒装、晶圆级、2.5D、3D 堆叠、系统级封装。东北角是出货楼。'],
       ['传统和先进的区别', '传统封装用细线把芯片“缝”到底座上，便宜成熟；先进封装把芯片之间的连线做得更多、更短，AI 芯片离不开它。'],
-      ['投资人看什么', '封测代工（OSAT）是来料加工、赚加工费，重资产、毛利率通常不高；先进封装是增长最快、最值钱的部分，晶圆厂和封测厂都在抢。']],
+      ['投资人看什么', '封测代工（OSAT）像来料加工的“代工厂”，赚加工费，重资产，毛利率大多在一到两成（如长电科技 2025 年主营业务毛利率约 14%，证券之星 2026-07-12；日月光 2025 年合并毛利率 17.7%，日月光财报 2026-02-05）；先进封装是增长最快、最值钱的部分，晶圆厂和封测厂都在抢。'],
+      ['常见封装形式', '传统封装按“腿”怎么长分几种，从老到新：DIP 腿插进板子的孔；SOP 腿在两边、贴在板面上焊；QFN 不长腿，底下一圈焊盘；BGA 底部一整片小锡球；CSP 外壳和芯片差不多大。到第 06 站“塑封”细看。']],
     focus: [0, 0, 1], dist: 60, dir: [0, 0.95, 0.8],
   }];
   order.forEach((id, i) => {
@@ -292,5 +310,5 @@ export function build() {
     }
     for (const f of floats) f.float.position.y = f.baseY + Math.sin(t * 1.3) * 0.12;
   }
-  return { group, stations, sources: [], update };
+  return { group, stations, sources: SOURCES, update };
 }
