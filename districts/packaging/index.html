@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f2ee">
+<title>封测厂 3D 漫游 · 下游封装测试</title>
+<meta name="claude:search" content="一座可旋转缩放的 3D 封测厂小区，沿生产线依次展示来料晶圆与 CP 测试、减薄、切割、贴片、键合、塑封、FT 成品测试和出货八个工位，另有先进封装车间展示 2.5D CoWoS 与 HBM 3D 堆叠结构。点击设备或用上一站、下一站浏览，每站配有大白话说明、生活化比喻和投资看点。暖白底色配暖棕色强调，类似工厂沙盘或半导体科普导览。">
+<style>
+:root{color-scheme:light;--bg:#f4f2ee;--card:#fffdfa;--ink:#313131;--ink2:#6b6862;--line:#e0e0e0;--tan:#B09673;--tan2:#8f7756;--tan3:#efe7db;--red:#B22E29}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.6 "Microsoft YaHei","PingFang SC","Noto Sans SC","Hiragino Sans GB",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid var(--tan);outline-offset:2px}
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;touch-action:none}
+header{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 14px) 18px 10px;display:flex;align-items:flex-start;gap:12px;pointer-events:none}
+header .t{pointer-events:auto}
+header h1{margin:0;font-size:22px;line-height:1.15;font-weight:700}
+header p{margin:2px 0 0;color:var(--ink2);font-size:13px}
+header .sp{flex:1}
+.tool{pointer-events:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.chip{height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:rgba(255,253,250,.94);font-size:14px;display:inline-flex;align-items:center;gap:6px;backdrop-filter:blur(6px)}
+.chip:hover{border-color:var(--tan)}
+.chip.on{background:var(--tan);border-color:var(--tan);color:#fff}
+#nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 16px);display:flex;align-items:center;gap:8px;background:rgba(255,253,250,.96);border:1px solid var(--line);border-radius:30px;padding:6px;box-shadow:0 6px 24px rgba(60,50,35,.10);max-width:calc(100vw - 24px)}
+#nav .arrow{width:44px;height:44px;border-radius:22px;border:0;background:var(--tan3);font-size:22px;line-height:1;display:grid;place-items:center}
+#nav .arrow:hover{background:var(--tan);color:#fff}
+#nav .arrow:disabled{opacity:.35;cursor:default;background:var(--tan3);color:inherit}
+#nav .mid{padding:0 10px;text-align:center;min-width:150px}
+#nav .step{font-size:12px;color:var(--tan2)}
+#nav .nm{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+#play{height:44px;border-radius:22px;border:0;background:var(--tan);color:#fff;padding:0 16px;white-space:nowrap}
+#play.on{background:var(--red)}
+#hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 80px);color:var(--ink2);font-size:12px;background:rgba(244,242,238,.85);padding:3px 10px;border-radius:10px;pointer-events:none;transition:opacity .6s}
+#panel{position:fixed;right:16px;top:86px;bottom:96px;width:380px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 36px rgba(60,50,35,.10);display:flex;flex-direction:column;overflow:hidden;transition:transform .35s ease,opacity .35s}
+#panel.hide{transform:translateX(110%);opacity:0;pointer-events:none}
+#panel .hd{padding:16px 18px 12px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:flex-start}
+#panel .no{flex:none;width:42px;height:42px;border-radius:21px;background:var(--tan);color:#fff;font-weight:700;display:grid;place-items:center;font-size:16px}
+#panel .zone{font-size:12px;color:var(--tan2)}
+#panel h2{margin:0;font-size:20px;line-height:1.25}
+#panel .sub{margin:2px 0 0;color:var(--ink2);font-size:13px}
+#panel .x{margin-left:auto;flex:none;width:36px;height:36px;border-radius:18px;border:0;background:transparent;font-size:20px;color:var(--ink2)}
+#panel .bd{padding:14px 18px 18px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#panel .lead{font-size:16px;line-height:1.65;margin:0 0 12px;font-weight:600}
+.box{background:var(--tan3);border-radius:12px;padding:10px 12px;margin:0 0 12px}
+.box b{display:block;font-size:12px;color:var(--tan2);margin-bottom:2px}
+#panel ul{margin:0 0 12px;padding-left:18px}
+#panel li{margin:0 0 6px}
+.kv{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:6px 10px;font-size:13.5px;border-top:1px solid var(--line);padding-top:12px}
+.kv dt{color:var(--tan2)}
+.kv dd{margin:0}
+.money{border-left:3px solid var(--red);padding:2px 0 2px 10px;margin:0 0 12px;font-size:14px}
+.money b{color:var(--red);font-size:12px;display:block}
+#list{position:fixed;right:16px;top:86px;width:300px;max-height:calc(100vh - 190px);overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 36px rgba(60,50,35,.12);padding:10px;display:none;z-index:5}
+#list.open{display:block}
+#list h3{margin:8px 8px 4px;font-size:12px;color:var(--tan2);font-weight:600}
+#list button{display:flex;width:100%;text-align:left;gap:10px;align-items:center;border:0;background:transparent;padding:9px 8px;border-radius:10px;min-height:44px}
+#list button:hover,#list button.cur{background:var(--tan3)}
+#list .n{flex:none;width:26px;height:26px;border-radius:13px;background:var(--tan);color:#fff;font-size:12px;display:grid;place-items:center}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);color:var(--ink2);font-size:15px;transition:opacity .5s;z-index:20}
+#load.done{opacity:0;pointer-events:none}
+#err{display:none;max-width:520px;margin:120px auto 0;padding:0 20px}
+@media (max-width:760px){
+  header h1{font-size:18px}
+  header p{display:none}
+  .chip{height:36px;padding:0 11px;font-size:13px}
+  #panel{left:10px;right:10px;width:auto;top:auto;bottom:calc(env(safe-area-inset-bottom) + 76px);max-height:46vh}
+  #panel.hide{transform:translateY(120%)}
+  #list{left:10px;right:10px;width:auto;top:70px}
+  #nav{bottom:calc(env(safe-area-inset-bottom) + 10px);gap:4px}
+  #nav .mid{min-width:0;padding:0 4px}
+  #play{padding:0 12px}
+  #play .long{display:none}
+  #hint{display:none}
+}
+@media (prefers-reduced-motion:reduce){#panel,#load{transition:none}}
+</style>
+</head>
+<body>
+<div id="load">正在搭建封测厂……</div>
+<div id="stage"></div>
+
+<header>
+  <div class="t">
+    <h1>封测厂 3D 漫游</h1>
+    <p>下游 · 封装测试：芯片出厂前的最后一站</p>
+  </div>
+  <div class="sp"></div>
+  <div class="tool">
+    <button class="chip" id="btnOver" title="回到全景">⌖ 全景</button>
+    <button class="chip" id="btnList" aria-expanded="false">站点</button>
+  </div>
+</header>
+
+<aside id="panel" class="hide" aria-live="polite"></aside>
+<nav id="list" aria-label="站点列表"></nav>
+
+<div id="hint">拖动旋转 · 滚轮或双指缩放 · 点设备看讲解</div>
+
+<div id="nav">
+  <button class="arrow" id="prev" aria-label="上一站">‹</button>
+  <div class="mid"><div class="step" id="step">共 10 站</div><div class="nm" id="nm">从第 1 站开始</div></div>
+  <button class="arrow" id="next" aria-label="下一站">›</button>
+  <button id="play">▶ <span class="long">跟着芯片走</span><span class="short"></span></button>
+</div>
+
+<div id="err">
+  <h2>3D 场景没能加载</h2>
+  <p>可能是网络没连上 Three.js 的地址，或浏览器不支持 WebGL。下面是各工位的文字说明：</p>
+  <div id="errList"></div>
+</div>
+
+<script src="data/stations.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
