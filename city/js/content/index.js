@@ -2,11 +2,14 @@
 // 用法见同目录 README.md。界面只要读这里导出的东西即可。
 import equip from './plus-equip.js';
 import fab from './plus-fab.js';
+import design from './plus-design.js';
+import materials from './plus-materials.js';
+import packaging from './plus-packaging.js';
 import { GLOSSARY } from './glossary.js';
 import { QUIZ } from './quiz.js';
 
 // PLUS[小区 id][站点 id] = { tech, invest, figures }
-export const PLUS = { equip, fab };
+export const PLUS = { design, fab, equip, materials, packaging };
 export { GLOSSARY, QUIZ };
 
 // 取某一站的补充内容；没有就返回 null
