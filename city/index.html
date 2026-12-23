@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4f2ee">
-<title>半导体城 · 总地图（试做）</title>
+<title>半导体城 · 总地图</title>
 <style>
 :root{--bg:#f4f2ee;--card:#fffdfa;--ink:#313131;--ink2:#6b6862;--line:#e0e0e0;--tan:#B09673;--tan2:#8f7756;--tan3:#efe7db;--red:#B22E29}
 *{box-sizing:border-box}
@@ -56,6 +56,16 @@ const DISTRICTS = [
 // 还没进主分支的小区先标“即将开放”：用 HEAD 请求看页面在不在
 async function exists(href){ try{ const r = await fetch(href, { method:'HEAD', cache:'no-store' }); return r.ok; }catch(e){ return false; } }
 
+function go(d){ if (d.ready === false) return; location.href = d.href; }
+const list = document.getElementById('list');
+for (const d of DISTRICTS){
+  const a = document.createElement('a'); a.href = d.href; a.innerHTML = `<b>${d.seg}</b>${d.name}`; d.link = a; list.appendChild(a);
+  exists(d.href).then(ok => { d.ready = ok; if (ok) return; a.classList.add('soon'); a.removeAttribute('href'); a.title = '即将开放';
+    if (d.el){ d.el.classList.add('soon'); d.el.querySelector('.s').textContent = '即将开放'; } });
+}
+
+// 3D 地图：手机或浏览器不支持 3D 时，下面的按钮照样能点进各小区
+try {
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias:true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -102,12 +112,6 @@ for (const d of DISTRICTS){
   d.el.addEventListener('click', () => go(d));
 }
 
-const list = document.getElementById('list');
-for (const d of DISTRICTS){
-  const a = document.createElement('a'); a.href = d.href; a.innerHTML = `<b>${d.seg}</b>${d.name}`; d.link = a; list.appendChild(a);
-  exists(d.href).then(ok => { d.ready = ok; if (!ok){ d.el.classList.add('soon'); d.el.querySelector('.s').textContent = '即将开放'; a.classList.add('soon'); a.removeAttribute('href'); a.title = '即将开放'; } });
-}
-function go(d){ if (d.ready === false) return; location.href = d.href; }
 
 const ray = new THREE.Raycaster(), p = new THREE.Vector2(); let down = null;
 canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
@@ -121,6 +125,11 @@ function resize(){ const w = innerWidth, h = innerHeight; renderer.setSize(w, h,
   camera.position.set(0, w < 640 ? 150 : 95, w < 640 ? 170 : 120); camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); labelRenderer.render(scene, camera); });
+} catch (e) {
+  console.error(e);
+  document.getElementById('scene').style.display = 'none';
+  document.querySelector('header p').textContent = '这台设备显示不了 3D 地图，点下面的按钮进各小区。';
+}
 </script>
 </body>
 </html>
