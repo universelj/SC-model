@@ -39,6 +39,8 @@ button { font-family: var(--font); }
 }
 .btn:hover { background: var(--tan-pale); }
 .btn.ghost { background: rgba(255,255,255,.85); }
+a.btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
+#btnCity { white-space: nowrap; }
 .btn.primary { background: var(--tan); color: #fff; }
 .btn.primary:hover { background: #9c825f; }
 .btn:disabled { opacity: .35; cursor: default; }
@@ -169,6 +171,10 @@ button { font-family: var(--font); }
 @media (max-width: 760px) {
   .brand .title { font-size: 16px; }
   .brand .subtitle { display: none; }
+  .brand { gap: 7px; }
+  .brand .dot { display: none; }
+  .brand .long { display: none; }
+  #btnCity { padding: 6px 10px; }
   .btn { padding: 6px 10px; font-size: 13px; }
   .top-actions { gap: 6px; }
   .panel {
