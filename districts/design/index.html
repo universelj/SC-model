@@ -69,7 +69,7 @@
     if (!l || l.classList.contains('done') || window.__loadErrorShown) return;
     window.__loadErrorShown = true;
     l.innerHTML = '<div style="max-width:320px;line-height:1.7">网页没能加载出来。<br>' + msg +
-      '<br><br>可以刷新一下，或换用新版的 Safari、Chrome 再试。</div>';
+      '<br><br>可以刷新一下，或换用新版的 Safari、Chrome 再试。<br><br><a href="../../city/" style="color:#B09673;font-weight:700;text-decoration:none">‹ 返回城市</a></div>';
   };
   window.addEventListener('error', function (e) { window.__showLoadError('原因：' + (e.message || '脚本加载失败')); });
   window.addEventListener('unhandledrejection', function (e) {
