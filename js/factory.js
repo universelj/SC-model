@@ -31,6 +31,7 @@ const M = {
   resist: new THREE.MeshStandardMaterial({ color: 0xd9b77e, roughness: 0.25, metalness: 0.2 }),
   foup: new THREE.MeshPhysicalMaterial({ color: 0xece7de, roughness: 0.3, transparent: true, opacity: 0.94 }),
   ghost: new THREE.MeshStandardMaterial({ color: 0xf1ebe1, roughness: 0.5, transparent: true, opacity: 0.55 }),
+  glassPanel: new THREE.MeshPhysicalMaterial({ color: 0xeef2f3, roughness: 0.1, transparent: true, opacity: 0.32, depthWrite: false }),
 };
 
 /* ---------- 基础形状 ---------- */
@@ -218,7 +219,7 @@ function buildHall(scene) {
   ceil.position.set(cx, HALL.ceil, cz);
   scene.add(ceil);
   const lampMat = new THREE.MeshBasicMaterial({ color: 0xfffdf6, side: THREE.BackSide });
-  const yLampMat = new THREE.MeshBasicMaterial({ color: 0xffd36e, side: THREE.BackSide }); // 光刻区黄光灯板
+  const yLampMat = new THREE.MeshBasicMaterial({ color: 0xffbf47, side: THREE.BackSide }); // 光刻区黄光灯板
   for (let x = HALL.x0 + 1; x < HALL.x1; x += 2.4) {
     for (const z of [-7, -4.2, -1.4, 2]) {
       const inLitho = x > -16 && x < 4.5 && z < 0;
@@ -726,7 +727,7 @@ function buildCleaner() {
       for (let k = 0; k < 2; k++) {
         const ch = new THREE.Group();
         const y = 1.0 + lvl * 0.68;
-        ch.add(rbox(0.75, 0.6, 0.95, M.panel, 0, y + 0.3, 0, 0.03));
+        ch.add(rbox(0.75, 0.6, 0.95, M.glassPanel, 0, y + 0.3, 0, 0.03));
         ch.add(box(0.02, 0.42, 0.7, M.glass, -side * 0.38, y + 0.3, 0));
         ch.add(cyl(0.26, 0.22, 0.14, M.steel, 32, -side * 0.05, y + 0.16, 0));
         const spin = new THREE.Group();
@@ -1047,7 +1048,7 @@ export const STATION_ORDER = ['clean', 'depo', 'track', 'scanner', 'etch', 'stri
 // 镜头从哪个方向看每台设备（x 向右、y 向上、z 朝参观通道）
 export const VIEW_DIR = {
   entry: [0.3, 0.45, 1], track: [0.18, 0.34, 1], scanner: [0.4, 0.34, 1], etch: [0.45, 0.6, 1],
-  clean: [0.4, 0.8, 1], depo: [0.4, 0.66, 1], strip: [0.3, 0.45, 1], metro: [0.35, 0.42, 1],
+  clean: [0.4, 0.8, 1], depo: [0.4, 0.66, 1], strip: [0.3, 0.85, 1], metro: [0.3, 0.55, 1],
 };
 const NUMS = { clean: '01', depo: '02', track: '03', scanner: '04', etch: '05', strip: '06', metro: '07', implant: '08', cmp: '09' };
 
@@ -1060,7 +1061,7 @@ export function buildFactory(scene, { machines, onPickMachine, onPickPart }) {
   for (const [id, b] of Object.entries(BAYS)) {
     if (!b.num) continue;
     const yellow = id === 'track' || id === 'scanner';
-    buildBay(scene, b.x0, b.x1, b.num, b.name, yellow ? 0xf6e9c9 : null);
+    buildBay(scene, b.x0, b.x1, b.num, b.name, yellow ? 0xf0d08a : null);
   }
 
   function addStationLabel(id, pos, wip) {
@@ -1117,7 +1118,11 @@ export function buildFactory(scene, { machines, onPickMachine, onPickPart }) {
     scene.add(yl);
   }
 
-  const zl = makeLabel('黄光区：光刻胶怕普通白光，所以这里用黄光照明', 'label3d zone');
+  // 黄光区的墙面也染成琥珀色
+  const amberWall = new THREE.Mesh(new THREE.PlaneGeometry(20.5, HALL.ceil - 0.4), new THREE.MeshBasicMaterial({ color: 0xf3d79a, transparent: true, opacity: 0.55, depthWrite: false }));
+  amberWall.position.set(-5.75, HALL.ceil / 2 + 0.1, HALL.back + 0.13);
+  scene.add(amberWall);
+  const zl = makeLabel('黄光区', 'label3d zone');
   zl.position.set(-5.5, 4.95, HALL.back + 0.3);
   scene.add(zl);
 
@@ -1139,14 +1144,32 @@ export function buildFactory(scene, { machines, onPickMachine, onPickPart }) {
   dock.add(box(1.32, 0.05, 1.02, M.tan, 0, 0.93, 0));
   const df = makeFoup(); df.position.set(0, 0.96, 0); dock.add(df);
   const sc = screen(0.4, 0.26); sc.position.set(0.45, 1.25, 0.3); sc.rotation.x = -0.3; dock.add(sc);
+  // 晶圆盒货架（自动仓库）和天车放货口
+  const stock = new THREE.Group();
+  stock.add(rbox(3.2, 2.6, 1.2, M.body, 0, 1.3, 0, 0.05));
+  stock.add(box(3.0, 2.2, 0.02, M.glass, 0, 1.35, 0.61));
+  for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) {
+    stock.add(box(0.7, 0.03, 0.9, M.tanMatte, -1.1 + k * 0.73, 0.55 + r * 0.72, 0));
+    if ((r + k) % 3 !== 1) { const f = makeFoup(); f.position.set(-1.1 + k * 0.73, 0.57 + r * 0.72, 0); stock.add(f); }
+  }
+  stock.add(box(3.22, 0.08, 1.22, M.tan, 0, 2.5, 0));
+  const pl = nameplate('晶圆盒仓库', 0.6, 0.14); pl.position.set(-0.9, 2.3, 0.62); stock.add(pl);
+  stock.position.set(-31.5, 0, -4.2);
+  scene.add(stock);
+  dock.add(box(0.05, RAIL.y - 1.4, 0.05, M.steel, -0.45, (RAIL.y + 1.4) / 2, 0.3)); // 天车放货的吊带示意
   dock.position.set(-31.5, 0, -1.6);
   tag(dock, { machineId: 'entry' });
+  tag(stock, { machineId: 'entry' });
+  pickables.push(stock);
   scene.add(dock);
   pickables.push(dock);
   const entryLabel = makeLabel('<span class="no">00</span>入口 · 晶圆盒', 'label3d', () => onPickMachine('entry'));
   entryLabel.position.set(-31.5, 2.0, -1.6);
   scene.add(entryLabel);
-  stations.entry = { group: dock, label: entryLabel, partLabels: [], parts: {} };
+  const entryG = new THREE.Group();
+  entryG.add(dock, stock);
+  scene.add(entryG);
+  stations.entry = { group: entryG, label: entryLabel, partLabels: [], parts: {} };
 
   // 阴影：实体投影，透明的玻璃不投影
   scene.traverse((o) => {
@@ -1201,7 +1224,7 @@ export function makeHeroWafer() {
   const side = new THREE.MeshStandardMaterial({ color: 0x9a9da2, roughness: 0.3, metalness: 0.6 });
   const disk = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.012, 64), [side, mat, side]);
   g.add(disk);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.17, 0.215, 48), new THREE.MeshBasicMaterial({ color: COLORS.red, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.17, 0.2, 48), new THREE.MeshBasicMaterial({ color: COLORS.tan, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2;
   g.add(ring);
   // 发光的金边
