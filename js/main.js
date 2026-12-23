@@ -4,6 +4,7 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildFactory, makeHeroWafer, STATION_ORDER, VIEW_DIR, RAIL } from './factory.js';
 import { OVERVIEW, STEPS, MACHINES, PARTS, SOURCES } from './data.js';
+import { machineSay, partSay, overviewSay } from './narration.js';
 
 const $ = (id) => document.getElementById(id);
 const isMobile = () => window.innerWidth <= 760;
@@ -230,11 +231,16 @@ function drawSection(cv, state) {
 
 
 /* ---------- 语音讲解（浏览器自带的语音合成，不需要音频文件） ---------- */
-const voice = { on: false, supported: 'speechSynthesis' in window, zh: null, token: 0 };
+const voice = { on: false, supported: 'speechSynthesis' in window, zh: null, token: 0, rate: 1.0 };
+const RATES = [1.0, 1.2, 0.85];
 function pickVoice() {
   if (!voice.supported) return;
   const vs = window.speechSynthesis.getVoices();
-  voice.zh = vs.find((v) => /zh[-_]CN/i.test(v.lang)) || vs.find((v) => /^zh/i.test(v.lang) && !/HK|TW/i.test(v.lang)) || vs.find((v) => /^zh/i.test(v.lang)) || null;
+  // 优先挑更自然的普通话声音：Edge 的在线神经语音、iPhone 下载的“增强/优化”语音
+  const zh = vs.filter((v) => /zh[-_]CN/i.test(v.lang));
+  const good = /Natural|Neural|Online|Xiaoxiao|Yunxi|Enhanced|Premium|增强|优化/i;
+  voice.zh = zh.find((v) => good.test(v.name)) || zh.find((v) => /Tingting|婷婷|Lili/i.test(v.name)) || zh[0]
+    || vs.find((v) => /^zh/i.test(v.lang) && !/HK|TW/i.test(v.lang)) || null;
 }
 if (voice.supported) {
   pickVoice();
@@ -255,7 +261,7 @@ function speak(text, onDone) {
     const u = new SpeechSynthesisUtterance(t);
     u.lang = 'zh-CN';
     if (voice.zh) u.voice = voice.zh;
-    u.rate = 1.0;
+    u.rate = voice.rate;
     if (i === parts.length - 1) u.onend = () => { if (my === voice.token && onDone) onDone(); };
     synth.speak(u);
   });
@@ -267,15 +273,6 @@ function setVoice(on) {
   b.setAttribute('aria-pressed', String(voice.on));
   b.textContent = voice.on ? '讲解中' : '语音讲解';
   if (!voice.on) stopSpeak();
-}
-function machineSay(id) {
-  const m = MACHINES[id];
-  const get = (k) => (m.sections || []).find((x) => x[0] === k)?.[1] || '';
-  return [m.title.replace(/（.*）/, '') + '。', m.lead, get('国产化程度'), get('投资人视角')].join('');
-}
-function partSay(pid) {
-  const p = PARTS[pid];
-  return p.title + '。' + p.lead + (p.extra || '');
 }
 let lastSay = () => STEPS[currentStep].say;
 $('btnVoice').onclick = () => {
@@ -387,6 +384,11 @@ function bindChips() {
   body.querySelectorAll('[data-part]').forEach((b) => (b.onclick = () => { stopPlay(); showPart(b.dataset.part); }));
   body.querySelectorAll('[data-machine]').forEach((b) => (b.onclick = () => focusMachine(b.dataset.machine, true)));
   body.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { stopPlay(); goStep(currentStep + Number(b.dataset.go)); }));
+  body.querySelectorAll('[data-act="rate"]').forEach((b) => (b.onclick = () => {
+    voice.rate = RATES[(RATES.indexOf(voice.rate) + 1) % RATES.length];
+    b.textContent = `语速 ${voice.rate.toFixed(2).replace(/0$/, '')}×`;
+    if (voice.on) speak(lastSay(), playing ? onStepSpoken : null);
+  }));
   body.querySelectorAll('[data-act="play"]').forEach((b) => (b.onclick = () => {
     if (playing) { stopPlay(); stopSpeak(); } else startPlay();
     showStepPanel(currentStep);
@@ -400,6 +402,7 @@ function showStepPanel(i) {
   if (i > 0) h += `<button class="chip" data-go="-1">‹ 上一步</button>`;
   if (i < STEPS.length - 1) h += `<button class="chip" data-go="1" style="background:#B09673;color:#fff">下一步：${esc(STEPS[i + 1].name)} ›</button>`;
   h += `<button class="chip" data-act="play">${playing ? '❚❚ 暂停自动讲解' : '▶ 自动讲解'}</button>`;
+  h += `<button class="chip" data-act="rate">语速 ${voice.rate.toFixed(2).replace(/0$/, '')}×</button>`;
   h += `</div>`;
   h += `<h3>这一步用的设备</h3>` + machineHTML(s.station).replace('<h2>', '<h2 style="font-size:17px">');
   body.innerHTML = h;
@@ -438,8 +441,8 @@ function showPart(pid) {
 
 function showOverview() {
   const o = OVERVIEW;
-  lastSay = () => o.lead;
-  speak(o.lead);
+  lastSay = () => overviewSay();
+  speak(overviewSay());
   let h = `<span class="tag">${o.tag}</span><h2>${o.title}</h2><p class="lead">${o.lead}</p>`;
   h += '<h3>设备投资大致怎么分</h3><div class="bars">';
   const max = Math.max(...o.shares.map((s) => s[1]));
@@ -786,6 +789,19 @@ function animate() {
     p.material.opacity = 0.3 + 0.22 * (0.5 + 0.5 * Math.sin(t * 3 + p.userData.phase));
     p.scale.y = 0.9 + 0.15 * Math.sin(t * 5 + p.userData.phase);
   }
+  // 清洗机：晶圆旋转、机械手来回
+  for (const sp of A.clean.spinners) sp.rotation.y += dt * 14;
+  A.clean.robot.userData.bot.position.z = -0.6 + Math.sin(t * 0.7) * 0.9;
+  A.clean.robot.userData.bot.userData.arm.rotation.y = Math.sin(t * 1.4) * 1.5;
+  // 薄膜沉积：机械手转、加热盘发光呼吸
+  A.depo.robotArm.rotation.y = -t * 0.6;
+  for (const h of A.depo.heaters) h.material.emissiveIntensity = 0.7 + 0.3 * Math.sin(t * 2);
+  // 去胶：等离子体辉光
+  A.strip.glows.forEach((g, i) => { g.material.opacity = 0.28 + 0.2 * (0.5 + 0.5 * Math.sin(t * 3.2 + i)); });
+  // 量检测：载台扫描、镜筒的光束闪烁
+  A.metro.xy.position.x = Math.sin(t * 0.9) * 0.35;
+  A.metro.xy.position.z = Math.cos(t * 0.6) * 0.25;
+  A.metro.beam.material.opacity = 0.35 + 0.3 * Math.sin(t * 9);
   // 天车小车
   for (const c of factory.carts) {
     c.position.x += c.userData.speed * dt;
@@ -806,10 +822,11 @@ function animate() {
       d -= move.lens[i];
     }
     if (move.d >= move.total) move = null;
-  } else if (STEPS[currentStep].id === 'expose') {
-    // 曝光时晶圆跟着晶圆台一起动
-    ANCH.expose.follow.getWorldPosition(tmp);
-    hero.position.set(tmp.x, tmp.y + 0.125, tmp.z);
+  } else if (ANCH[STEPS[currentStep].id]?.follow) {
+    // 曝光、检测时晶圆跟着载台一起动
+    const an = ANCH[STEPS[currentStep].id];
+    an.follow.getWorldPosition(tmp);
+    hero.position.set(tmp.x, tmp.y + (an.followDy ?? 0.125), tmp.z);
   }
   hero.userData.ring.material.opacity = 0.5 + 0.4 * Math.sin(t * 4);
   hero.userData.ring.scale.setScalar(1 + 0.1 * Math.sin(t * 4));
