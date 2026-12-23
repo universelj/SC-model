@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f2ee">
+<title>晶圆制造小区 · 中游</title>
+<link rel="stylesheet" href="fab.css">
+<style>html, body { margin: 0; height: 100%; overflow: hidden; background: #f4f2ee; } #fab-root { position: fixed; inset: 0; }</style>
+<!-- Three.js 复用仓库根目录 vendor/ 里的同一份（r170），不依赖外部 CDN -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "../../vendor/three.module.min.js",
+    "three/addons/": "../../vendor/addons/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="fab-root"></div>
+<script>
+  // 加载出错时显示原因，而不是一直转圈（捕获阶段才能接到脚本 404）
+  window.__fabError = function (msg) {
+    var l = document.querySelector('.fabd-loading') || document.getElementById('fab-root');
+    if (l && !(l.classList && l.classList.contains('done'))) l.innerHTML = '<div style="max-width:320px;margin:40vh auto 0;text-align:center;line-height:1.7;color:#777;font-family:Microsoft YaHei,PingFang SC,sans-serif">网页没能加载出来。<br>原因：' + msg + '<br><br>可以刷新一下，或换用新版的 Safari、Chrome 再试。</div>';
+  };
+  window.addEventListener('error', function (e) { window.__fabError(e.message || (e.target && e.target.src ? '文件没有加载成功：' + e.target.src : '脚本加载失败')); }, true);
+</script>
+<script type="module">
+  const params = new URLSearchParams(location.search);
+  import('./fab-district.js').then(({ initFabDistrict }) => {
+    window.fabDistrict = initFabDistrict(document.getElementById('fab-root'), {
+      startAt: params.get('station') || undefined,
+      // 总地图接入后，可以传 onExit 回到城市：onExit: () => { location.href = '../../'; }
+    });
+  }).catch((err) => window.__fabError(err.message || String(err)));
+</script>
+</body>
+</html>

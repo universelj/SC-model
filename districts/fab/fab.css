@@ -1,0 +1,133 @@
+/* 晶圆制造小区 · 样式。全部挂在 .fabd 下，嵌进别的页面不会互相影响。 */
+.fabd {
+  --tan: #B09673; --tan-pale: #f6f1ea; --tan-light: #e9dfd0; --red: #B22E29; --dark: #313131; --black: #101010; --gray: #E0E0E0; --bg: #f4f2ee;
+  --font: "Microsoft YaHei", "微软雅黑", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Source Han Sans SC", sans-serif;
+  position: relative; overflow: hidden; background: var(--bg); font-family: var(--font); color: var(--dark);
+}
+.fabd * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+.fabd button { font-family: var(--font); }
+.fabd .fabd-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.fabd .hidden { display: none !important; }
+
+.fabd .fabd-top {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center;
+  padding: calc(10px + env(safe-area-inset-top)) 14px 10px; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(244,242,238,.96), rgba(244,242,238,0));
+}
+.fabd .fabd-brand { display: flex; align-items: center; gap: 10px; pointer-events: auto; }
+.fabd .fabd-dot { width: 10px; height: 34px; background: var(--tan); border-radius: 2px; }
+.fabd .fabd-title { font-size: 18px; font-weight: 700; color: var(--black); letter-spacing: 1px; }
+.fabd .fabd-sub { font-size: 12px; color: #7a7a7a; margin-top: 2px; }
+.fabd .fabd-actions { display: flex; gap: 8px; pointer-events: auto; }
+
+.fabd .fabd-btn { border: 1px solid var(--tan); background: #fff; color: var(--dark); padding: 7px 14px; border-radius: 18px; font-size: 14px; cursor: pointer; min-height: 44px; transition: background .15s; }
+.fabd .fabd-btn:hover { background: var(--tan-pale); }
+.fabd .fabd-btn.ghost { background: rgba(255,255,255,.88); }
+.fabd .fabd-btn.primary { background: var(--tan); color: #fff; }
+.fabd .fabd-btn.primary:hover { background: #9c825f; }
+.fabd .fabd-btn:disabled { opacity: .35; cursor: default; }
+.fabd .fabd-btn.round { width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 24px; line-height: 40px; flex: none; }
+
+.fabd .fabd-hud {
+  position: absolute; z-index: 9; left: 14px; top: calc(66px + env(safe-area-inset-top));
+  background: rgba(255,255,255,.92); border: 1px solid var(--gray); border-left: 4px solid var(--red); border-radius: 8px;
+  padding: 8px 12px; min-width: 170px; box-shadow: 0 4px 14px rgba(0,0,0,.05);
+}
+.fabd .fabd-hud .k { font-size: 11px; color: #999; }
+.fabd .fabd-hud .v { display: flex; align-items: baseline; gap: 8px; }
+.fabd .fabd-hud b { font-size: 16px; color: var(--black); }
+.fabd .fabd-hud span { font-size: 12px; color: #8a7458; }
+.fabd .fabd-hud-bar { height: 4px; background: #efe9e0; border-radius: 2px; margin-top: 6px; overflow: hidden; }
+.fabd .fabd-hud-bar i { display: block; height: 100%; width: 0; background: var(--tan); transition: width .4s; }
+
+.fabd .fabd-menu {
+  position: absolute; z-index: 20; top: calc(60px + env(safe-area-inset-top)); right: 14px; width: 240px; max-height: 72%; overflow-y: auto;
+  background: #fff; border: 1px solid var(--gray); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.08); padding: 6px;
+}
+.fabd .fabd-menu button { display: block; width: 100%; border: 0; background: none; padding: 10px; border-radius: 6px; font-size: 14px; color: var(--dark); cursor: pointer; text-align: left; }
+.fabd .fabd-menu button:hover { background: var(--tan-pale); }
+.fabd .mno { color: var(--tan); margin-right: 8px; font-weight: 700; }
+
+.fabd .fabd-panel {
+  position: absolute; z-index: 15; top: calc(64px + env(safe-area-inset-top)); right: 14px; bottom: 90px; width: 380px;
+  background: rgba(255,255,255,.97); border: 1px solid var(--gray); border-top: 3px solid var(--tan); border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.08); display: flex; flex-direction: column; transition: transform .25s, opacity .25s;
+}
+.fabd .fabd-panel.hidden { display: flex !important; transform: translateX(20px); opacity: 0; pointer-events: none; }
+.fabd .fabd-grab { display: none; }
+.fabd .fabd-grab div { width: 40px; height: 5px; background: #d6d0c6; border-radius: 3px; margin: 0 auto; }
+.fabd .fabd-close { position: absolute; top: 8px; right: 10px; width: 32px; height: 32px; border: 0; background: none; font-size: 24px; color: #999; cursor: pointer; line-height: 30px; }
+.fabd .fabd-body { overflow-y: auto; padding: 16px 18px 20px; -webkit-overflow-scrolling: touch; }
+.fabd .fabd-body h2 { margin: 0 34px 4px 0; font-size: 19px; color: var(--black); }
+.fabd .fabd-body h3 { margin: 18px 0 8px; font-size: 15px; color: var(--black); padding-left: 8px; border-left: 3px solid var(--tan); }
+.fabd .fabd-body .tag { display: inline-block; font-size: 12px; color: var(--tan); border: 1px solid var(--tan); padding: 1px 8px; border-radius: 10px; margin-bottom: 8px; }
+.fabd .fabd-body .lead { font-size: 14.5px; line-height: 1.75; margin: 6px 0 12px; }
+.fabd .fabd-body .box { border-left: 2px solid var(--tan-light); padding: 2px 0 2px 12px; margin: 0 0 12px; }
+.fabd .fabd-body .box .k { font-size: 12px; color: var(--tan); font-weight: 700; margin-bottom: 3px; }
+.fabd .fabd-body .box p, .fabd .fabd-body .invest p { margin: 0; font-size: 14px; line-height: 1.72; }
+.fabd .fabd-body .invest { background: var(--tan-pale); border-radius: 8px; padding: 12px; margin-top: 14px; }
+.fabd .fabd-body .invest .k { font-size: 12px; color: var(--red); font-weight: 700; margin-bottom: 4px; }
+.fabd .fabd-body table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.fabd .fabd-body td { border-bottom: 1px solid var(--gray); padding: 8px 4px; vertical-align: top; line-height: 1.6; }
+.fabd .fabd-body td.k { width: 96px; color: var(--black); font-weight: 700; }
+.fabd .fabd-body td.k small { display: block; font-weight: 400; color: var(--tan); font-size: 11px; }
+.fabd .fabd-body ol.qs { padding-left: 20px; margin: 0; font-size: 13.5px; line-height: 1.75; }
+.fabd .fabd-body .nav { display: flex; justify-content: space-between; gap: 8px; margin-top: 16px; }
+.fabd .fabd-body .chip { border: 1px solid var(--tan); background: #fff; color: var(--dark); border-radius: 20px; padding: 8px 14px; min-height: 40px; font-size: 13.5px; cursor: pointer; }
+.fabd .fabd-body .chip:hover { background: var(--tan-pale); }
+.fabd .fabd-body .chip.primary { background: var(--tan); color: #fff; border-color: var(--tan); }
+.fabd .fabd-body .note { font-size: 12px; color: #999; line-height: 1.6; margin-top: 14px; }
+.fabd .fabd-body ul.src { padding-left: 18px; margin: 6px 0 0; font-size: 12px; color: #888; line-height: 1.7; }
+
+.fabd .fabd-step {
+  position: absolute; z-index: 12; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,.96); border: 1px solid var(--gray); border-radius: 30px;
+  padding: 7px 8px; box-shadow: 0 6px 20px rgba(0,0,0,.08); max-width: calc(100% - 20px);
+}
+.fabd .fabd-stepinfo { min-width: 150px; text-align: center; cursor: pointer; }
+.fabd .fabd-stepinfo .c { font-size: 11px; color: #999; }
+.fabd .fabd-stepinfo .n { font-size: 16px; font-weight: 700; color: var(--black); }
+
+.fabd .fabd-hint {
+  position: absolute; z-index: 11; left: 50%; transform: translateX(-50%); bottom: calc(80px + env(safe-area-inset-bottom));
+  background: rgba(49,49,49,.78); color: #fff; font-size: 13px; padding: 6px 14px; border-radius: 14px; transition: opacity .6s; pointer-events: none; white-space: nowrap;
+}
+.fabd .fabd-hint.gone { opacity: 0; }
+
+.fabd .fabd-label {
+  font-family: var(--font); font-size: 13px; font-weight: 700; color: var(--black); background: rgba(255,255,255,.93);
+  border: 1px solid var(--tan); border-left: 4px solid var(--tan); padding: 4px 10px; border-radius: 4px; white-space: nowrap; cursor: pointer;
+  pointer-events: auto; box-shadow: 0 2px 8px rgba(0,0,0,.06); user-select: none;
+}
+.fabd .fabd-label .no { color: var(--tan); margin-right: 5px; }
+.fabd .fabd-label.active { background: var(--tan); color: #fff; }
+.fabd .fabd-label.active .no { color: #fff; }
+.fabd .fabd-label.zone { background: rgba(246,241,234,.88); font-size: 12px; font-weight: 400; color: #8a7458; border-left-width: 1px; cursor: default; pointer-events: none; }
+.fabd .fabd-label.link { background: transparent; border: 0; box-shadow: none; color: #9c8a74; font-size: 13px; font-weight: 700; cursor: default; pointer-events: none; }
+.fabd .fabd-herotag { font-family: var(--font); font-size: 12px; font-weight: 700; color: #fff; background: var(--red); padding: 3px 9px; border-radius: 10px; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 6px rgba(178,46,41,.35); }
+
+.fabd .fabd-loading { position: absolute; inset: 0; z-index: 50; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: #777; font-size: 14px; text-align: center; padding: 20px; transition: opacity .5s; }
+.fabd .fabd-loading.done { opacity: 0; pointer-events: none; }
+.fabd .fabd-spin { width: 34px; height: 34px; border: 3px solid var(--gray); border-top-color: var(--tan); border-radius: 50%; animation: fabd-spin 1s linear infinite; }
+@keyframes fabd-spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 760px) {
+  .fabd .fabd-title { font-size: 16px; }
+  .fabd .fabd-sub { display: none; }
+  .fabd .fabd-btn { padding: 6px 10px; font-size: 13px; }
+  .fabd .fabd-hud { top: calc(58px + env(safe-area-inset-top)); left: 10px; min-width: 0; padding: 6px 10px; }
+  .fabd .fabd-hud b { font-size: 14px; }
+  .fabd .fabd-panel { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 48%; border-radius: 16px 16px 0 0; border-left: 0; border-right: 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom); }
+  .fabd .fabd-panel.hidden { transform: translateY(30px); }
+  .fabd .fabd-grab { display: block; flex: none; padding: 10px 0 8px; touch-action: none; cursor: grab; }
+  .fabd .fabd-close { top: 4px; width: 44px; height: 44px; line-height: 44px; }
+  .fabd .fabd-body { padding: 0 16px 18px; }
+  .fabd .fabd-body h2 { font-size: 17px; }
+  .fabd .fabd-step { gap: 6px; padding: 5px; }
+  .fabd .fabd-stepinfo { min-width: 110px; }
+  .fabd .fabd-stepinfo .n { font-size: 15px; }
+  .fabd.panel-open .fabd-step { display: none; } /* 面板里已有上一站、下一站按钮 */
+  .fabd.panel-open .fabd-hint { display: none; }
+  .fabd .fabd-label { font-size: 11px; padding: 3px 7px; }
+  .fabd .fabd-label.zone { font-size: 10.5px; }
+}
