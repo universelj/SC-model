@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f2ee">
+<title>晶圆厂 3D 漫游 · 半导体设备入门</title>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="app">
+  <canvas id="scene"></canvas>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot"></span>
+      <div>
+        <div class="title">晶圆厂 3D 漫游</div>
+        <div class="subtitle">从投资视角看半导体设备</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="btnOverview" class="btn ghost">钱花在哪</button>
+      <button id="btnStations" class="btn ghost">站点</button>
+    </div>
+  </header>
+
+  <nav id="stationMenu" class="menu hidden" aria-label="站点列表"></nav>
+
+  <aside id="panel" class="panel hidden" aria-live="polite">
+    <div class="panel-handle" id="panelHandle"></div>
+    <button class="panel-close" id="panelClose" aria-label="关闭">×</button>
+    <div class="panel-body" id="panelBody"></div>
+  </aside>
+
+  <footer class="stepbar">
+    <button id="btnPrev" class="btn round" aria-label="上一步">‹</button>
+    <div class="step-info" id="stepInfo">
+      <div class="step-count" id="stepCount">第 1 步 / 共 9 步</div>
+      <div class="step-name" id="stepName">晶圆入厂</div>
+    </div>
+    <button id="btnNext" class="btn round primary" aria-label="下一步">›</button>
+    <button id="btnPlay" class="btn play">▶ 跟着晶圆走</button>
+  </footer>
+
+  <div id="hint" class="hint">拖动旋转 · 双指缩放 · 点设备看讲解</div>
+
+  <div id="loading" class="loading">
+    <div class="spinner"></div>
+    <div>正在搭建工厂……</div>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+<script>
+  // 如果浏览器太旧不支持模块，给出提示
+  setTimeout(function () {
+    var l = document.getElementById('loading');
+    if (l && !l.classList.contains('done')) {
+      l.innerHTML = '<div>加载时间有点长。如果一直没出来，请换用新版的 Safari、Chrome 或微信内置浏览器再试，或刷新一下。</div>';
+    }
+  }, 15000);
+</script>
+</body>
+</html>
