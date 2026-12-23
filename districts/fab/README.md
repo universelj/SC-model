@@ -9,6 +9,7 @@
 - **拖动** 转视角，**双指 / 滚轮** 缩放，**右键或双指拖** 平移
 - **点车间、仓库、看板等** 或它们的名牌：弹出讲解（打比方 → 正式名称 → 投资人关注）
 - **底部 ‹ ›** 或键盘 ← →：上一站 / 下一站；**右上角“站点”**：直接跳
+- **右上角“返回城市”**：回到半导体城总地图（city/）
 - **左上角“你的晶圆”**：红色晶圆盒坐天车绕车间走，每绕一圈层数加一，表示真实芯片要重复几十层
 - 网址后加 `?station=litho` 可以直接打开某一站（站点 id 见 `fab-data.js`）
 
@@ -34,7 +35,8 @@ import { initFabDistrict } from './districts/fab/fab-district.js';
 
 const fab = initFabDistrict(document.getElementById('some-div'), {
   startAt: 'overview',          // 可选：从哪一站开始
-  onExit: () => backToCity(),   // 可选：传了就会在右上角出现“返回城市”按钮
+  exitHref: '../../city/',      // 可选：右上角“返回城市”链接（独立页面用的就是这个）
+  onExit: () => backToCity(),   // 可选：不用链接、改用回调时传这个
   exitLabel: '返回城市',          // 可选：按钮文字
   onStationChange: (id) => {},  // 可选：切站时通知宿主
 });

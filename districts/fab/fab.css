@@ -23,6 +23,7 @@
 .fabd .fabd-btn { border: 1px solid var(--tan); background: #fff; color: var(--dark); padding: 7px 14px; border-radius: 18px; font-size: 14px; cursor: pointer; min-height: 44px; transition: background .15s; }
 .fabd .fabd-btn:hover { background: var(--tan-pale); }
 .fabd .fabd-btn.ghost { background: rgba(255,255,255,.88); }
+.fabd a.fabd-btn { display: inline-flex; align-items: center; text-decoration: none; color: var(--dark); }
 .fabd .fabd-btn.primary { background: var(--tan); color: #fff; }
 .fabd .fabd-btn.primary:hover { background: #9c825f; }
 .fabd .fabd-btn:disabled { opacity: .35; cursor: default; }

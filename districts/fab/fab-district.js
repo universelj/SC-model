@@ -46,7 +46,8 @@ export function initFabDistrict(container, opts = {}) {
       <div class="fabd-brand"><span class="fabd-dot"></span><div>
         <div class="fabd-title">${DISTRICT.title}</div><div class="fabd-sub">${DISTRICT.subtitle}</div></div></div>
       <div class="fabd-actions">
-        ${opts.onExit ? `<button class="fabd-btn ghost" data-act="exit">${opts.exitLabel || '返回城市'}</button>` : ''}
+        ${opts.exitHref ? `<a class="fabd-btn ghost" href="${opts.exitHref}" title="返回半导体城总地图">${opts.exitLabel || '‹ 返回城市'}</a>`
+          : opts.onExit ? `<button class="fabd-btn ghost" data-act="exit">${opts.exitLabel || '‹ 返回城市'}</button>` : ''}
         <button class="fabd-btn ghost" data-act="menu">站点</button>
       </div>
     </header>

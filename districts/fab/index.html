@@ -32,7 +32,7 @@
   import('./fab-district.js').then(({ initFabDistrict }) => {
     window.fabDistrict = initFabDistrict(document.getElementById('fab-root'), {
       startAt: params.get('station') || undefined,
-      // 总地图接入后，可以传 onExit 回到城市：onExit: () => { location.href = '../../'; }
+      exitHref: '../../city/', // 右上角“返回城市”，回到半导体城总地图
     });
   }).catch((err) => window.__fabError(err.message || String(err)));
 </script>
