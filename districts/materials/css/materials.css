@@ -39,6 +39,7 @@ button { font-family: var(--font); }
 .btn.primary { background: var(--tan); color: #fff; }
 .btn.primary:hover { background: #9c825f; }
 .btn:disabled { opacity: .35; cursor: default; }
+a.btn { text-decoration: none; display: inline-flex; align-items: center; white-space: nowrap; }
 .btn.round { width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 24px; line-height: 40px; flex: none; }
 .btn.play { white-space: nowrap; }
 .btn.play.on { background: var(--tan); color: #fff; }
