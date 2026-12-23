@@ -217,13 +217,25 @@ function drawSection(cv, state) {
 const panel = $('panel');
 const body = $('panelBody');
 
+let panelOpen = false;
+// 手机上讲解卡片从底部弹出时，把画面往上挪，设备不会被卡片挡住
+function applyViewOffset() {
+  const w = window.innerWidth, h = window.innerHeight;
+  if (isMobile() && panelOpen) camera.setViewOffset(w, h, 0, h * 0.24, w, h);
+  else camera.clearViewOffset();
+  camera.updateProjectionMatrix();
+}
 function openPanel() {
   panel.classList.remove('hidden');
   document.body.classList.add('panel-open');
+  panelOpen = true;
+  applyViewOffset();
 }
 function closePanel() {
   panel.classList.add('hidden');
   document.body.classList.remove('panel-open');
+  panelOpen = false;
+  applyViewOffset();
 }
 $('panelClose').onclick = closePanel;
 
@@ -556,7 +568,7 @@ function animate() {
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.fov = isMobile() ? 60 : 48;
-  camera.updateProjectionMatrix();
+  applyViewOffset();
   renderer.setSize(window.innerWidth, window.innerHeight);
   labelRenderer.setSize(window.innerWidth, window.innerHeight);
 });
