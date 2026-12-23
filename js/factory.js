@@ -194,9 +194,11 @@ function buildHall(scene) {
   ceil.position.set(cx, HALL.ceil, cz);
   scene.add(ceil);
   const lampMat = new THREE.MeshBasicMaterial({ color: 0xfffdf6, side: THREE.BackSide });
+  const yLampMat = new THREE.MeshBasicMaterial({ color: 0xffd36e, side: THREE.BackSide }); // 光刻区黄光灯板
   for (let x = HALL.x0 + 1; x < HALL.x1; x += 2.4) {
     for (const z of [-7, -4.2, -1.4, 2]) {
-      const lamp = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.35), lampMat);
+      const inLitho = x > -16 && x < 4.5 && z < 0;
+      const lamp = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.35), inLitho ? yLampMat : lampMat);
       lamp.rotation.x = -Math.PI / 2;
       lamp.position.set(x, HALL.ceil - 0.01, z);
       scene.add(lamp);
@@ -588,7 +590,8 @@ function buildEtch() {
   g.add(rf);
   const gas = new THREE.Group();
   gas.add(rbox(1.0, 2.0, 0.9, M.panel, 0, 1.0, 0, 0.04));
-  gas.add(box(1.02, 0.08, 0.92, M.red, 0, 1.92, 0));
+  gas.add(box(1.02, 0.08, 0.92, M.tan, 0, 1.92, 0));
+  gas.add(box(0.06, 0.06, 0.02, M.red, 0.38, 1.75, 0.46)); // 小红灯：特气警示
   gas.add(box(0.7, 1.1, 0.02, M.glass, 0, 1.1, 0.46));
   for (let k = 0; k < 4; k++) gas.add(cyl(0.025, 0.025, 1.0, M.chrome, 10, -0.25 + k * 0.17, 1.1, 0.35));
   gas.position.set(2.35, 0, -4.5);
@@ -671,7 +674,7 @@ export function buildFactory(scene, { machines, onPickMachine, onPickPart }) {
 
   function addStationLabel(id, pos, wip) {
     const name = machines[id].title.replace(/（.*）/, '');
-    const lbl = makeLabel(`<span class="no">${NUMS[id] || ''}</span>${name}${wip ? '<span class="soon">即将上线</span>' : ''}`, 'label3d' + (wip ? ' wip' : ''), () => onPickMachine(id));
+    const lbl = makeLabel(`<span class="no">${NUMS[id] || ''}</span>${name}`, 'label3d' + (wip ? ' wip' : ''), () => onPickMachine(id));
     lbl.position.copy(pos);
     scene.add(lbl);
     return lbl;
@@ -703,10 +706,13 @@ export function buildFactory(scene, { machines, onPickMachine, onPickPart }) {
     stations[id] = st;
   }
 
-  // 光刻区的黄光
-  const zoneLight = new THREE.PointLight(0xffd98a, 18, 14, 1.4);
-  zoneLight.position.set(-5.5, 4.6, -2.5);
-  scene.add(zoneLight);
+  // 光刻区的黄光：两盏暖黄灯 + 黄色灯板 + 黄色地面
+  for (const x of [-10.5, -1]) {
+    const yl = new THREE.PointLight(0xffc860, 40, 13, 1.3);
+    yl.position.set(x, 4.9, -2.2);
+    scene.add(yl);
+  }
+
   const zl = makeLabel('黄光区：光刻胶怕普通白光，所以这里用黄光照明', 'label3d zone');
   zl.position.set(-5.5, 4.95, HALL.back + 0.3);
   scene.add(zl);
@@ -783,9 +789,13 @@ export function makeHeroWafer() {
   const side = new THREE.MeshStandardMaterial({ color: 0x9a9da2, roughness: 0.3, metalness: 0.6 });
   const disk = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.012, 64), [side, mat, side]);
   g.add(disk);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.235, 48), new THREE.MeshBasicMaterial({ color: COLORS.red, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.17, 0.215, 48), new THREE.MeshBasicMaterial({ color: COLORS.red, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2;
   g.add(ring);
+  // 发光的金边
+  const edge = new THREE.Mesh(new THREE.TorusGeometry(0.152, 0.009, 10, 64), new THREE.MeshBasicMaterial({ color: 0xf0d6a8 }));
+  edge.rotation.x = Math.PI / 2;
+  g.add(edge);
   g.userData.topMat = mat;
   g.userData.ring = ring;
   return g;

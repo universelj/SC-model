@@ -42,7 +42,9 @@ button { font-family: var(--font); }
 .btn.primary { background: var(--tan); color: #fff; }
 .btn.primary:hover { background: #9c825f; }
 .btn:disabled { opacity: .35; cursor: default; }
-.btn.round { width: 40px; height: 40px; padding: 0; border-radius: 50%; font-size: 24px; line-height: 36px; flex: none; }
+.btn { min-height: 44px; }
+.btn.round { width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 24px; line-height: 40px; flex: none; }
+#btnRecenter { font-size: 22px; color: var(--tan); }
 .btn.play { white-space: nowrap; }
 .btn.play.on { background: var(--tan); color: #fff; }
 #btnVoice.on { background: var(--tan); color: #fff; }
@@ -74,7 +76,8 @@ button { font-family: var(--font); }
   transition: transform .25s, opacity .25s;
 }
 .panel.hidden { transform: translateX(20px); opacity: 0; pointer-events: none; }
-.panel-handle { display: none; }
+.panel-grab { display: none; }
+.panel-handle { width: 40px; height: 5px; background: #d6d0c6; border-radius: 3px; margin: 0 auto; }
 .panel-close {
   position: absolute; top: 8px; right: 10px; width: 30px; height: 30px; border: 0; background: none;
   font-size: 24px; color: #999; cursor: pointer; line-height: 30px;
@@ -95,7 +98,7 @@ button { font-family: var(--font); }
 .panel tr.invest td { background: #fbf8f3; }
 .panel tr.invest td.k { color: var(--red); }
 .panel .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.panel .chip { border: 1px solid var(--tan); background: #fff; color: var(--dark); border-radius: 14px; padding: 5px 12px; font-size: 13px; cursor: pointer; }
+.panel .chip { border: 1px solid var(--tan); background: #fff; color: var(--dark); border-radius: 20px; padding: 8px 14px; min-height: 40px; font-size: 14px; cursor: pointer; }
 .panel .chip:hover { background: var(--tan-pale); }
 .panel .back { border: 0; background: none; color: var(--tan); font-size: 13px; padding: 0; margin-bottom: 8px; cursor: pointer; }
 .panel .note { font-size: 12px; color: #999; line-height: 1.6; margin-top: 10px; }
@@ -135,7 +138,10 @@ button { font-family: var(--font); }
   padding: 4px 10px; border-radius: 4px; white-space: nowrap; cursor: pointer; pointer-events: auto;
   box-shadow: 0 2px 8px rgba(0,0,0,.06); user-select: none;
 }
-.label3d .no { color: var(--tan); margin-right: 4px; }
+.label3d .no { color: var(--tan); margin-right: 5px; }
+.culled { visibility: hidden !important; }
+.herotag { font-family: var(--font); font-size: 12px; font-weight: 700; color: #fff; background: var(--red); padding: 3px 9px; border-radius: 10px; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 6px rgba(178,46,41,.35); }
+.menu .mno { color: var(--tan); margin-right: 8px; font-weight: 700; }
 .label3d.wip { color: #777; border-color: #d8d2c8; border-left-color: #d8d2c8; font-weight: 400; }
 .label3d .soon { margin-left: 6px; font-size: 10px; color: #fff; background: #c9b597; padding: 1px 5px; border-radius: 6px; }
 .label3d.active { background: var(--tan); color: #fff; }
@@ -166,20 +172,26 @@ button { font-family: var(--font); }
   .btn { padding: 6px 10px; font-size: 13px; }
   .top-actions { gap: 6px; }
   .panel {
-    left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 58vh;
-    border-radius: 14px 14px 0 0; border-left: 0; border-right: 0; border-bottom: 0;
+    left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 45vh;
+    border-radius: 16px 16px 0 0; border-left: 0; border-right: 0; border-bottom: 0;
     padding-bottom: env(safe-area-inset-bottom);
+    transition: transform .25s, opacity .25s, height .25s ease;
   }
+  .panel.dragging { transition: none; }
   .panel.hidden { transform: translateY(30px); }
-  .panel-handle { display: block; width: 40px; height: 4px; background: #ddd; border-radius: 2px; margin: 8px auto 0; flex: none; }
-  .panel-body { padding: 8px 16px 18px; }
+  .panel-grab { display: block; flex: none; padding: 10px 0 8px; touch-action: none; cursor: grab; }
+  .panel-close { top: 6px; width: 44px; height: 44px; line-height: 44px; }
+  .panel-body { padding: 0 16px 18px; }
+  .panel[data-sheet="peek"] .panel-body { overflow: hidden; }
   .panel h2 { font-size: 17px; }
-  .stepbar { gap: 6px; padding: 6px; }
+  .stepbar { gap: 5px; padding: 5px; }
+  .btn.play { font-size: 13px; }
   .step-info { min-width: 88px; }
   .step-name { font-size: 15px; }
   .btn.play { padding: 6px 10px; }
   body.panel-open .stepbar { opacity: 0; pointer-events: none; }
   body.panel-open .hint { display: none; }
+  body.panel-open.sheet-peek .stepbar { opacity: 1; pointer-events: auto; bottom: calc(126px + env(safe-area-inset-bottom)); }
   .label3d { font-size: 11px; padding: 3px 7px; }
   .partlabel { font-size: 11px; }
 }

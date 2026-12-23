@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildFactory, makeHeroWafer, STATION_ORDER, VIEW_DIR, RAIL } from './factory.js';
 import { OVERVIEW, STEPS, MACHINES, PARTS, SOURCES } from './data.js';
@@ -78,6 +78,15 @@ const factory = buildFactory(scene, {
 // 主角晶圆和每一步的停靠位置
 const hero = makeHeroWafer();
 scene.add(hero);
+// 统一的站点编号（和墙上编号牌、站牌一致）
+const STATION_NO = { entry: '00', clean: '01', depo: '02', track: '03', scanner: '04', etch: '05', strip: '06', metro: '07', implant: '08', cmp: '09' };
+// “你的晶圆”标签
+const heroTagDiv = document.createElement('div');
+heroTagDiv.className = 'herotag';
+heroTagDiv.textContent = '你的晶圆';
+const heroTag = new CSS2DObject(heroTagDiv);
+heroTag.position.set(0, 0.32, 0);
+hero.add(heroTag);
 const ANCH = factory.anchors;
 // 晶圆在两站之间：先退到设备前方，升到天车轨道高度，平移，再降下来进入下一台设备
 const TRAVEL_Y = RAIL.y - 0.75, FRONT_Z = -0.4;
@@ -285,20 +294,67 @@ const panel = $('panel');
 const body = $('panelBody');
 
 let panelOpen = false;
-// 手机上讲解卡片从底部弹出时，把画面往上挪，设备不会被卡片挡住
+// 手机上讲解卡片是可拖动的底部抽屉：收起 / 半屏 / 全屏三档
+let sheet = 'half';
+const sheetPx = () => ({ peek: 118, half: Math.round(window.innerHeight * 0.45), full: Math.round(window.innerHeight * 0.88) });
+function panelCover() {
+  if (!isMobile() || !panelOpen) return 0;
+  return panel.getBoundingClientRect().height || sheetPx()[sheet];
+}
+function setSheet(state) {
+  sheet = state;
+  panel.dataset.sheet = state;
+  document.body.classList.toggle('sheet-peek', state === 'peek');
+  if (isMobile()) panel.style.height = sheetPx()[state] + 'px';
+  else panel.style.height = '';
+  applyViewOffset();
+}
+// 拖动抽屉把手：松手后吸附到最近的一档；轻点则在三档之间切换
+(function setupSheetDrag() {
+  const grab = $('panelHandle');
+  let y0 = 0, h0 = 0, dragging = false, moved = 0;
+  grab.addEventListener('pointerdown', (e) => {
+    if (!isMobile()) return;
+    dragging = true; moved = 0; y0 = e.clientY; h0 = panel.getBoundingClientRect().height;
+    panel.classList.add('dragging');
+    grab.setPointerCapture(e.pointerId);
+  });
+  grab.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const dy = e.clientY - y0;
+    moved = Math.max(moved, Math.abs(dy));
+    const hpx = Math.min(window.innerHeight * 0.9, Math.max(90, h0 - dy));
+    panel.style.height = hpx + 'px';
+  });
+  const end = () => {
+    if (!dragging) return;
+    dragging = false;
+    panel.classList.remove('dragging');
+    if (moved < 6) { setSheet(sheet === 'peek' ? 'half' : sheet === 'half' ? 'full' : 'half'); return; }
+    const hNow = panel.getBoundingClientRect().height;
+    const opts = sheetPx();
+    const best = Object.keys(opts).reduce((a, b) => (Math.abs(opts[a] - hNow) < Math.abs(opts[b] - hNow) ? a : b));
+    setSheet(best);
+  };
+  grab.addEventListener('pointerup', end);
+  grab.addEventListener('pointercancel', end);
+})();
+// 讲解卡片挡住一块画面时，把画面往没被挡住的地方挪
 function applyViewOffset() {
   const w = window.innerWidth, h = window.innerHeight;
-  if (isMobile() && panelOpen) camera.setViewOffset(w, h, 0, h * 0.24, w, h);
+  if (isMobile() && panelOpen) camera.setViewOffset(w, h, 0, Math.min(panelCover(), h * 0.6) / 2, w, h);
   // 电脑上讲解卡片在右边，把画面往左挪半个卡片宽
   else if (!isMobile() && panelOpen) camera.setViewOffset(w, h, (panel.offsetWidth + 14) / 2, 0, w, h);
   else camera.clearViewOffset();
   camera.updateProjectionMatrix();
 }
 function openPanel() {
+  const wasOpen = panelOpen;
   panel.classList.remove('hidden');
   document.body.classList.add('panel-open');
   panelOpen = true;
-  applyViewOffset();
+  if (!wasOpen || sheet === 'peek') setSheet(isMobile() ? 'half' : sheet);
+  else applyViewOffset();
 }
 function closePanel() {
   panel.classList.add('hidden');
@@ -323,7 +379,7 @@ function machineHTML(id) {
     for (const p of m.parts) h += `<button class="chip" data-part="${p}">${esc(PARTS[p].title)}</button>`;
     h += '</div>';
   }
-  if (m.placeholder) h += '<p class="note">这一站下一轮再建 3D 模型，先看文字介绍。</p>';
+  if (m.placeholder) h += '<p class="note">这一站目前只有文字介绍，3D 设备会在后续版本补上。</p>';
   return h;
 }
 
@@ -339,7 +395,7 @@ function bindChips() {
 
 function showStepPanel(i) {
   const s = STEPS[i];
-  let h = `<div class="stepbox"><div class="k">第 ${i + 1} 步 / 共 ${STEPS.length} 步 · ${esc(s.name)}</div><p>${esc(s.what)}</p><canvas class="section"></canvas></div>`;
+  let h = `<div class="stepbox"><div class="k">第 ${i + 1} 步 / 共 ${STEPS.length} 步 · ${esc(s.name)} · 在 ${STATION_NO[s.station]} 号站</div><p>${esc(s.what)}</p><canvas class="section"></canvas></div>`;
   h += `<div class="chips" style="margin:10px 0 4px">`;
   if (i > 0) h += `<button class="chip" data-go="-1">‹ 上一步</button>`;
   if (i < STEPS.length - 1) h += `<button class="chip" data-go="1" style="background:#B09673;color:#fff">下一步：${esc(STEPS[i + 1].name)} ›</button>`;
@@ -389,7 +445,7 @@ function showOverview() {
   const max = Math.max(...o.shares.map((s) => s[1]));
   for (const [k, v] of o.shares) {
     const hl = ['光刻', '刻蚀'].includes(k);
-    h += `<div class="bar${hl ? ' hl' : ''}"><div class="lbl"><span>${k}${hl ? ' · 本次已建' : ''}</span><span>约 ${v}%</span></div><div class="track"><div class="fill" style="width:${(v / max) * 100}%"></div></div></div>`;
+    h += `<div class="bar${hl ? ' hl' : ''}"><div class="lbl"><span>${k}${hl ? ' · 可拆看部件' : ''}</span><span>约 ${v}%</span></div><div class="track"><div class="fill" style="width:${(v / max) * 100}%"></div></div></div>`;
   }
   h += `</div><p class="note">${o.sharesNote}</p><table>`;
   for (const [k, v] of o.sections) h += `<tr><td class="k">${k}</td><td>${v}</td></tr>`;
@@ -408,10 +464,11 @@ function showOverview() {
 /* ---------- 站点菜单 ---------- */
 const menu = $('stationMenu');
 function buildMenu() {
-  let h = '<div class="group">已建成（可点开部件）</div>';
-  for (const id of ['track', 'scanner', 'etch']) h += `<button data-st="${id}"><span>${MACHINES[id].title}</span><span class="badge">3D</span></button>`;
-  h += '<div class="group">下一轮再建</div>';
-  for (const id of STATION_ORDER.filter((x) => MACHINES[x].placeholder)) h += `<button data-st="${id}"><span>${MACHINES[id].title}</span><span class="badge wip">建设中</span></button>`;
+  let h = '<div class="group">按参观顺序</div>';
+  for (const id of STATION_ORDER) {
+    const m = MACHINES[id];
+    h += `<button data-st="${id}"><span><b class="mno">${STATION_NO[id]}</b>${m.title.replace(/（.*）/, '')}</span><span class="badge${m.placeholder ? ' wip' : ''}">${m.placeholder ? '文字介绍' : '可拆看'}</span></button>`;
+  }
   menu.innerHTML = h;
   menu.querySelectorAll('[data-st]').forEach((b) => (b.onclick = () => { menu.classList.add('hidden'); stopPlay(); focusMachine(b.dataset.st, true); }));
 }
@@ -424,12 +481,12 @@ document.addEventListener('click', (e) => { if (!menu.contains(e.target) && e.ta
 // 画面上真正露出来的部分（讲解卡片会挡住一块）
 function visibleFrac() {
   const w = window.innerWidth;
-  if (isMobile()) return { fx: 0.92, fy: 0.4 };
-  return { fx: (w - 400) / w, fy: 0.78 };
+  if (isMobile()) return { fx: 0.9, fy: Math.max(0.35, 1 - (sheetPx().half + 70) / window.innerHeight) };
+  return { fx: (w - 420) / w, fy: 0.7 };
 }
 // 总览视角
 function overviewView() {
-  if (isMobile() && window.innerHeight > window.innerWidth) return [[7, 6, 4.5], [-9, 0.6, -3.5]];
+  if (isMobile() && window.innerHeight > window.innerWidth) return [[3.5, 3.1, 2.2], [-11, 1.5, -4.2]];
   return [[3, 21, 24], [1, 0.5, -3.5]];
 }
 // 导览视角：按设备的大小自动算镜头距离，让设备刚好占满画面
@@ -446,7 +503,9 @@ function viewFor(id) {
   const th = tv * camera.aspect;
   const wApparent = _size.x * Math.abs(dir.z) + _size.z * Math.abs(dir.x) * 0.6;
   const hApparent = _size.y * 0.85 + _size.z * Math.abs(dir.y) * 0.45;
-  const dist = Math.max(wApparent / 2 / (th * fx), hApparent / 2 / (tv * fy)) * 1.38 + _size.z * 0.15;
+  let dist = Math.max(wApparent / 2 / (th * fx), hApparent / 2 / (tv * fy)) * 1.45 + _size.z * 0.15;
+  // 只有文字介绍的站：镜头停远一点，看全貌
+  if (MACHINES[id]?.placeholder) dist *= 1.5;
   const target = new THREE.Vector3(_ctr.x, Math.min(_ctr.y, 1.4), _ctr.z + _size.z * 0.12);
   const pos = target.clone().add(dir.multiplyScalar(dist));
   return { pos: pos.toArray(), target: target.toArray(), dist };
@@ -457,7 +516,7 @@ const INF = Infinity;
 let limitPending = null;
 function applyLimits(mode, dist) {
   if (mode === 'free') {
-    Object.assign(controls, { minAzimuthAngle: -INF, maxAzimuthAngle: INF, minDistance: 1.5, maxDistance: 45, enablePan: true, minPolarAngle: 0, maxPolarAngle: Math.PI * 0.47 });
+    Object.assign(controls, { minAzimuthAngle: -INF, maxAzimuthAngle: INF, minDistance: 1.5, maxDistance: 45, enablePan: false, minPolarAngle: 0, maxPolarAngle: Math.PI * 0.47 });
     return;
   }
   const az = controls.getAzimuthalAngle();
@@ -484,20 +543,20 @@ function flyToStation(id, dur = 1.6) {
   flyTo(v.pos, v.target, dur, { mode: 'guided', dist: v.dist });
 }
 
-/* ---------- 高亮和标签 ---------- */
-const hl = new THREE.Box3Helper(new THREE.Box3(), 0xB09673);
-hl.visible = false;
-hl.material.transparent = true;
-hl.material.opacity = 0.45;
-scene.add(hl);
+/* ---------- 高亮：选中的部件微微发出棕金色的光 ---------- */
+let glowed = [];
 function highlight(obj) {
-  if (!obj) { hl.visible = false; return; }
-  obj.updateWorldMatrix(true, true);
-  const b = new THREE.Box3();
-  obj.traverse((o) => { if (o.isMesh && o.geometry.type !== 'PlaneGeometry') b.expandByObject(o); });
-  b.expandByScalar(0.06);
-  hl.box.copy(b);
-  hl.visible = true;
+  for (const [m, orig] of glowed) m.material = orig;
+  glowed = [];
+  if (!obj) return;
+  obj.traverse((o) => {
+    if (!o.isMesh || o.material?.transparent || Array.isArray(o.material) || !o.material?.isMeshStandardMaterial) return;
+    const c = o.material.clone();
+    c.emissive = new THREE.Color(0xB09673);
+    c.emissiveIntensity = 0.32;
+    glowed.push([o, o.material]);
+    o.material = c;
+  });
 }
 
 let focused = null;
@@ -512,13 +571,35 @@ function focusStation(id) {
 function focusMachine(id, showInfo) {
   focusStation(id);
   highlight(null);
+  // 底部步骤条跟着同步：跳到这台设备对应的那一步
+  const si = STEPS.findIndex((x) => x.station === id);
+  if (si >= 0 && !move) {
+    currentStep = si;
+    setWaferAt(STEPS[si].id);
+    setWaferState(STEPS[si].state);
+  }
+  updateBar(si >= 0 ? currentStep : null, id);
   if (showInfo) showMachinePanel(id);
+  followWafer = null;
   flyToStation(id);
+}
+function updateBar(i, viewing) {
+  if (i === null) {
+    $('stepCount').textContent = `正在看 ${STATION_NO[viewing] || ''} 号站`;
+    $('stepName').textContent = MACHINES[viewing].title.replace(/（.*）/, '');
+    return;
+  }
+  const s = STEPS[i];
+  $('stepCount').textContent = `第 ${i + 1} 步 / 共 ${STEPS.length} 步 · ${STATION_NO[s.station]} 号站`;
+  $('stepName').textContent = s.name;
+  $('btnPrev').disabled = i === 0;
+  $('btnNext').disabled = i === STEPS.length - 1;
 }
 
 /* ---------- 晶圆的旅程 ---------- */
 let currentStep = 0;
 let move = null; // 晶圆移动的路径
+let followWafer = null; // 镜头跟随晶圆
 function setWaferAt(stepId) {
   hero.position.copy(ANCH[stepId].pos);
 }
@@ -543,15 +624,14 @@ function goStep(i, opts = {}) {
   else moveWafer(prev.id, s.id);
   currentStep = i;
   setWaferState(s.state);
-  $('stepCount').textContent = `第 ${i + 1} 步 / 共 ${STEPS.length} 步`;
-  $('stepName').textContent = s.name;
-  $('btnPrev').disabled = i === 0;
-  $('btnNext').disabled = i === STEPS.length - 1;
+  updateBar(i);
   focusStation(s.station);
   const st = factory.stations[s.station];
   highlight(s.part ? st.parts[s.part]?.obj : null);
   if (!opts.noPanel) showStepPanel(i);
-  flyToStation(s.station, 1.8);
+  // 晶圆在路上时，镜头跟着晶圆走；到站后再对准设备
+  if (move) { fly = null; controls.enabled = false; applyLimits('free'); followWafer = { station: s.station }; }
+  else { followWafer = null; flyToStation(s.station, 1.8); }
   lastSay = () => STEPS[currentStep].say;
   if (!opts.silent) speak(s.say, playing ? onStepSpoken : null);
   if (playing) scheduleNext(s.say);
@@ -645,7 +725,9 @@ const tmp = new THREE.Vector3();
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 function animate() {
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const rawDt = clock.getDelta();
+  const dt = Math.min(rawDt, 0.05);
+  const mdt = Math.min(rawDt, 0.25); // 晶圆移动、镜头跟随按真实时间走，卡顿时也不会拖慢
   const t = clock.elapsedTime;
 
   // 相机飞行
@@ -662,7 +744,24 @@ function animate() {
       applyLimits(limitPending?.mode || 'free', limitPending?.dist);
     }
   }
+  // 晶圆在路上：镜头跟着它走
+  if (followWafer) {
+    const k = 1 - Math.exp(-mdt * 3.5);
+    const want = hero.position.clone().add(new THREE.Vector3(1.6, 1.6, 5.2));
+    camera.position.lerp(want, k);
+    controls.target.lerp(hero.position, k);
+    if (!move) {
+      const id = followWafer.station;
+      followWafer = null;
+      controls.enabled = true;
+      flyToStation(id, 1.2);
+    }
+  }
   controls.update();
+  // 晶圆在路上放大一些，进到设备里缩回一点，免得穿模
+  const nearEnd = move && hero.position.distanceTo(move.pts[move.pts.length - 1]) < 2.2;
+  const wantScale = move && !nearEnd ? 2.4 : 1.45;
+  hero.scale.setScalar(THREE.MathUtils.lerp(hero.scale.x, wantScale, 1 - Math.exp(-dt * 6)));
   // 主光跟着镜头看的地方走
   sun.target.position.copy(controls.target);
   sun.position.copy(controls.target).add(new THREE.Vector3(5, 11, 7));
@@ -696,7 +795,7 @@ function animate() {
 
   // 主角晶圆移动
   if (move) {
-    move.d += move.speed * dt;
+    move.d += move.speed * mdt;
     let d = Math.min(move.d, move.total);
     for (let i = 0; i < move.lens.length; i++) {
       if (d <= move.lens[i] || i === move.lens.length - 1) {
@@ -717,14 +816,54 @@ function animate() {
 
   renderer.render(scene, camera);
   labelRenderer.render(scene, camera);
+  if (t - lastCull > 0.15) { lastCull = t; cullLabels(); }
   requestAnimationFrame(animate);
 }
+
+/* ---------- 标签整理：出屏、被卡片挡住或互相重叠的标签自动收起 ---------- */
+let lastCull = -1;
+const _p = new THREE.Vector3();
+function cullLabels() {
+  const W = window.innerWidth, H = window.innerHeight;
+  const top = 64, bottom = H - (isMobile() ? Math.max(panelCover(), 90) : 90);
+  const right = !isMobile() && panelOpen ? W - panel.offsetWidth - 24 : W;
+  const items = [];
+  const add = (obj, pri) => {
+    if (!obj || !obj.visible) return;
+    obj.getWorldPosition(_p);
+    _p.project(camera);
+    const el = obj.element;
+    const x = (_p.x * 0.5 + 0.5) * W, y = (-_p.y * 0.5 + 0.5) * H;
+    const w = el.offsetWidth || 80, h = el.offsetHeight || 22;
+    items.push({ el, pri, behind: _p.z > 1, r: [x - w / 2, y - h / 2, x + w / 2, y + h / 2] });
+  };
+  add(heroTag, 0);
+  for (const [sid, st] of Object.entries(factory.stations)) {
+    add(st.label, sid === focused ? 1 : MACHINES[sid]?.placeholder ? 4 : 3);
+    for (const pl of st.partLabels) add(pl, 2);
+  }
+  items.sort((a, b) => a.pri - b.pri);
+  const kept = [];
+  for (const it of items) {
+    const [x0, y0, x1, y1] = it.r;
+    let hide = it.behind || x0 < 4 || x1 > right - 4 || y0 < top || y1 > bottom;
+    if (!hide) hide = kept.some((k) => !(x1 < k[0] || x0 > k[2] || y1 < k[1] || y0 > k[3]));
+    it.el.classList.toggle('culled', hide);
+    if (!hide) kept.push(it.r);
+  }
+}
+
+/* ---------- 回到当前站 ---------- */
+$('btnRecenter').onclick = () => {
+  if (focused) flyToStation(focused, 1.0);
+  else flyTo(...overviewView());
+};
 
 /* ---------- 窗口变化 ---------- */
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.fov = isMobile() ? 60 : 48;
-  applyViewOffset();
+  if (panelOpen) setSheet(sheet); else applyViewOffset();
   renderer.setSize(window.innerWidth, window.innerHeight);
   labelRenderer.setSize(window.innerWidth, window.innerHeight);
 });
