@@ -10,6 +10,7 @@ import * as Fab from './d-fab.js';
 import * as Equip from './d-equip.js';
 import * as Materials from './d-materials.js';
 import * as Packaging from './d-packaging.js';
+import { getPlus, GLOSSARY, QUIZ } from './content/index.js';
 
 const MODS = [Design, Fab, Equip, Materials, Packaging];
 const SHORT = { design: '设计', fab: '制造', equip: '设备', materials: '材料', packaging: '封测' };
@@ -169,57 +170,131 @@ let fly = null;
 function flyTo(pos, tgt, dur = 1.1) {
   fly = { p0: camera.position.clone(), t0: target.clone(), p1: pos.clone(), t1: tgt.clone(), start: performance.now(), dur: dur * 1000 };
 }
+let areaAspect = innerWidth / innerHeight;
+// 镜头距离：总览站把整个小区装进模型区；其他站按模型区宽高比拉远一点，免得两边被裁掉
 function stationView(s) {
-  const k = isMobile() ? 1.3 : 1;
-  return s.world.clone().add(s.dir.clone().multiplyScalar(s.dist * k));
+  const asp = Math.max(0.4, areaAspect);
+  const vf = THREE.MathUtils.degToRad(camera.fov) / 2;
+  const hf = Math.atan(Math.tan(vf) * asp);
+  let dist = s.dist;
+  const d = cur && D[cur];
+  if (d && s.index === 0) {
+    const p = d.info.plot;
+    const elev = Math.asin(Math.min(1, Math.abs(s.dir.y)));
+    const needW = (p.w * 0.56) / Math.tan(hf);
+    const needD = (p.d * 0.56 * Math.sin(elev) + 4) / Math.tan(vf);
+    dist = Math.max(needW, needD, 24);
+  } else {
+    dist *= Math.min(2.1, Math.max(1, 1.5 / asp));
+  }
+  return s.world.clone().add(s.dir.clone().multiplyScalar(dist));
 }
 // 全城视角：电脑从南往北斜看；手机竖屏把东西向转成上下，整座城装得下
 const CITY_VIEW = () => isMobile()
   ? { pos: new THREE.Vector3(235, 255, 14), target: new THREE.Vector3(0, 0, 12) }
   : { pos: new THREE.Vector3(0, 150, 150), target: new THREE.Vector3(0, 0, 10) };
 
-/* ---------- 讲解内容：分组、关键数字、出处 ---------- */
+/* ---------- 讲解内容：按标题分组、关键数字、名词解释、小测验、出处 ---------- */
 const NUM_RE = /(约\s?)?\d[\d,.]*(?:\s?[–~～-]\s?\d[\d,.]*)?\s?(?:%|％|万亿美元|亿美元|万亿元|亿元|万亿|亿|万片|万颗|层|nm|纳米|英寸|微米|美元|倍)/g;
-const hl = (t) => esc(t).replace(NUM_RE, (m) => `<span class="num">${m}</span>`);
 const isSrc = (k) => /出处|来源/.test(k);
 const isInv = (k) => /投资|机会|风险|看什么|钱/.test(k);
-const isCo = (k) => /谁在做|厂商|龙头|代表|玩家|公司|国内|海外|谁|机型/.test(k);
-const isFig = (k, v) => /规模|份额|国产化|市场|数字|占|产能|营收|收入|多少|毛利/.test(k) || (String(v).match(NUM_RE) || []).length >= 2;
-function figTiles(rows) {
-  const out = [];
-  for (const [k, v] of rows) {
-    const m = String(v).match(NUM_RE);
-    if (!m) continue;
-    out.push(`<div class="fig"><b>${esc(m[0].replace(/\s/g, ''))}</b><span>${esc(k)}</span></div>`);
-    if (out.length >= 4) break;
-  }
-  return out.length ? `<div class="figs">${out.join('')}</div>` : '';
+const isCo = (k) => /谁在做|厂商|龙头|代表|玩家|公司|国内|海外|谁/.test(k);
+const isFig = (k) => /规模|份额|国产化|市场|产能|营收|收入|毛利|占设备投资|多少/.test(k);
+// 名词表：正文里第一次出现的术语可以点开看解释
+const GLS = GLOSSARY.map((g, i) => ({ ...g, i, words: [g.term, ...(g.aka || [])].filter((w) => w && w.length >= 2) }));
+function glossLinker(did) {
+  const seen = new Set();
+  const list = [];
+  for (const g of GLS) if (g.d === 'all' || g.d === did) for (const w of g.words) list.push([w, g.i]);
+  list.sort((a, b) => b[0].length - a[0].length);
+  const re = list.length ? new RegExp(list.map(([w]) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g') : null;
+  const map = new Map(list);
+  return (text) => {
+    const marks = [];
+    let t = String(text ?? '');
+    if (re) t = t.replace(re, (m) => { const gi = map.get(m); if (gi == null || seen.has(gi)) return m; seen.add(gi); marks.push([gi, m]); return `\u0001${marks.length - 1}\u0002`; });
+    let h = esc(t).replace(NUM_RE, (m) => `<span class="num">${m}</span>`);
+    return h.replace(/\u0001(\d+)\u0002/g, (_, k) => { const [gi, m] = marks[+k]; return `<button class="term" data-g="${gi}">${esc(m)}</button>`; });
+  };
 }
 function bodyHTML(d, s) {
+  const hl = glossLinker(d.info.id);
+  const plus = getPlus(d.info.id, s.id) || {};
   const rows = (s.rows || []).filter((r) => r && r[0] && r[1]);
-  const ana = rows.find((r) => r[0] === '打个比方');
+  const ptech = (plus.tech || []).filter((r) => r && r[0] && r[1]);
+  const pinv = (plus.invest || []).filter((r) => r && r[0] && r[1]);
+  const ana = rows.find((r) => r[0] === '打个比方') || ptech.find((r) => r[0] === '打个比方');
   const rest = rows.filter((r) => r !== ana);
   const src = rest.filter((r) => isSrc(r[0]));
-  const inv = rest.filter((r) => !isSrc(r[0]) && isInv(r[0]));
-  const co = rest.filter((r) => !isSrc(r[0]) && !isInv(r[0]) && isCo(r[0]));
-  const fig = rest.filter((r) => !isSrc(r[0]) && !isInv(r[0]) && !isCo(r[0]) && isFig(r[0], r[1]));
-  const what = rest.filter((r) => !src.includes(r) && !inv.includes(r) && !co.includes(r) && !fig.includes(r));
+  const inv = [...rest.filter((r) => !isSrc(r[0]) && isInv(r[0])), ...pinv.filter((r) => !isCo(r[0]) && !isSrc(r[0]))];
+  const co = [...rest.filter((r) => !isSrc(r[0]) && !isInv(r[0]) && isCo(r[0])), ...ptech.filter((r) => isCo(r[0])), ...pinv.filter((r) => isCo(r[0]))];
+  const fig = rest.filter((r) => !isSrc(r[0]) && !isInv(r[0]) && !isCo(r[0]) && isFig(r[0]));
+  const what = rest.filter((r) => !src.includes(r) && !isInv(r[0]) && !isCo(r[0]) && !fig.includes(r));
+  const tech = ptech.filter((r) => r !== ana && !isCo(r[0]));
   const items = (list) => list.map(([k, v]) => `<div class="item"><div class="k">${esc(k)}</div><div class="v">${hl(v)}</div></div>`).join('');
-  const grp = (title, list, cls = '', extra = '') => (list.length ? `<section class="grp ${cls}"><h3>${title}</h3>${extra}${items(list)}</section>` : '');
+  const grp = (title, list, cls = '', extra = '') => (list.length || extra ? `<section class="grp ${cls}"><h3>${title}</h3>${extra}${items(list)}</section>` : '');
+  const figs = (plus.figures || []).filter((f) => f && f.value);
+  const tiles = figs.length ? `<div class="figs">${figs.map((f) => `<div class="fig"><b>${esc(f.value)}</b><span>${esc(f.label)}${f.year ? ' · ' + esc(f.year) : ''}</span>${f.note ? `<em>${esc(f.note)}</em>` : ''}</div>`).join('')}</div>` : '';
   let h = '';
   if (!GL) h += `<div class="nogl-note">这台设备显示不了 3D 画面，这里是文字版，内容一样。也可以看 <a href="cards.html">小区目录</a>。</div>`;
   if (ana) h += `<div class="analogy"><span class="lbl">打个比方</span>${hl(ana[1])}</div>`;
   if (s.lead) h += `<p class="lead">${hl(s.lead)}</p>`;
-  h += grp('它做什么', what);
-  h += grp('关键数字', fig, '', figTiles(fig));
+  h += grp('产品与技术', tech, 'tech');
+  h += grp(tech.length ? '在产业链里' : '它做什么', what);
+  h += grp('关键数字', fig, '', tiles);
   h += grp('主要公司', co);
   h += grp('投资视角', inv, 'invest');
-  const srcList = [...src.map((r) => r[1])];
+  const total = d.stations.length - 1;
+  const quiz = QUIZ[d.info.id];
+  if (s.index === total && quiz && quiz.length) {
+    h += `<section class="grp quiz"><h3>小测验 · ${quiz.length} 题</h3>${quiz.map((q, qi) => `<div class="qz" data-q="${qi}"><div class="qq">${qi + 1}. ${esc(q.q)}</div><div class="qo">${q.options.map((o, oi) => `<button data-o="${oi}">${esc(o)}</button>`).join('')}</div><div class="qe" hidden></div></div>`).join('')}</section>`;
+  }
+  const srcList = [...src.map((r) => r[1]), ...figs.filter((f) => f.source).map((f) => `${f.label}：${f.source}`), ...[...ptech, ...pinv].filter((r) => isSrc(r[0])).map((r) => r[1])];
   if (s.index === 0) for (const x of d.sources || []) srcList.push(Array.isArray(x) ? x.join('：') : typeof x === 'string' ? x : x.title || x.name || '');
-  if (srcList.length) h += `<details class="src"><summary>数据来源（${srcList.length} 条）</summary><ul>${srcList.filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>`;
+  const uniq = [...new Set(srcList.filter(Boolean))];
+  if (uniq.length) h += `<details class="src"><summary>数据来源（${uniq.length} 条）</summary><ul>${uniq.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>`;
   if (s.index === 0 && d.info.oldPage) h += `<a class="oldlink" href="${esc(d.info.oldPage)}">打开这个小区原来的单独页面 ›</a>`;
   return h;
 }
+// 小测验作答
+$('#pBody').addEventListener('click', (e) => {
+  const b = e.target.closest('.qz button'); if (!b || !cur) return;
+  const box = b.closest('.qz'); const q = QUIZ[cur][+box.dataset.q]; const oi = +b.dataset.o;
+  box.querySelectorAll('button').forEach((x, i) => { x.disabled = true; x.classList.toggle('right', i === q.answer); x.classList.toggle('wrong', i === oi && oi !== q.answer); });
+  const ex = box.querySelector('.qe'); ex.hidden = false; ex.textContent = (oi === q.answer ? '答对了。' : '再想想：正确答案是“' + q.options[q.answer] + '”。') + q.explain;
+});
+// 点术语：小气泡解释
+const tip = $('#tip');
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('.term');
+  if (!t) { if (!e.target.closest('#tip')) tip.hidden = true; return; }
+  const g = GLOSSARY[+t.dataset.g]; if (!g) return;
+  tip.innerHTML = `<b>${esc(g.term)}</b>${g.aka && g.aka.length ? `<i>也叫：${esc(g.aka.join('、'))}</i>` : ''}<p>${esc(g.plain)}</p><button class="p-link" id="tipAll">看全部名词 ›</button>`;
+  tip.hidden = false;
+  const r = t.getBoundingClientRect(), tw = Math.min(300, innerWidth - 20);
+  tip.style.width = tw + 'px';
+  tip.style.left = Math.max(10, Math.min(r.left, innerWidth - tw - 10)) + 'px';
+  const below = r.bottom + 8, th = tip.offsetHeight;
+  tip.style.top = (below + th > innerHeight - 10 ? Math.max(10, r.top - th - 8) : below) + 'px';
+});
+tip.addEventListener('click', (e) => { if (e.target.id === 'tipAll') { tip.hidden = true; openGloss(); } });
+// 总名词表
+const gloss = $('#gloss');
+const DNAME = { all: '通用', design: '芯片设计', fab: '晶圆制造', equip: '半导体设备', materials: '半导体材料', packaging: '封装测试' };
+function renderGloss(q = '') {
+  const order = ['all', ...(cur ? [cur] : []), ...['design', 'fab', 'equip', 'materials', 'packaging'].filter((x) => x !== cur)];
+  const ql = q.trim().toLowerCase();
+  const hit = (g) => !ql || [g.term, ...(g.aka || []), g.plain].join(' ').toLowerCase().includes(ql);
+  $('#glossList').innerHTML = order.map((d) => {
+    const list = GLOSSARY.filter((g) => g.d === d && hit(g));
+    return list.length ? `<div class="gh">${DNAME[d] || d}</div>` + list.map((g) => `<div class="gi"><b>${esc(g.term)}</b>${g.aka && g.aka.length ? `<i>${esc(g.aka.join('、'))}</i>` : ''}<p>${esc(g.plain)}</p></div>`).join('') : '';
+  }).join('') || '<p class="empty">没有找到这个词。</p>';
+}
+function openGloss() { renderGloss($('#glossQ').value); gloss.hidden = false; $('#glossQ').focus({ preventScroll: true }); }
+$('#glossQ').addEventListener('input', (e) => renderGloss(e.target.value));
+$('#glossClose').addEventListener('click', () => { gloss.hidden = true; });
+gloss.addEventListener('click', (e) => { if (e.target === gloss) gloss.hidden = true; });
+$('#pGloss').addEventListener('click', openGloss);
 
 /* ---------- 语音朗读：浏览器自带中文语音，不连外部服务 ---------- */
 const TTS = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
@@ -231,7 +306,9 @@ function pickVoice() {
 }
 if (TTS) { pickVoice(); speechSynthesis.addEventListener?.('voiceschanged', pickVoice); }
 function speechText(s) {
-  const parts = [s.name, s.lead, ...(s.rows || []).filter((r) => r && r[1] && !isSrc(r[0])).map(([k, v]) => `${k}：${v}`)];
+  const plus = (cur && getPlus(cur, s.id)) || {};
+  const rows = [...(s.rows || []), ...(plus.tech || []), ...(plus.invest || [])];
+  const parts = [s.name, s.lead, ...rows.filter((r) => r && r[1] && !isSrc(r[0])).map(([k, v]) => `${k}：${v}`)];
   return parts.filter(Boolean).join('。')
     .replace(/（[^）]*?(?:\d{4}|转引|证券|研究|统计|报告|年报|公告|官网|估算)[^）]*）/g, '')
     .replace(/\([^)]*?(?:\d{4}|source)[^)]*\)/gi, '')
@@ -276,37 +353,63 @@ function setSpeaking(v) {
   $('#speak').textContent = v ? '■' : '▶';
   $('#speak').setAttribute('aria-label', v ? '停止朗读' : '朗读');
 }
-const autoRead = $('#autoRead');
-autoRead.checked = localStorage.getItem('sc-autoread') === '1';
-autoRead.addEventListener('change', () => localStorage.setItem('sc-autoread', autoRead.checked ? '1' : '0'));
+const autoBtn = $('#pAuto');
+const autoRead = { checked: localStorage.getItem('sc-autoread') === '1' };
+const paintAuto = () => { autoBtn.classList.toggle('on', autoRead.checked); autoBtn.setAttribute('aria-pressed', autoRead.checked); autoBtn.title = autoRead.checked ? '切站时自动朗读：开' : '切站时自动朗读：关'; };
+paintAuto();
+autoBtn.addEventListener('click', () => { autoRead.checked = !autoRead.checked; localStorage.setItem('sc-autoread', autoRead.checked ? '1' : '0'); paintAuto(); });
 const toggleSpeak = () => { if (speaking) stopSpeak(); else if (cur) speak(D[cur].stations[idx]); };
 $('#pSpeak').addEventListener('click', toggleSpeak);
 $('#speak').addEventListener('click', toggleSpeak);
-if (TTS) { $('#pSpeak').hidden = false; $('#autoWrap').hidden = false; }
+if (TTS) { $('#pSpeak').hidden = false; autoBtn.hidden = false; }
 
-/* ---------- 小地图 ---------- */
+/* ---------- 小地图：真实俯视布局（主路、小区、建筑轮廓、站点），可收起 ---------- */
 const mini = $('#mini');
-const B = { x0: -122, x1: 122, z0: -72, z1: 97 };
-const MW = 200, MH = Math.round((MW * (B.z1 - B.z0)) / (B.x1 - B.x0));
-const mx = (x) => ((x - B.x0) / (B.x1 - B.x0)) * MW, mz = (z) => ((z - B.z0) / (B.z1 - B.z0)) * MH;
+const B = { x0: -124, x1: 124, z0: -72, z1: 97 };
+const MW = 240, MH = Math.round((MW * (B.z1 - B.z0)) / (B.x1 - B.x0));
+const mx = (x) => (((x - B.x0) / (B.x1 - B.x0)) * MW).toFixed(1), mz = (z) => (((z - B.z0) / (B.z1 - B.z0)) * MH).toFixed(1);
+const sx = (w) => ((w / (B.x1 - B.x0)) * MW).toFixed(1), sz = (d) => ((d / (B.z1 - B.z0)) * MH).toFixed(1);
+// 每个小区取较大的建筑块，画成小方块轮廓
+const FOOT = {};
+{
+  const box = new THREE.Box3(), sz3 = new THREE.Vector3();
+  for (const id of ORDER) {
+    const list = [];
+    D[id].group.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh) return;
+      box.setFromObject(o); box.getSize(sz3);
+      if (sz3.y < 0.6 || sz3.x * sz3.z < 2.5 || sz3.x > 60 || sz3.z > 60) return;
+      list.push([box.min.x, box.min.z, sz3.x, sz3.z, sz3.x * sz3.z]);
+    });
+    list.sort((a, b) => b[4] - a[4]);
+    FOOT[id] = list.slice(0, 70);
+  }
+}
+let miniOpen = !isMobile();
 function renderMini() {
-  let svg = `<div class="cap"><span>小地图</span><span>点哪去哪</span></div><svg viewBox="0 0 ${MW} ${MH}" role="img" aria-label="半导体城小地图">`;
-  svg += `<line class="road" x1="${mx(-122)}" y1="${mz(0)}" x2="${mx(122)}" y2="${mz(0)}"/><line class="road" x1="${mx(0)}" y1="${mz(-40)}" x2="${mx(0)}" y2="${mz(31)}"/>`;
+  if (!miniOpen) { mini.classList.add('closed'); mini.innerHTML = `<button class="mtoggle" id="miniT" aria-label="打开小地图">地图</button>`; return; }
+  mini.classList.remove('closed');
+  let svg = `<div class="cap"><span>小地图 · 点哪去哪</span><button class="mtoggle" id="miniT" aria-label="收起小地图">收起</button></div><svg viewBox="0 0 ${MW} ${MH}" role="img" aria-label="半导体城小地图">`;
+  for (const r of ROADS) {
+    const [x0, z0, x1, z1] = r;
+    svg += `<line class="road" x1="${mx(x0)}" y1="${mz(z0)}" x2="${mx(x1)}" y2="${mz(z1)}"/>`;
+  }
+  svg += `<line class="road" x1="${mx(-115)}" y1="${mz(0)}" x2="${mx(115)}" y2="${mz(0)}" opacity=".5"/>`;
   for (const id of ORDER) {
     const p = D[id].info.plot, on = cur === id;
-    svg += `<rect class="plot${on ? ' on' : ''}" data-d="${id}" x="${mx(p.x - p.w / 2)}" y="${mz(p.z - p.d / 2)}" width="${(p.w / (B.x1 - B.x0)) * MW}" height="${(p.d / (B.z1 - B.z0)) * MH}" rx="3"/>`;
-    if (!on) svg += `<text class="ptxt" x="${mx(p.x)}" y="${mz(p.z) + 4}" text-anchor="middle">${SHORT[id]}</text>`;
+    svg += `<g class="pg${on ? ' on' : ''}" data-d="${id}"><rect class="plot" x="${mx(p.x - p.w / 2)}" y="${mz(p.z - p.d / 2)}" width="${sx(p.w)}" height="${sz(p.d)}" rx="2"/>`;
+    for (const [x, z, w, d] of FOOT[id]) svg += `<rect class="bld" x="${mx(x)}" y="${mz(z)}" width="${sx(w)}" height="${sz(d)}"/>`;
+    svg += `<text class="ptxt" x="${mx(p.x)}" y="${(+mz(p.z + p.d / 2)) - 3}" text-anchor="middle">${SHORT[id]}</text></g>`;
   }
-  if (cur) {
-    for (const s of D[cur].stations) {
-      if (s.index === 0) continue;
-      svg += `<circle class="st${s.index === idx ? ' on' : ''}" data-d="${cur}" data-i="${s.index}" cx="${mx(s.world.x).toFixed(1)}" cy="${mz(s.world.z).toFixed(1)}" r="${s.index === idx ? 4 : 3}"/>`;
-    }
+  if (cur) for (const s of D[cur].stations) {
+    if (s.index === 0) continue;
+    svg += `<circle class="st${s.index === idx ? ' on' : ''}" data-d="${cur}" data-i="${s.index}" cx="${mx(s.world.x)}" cy="${mz(s.world.z)}" r="${s.index === idx ? 3.6 : 2.6}"/>`;
   }
-  svg += `<circle class="eye" id="eye" r="6" cx="-20" cy="-20"/></svg>`;
+  svg += `<circle class="eye" id="eye" r="5" cx="-20" cy="-20"/></svg>`;
   mini.innerHTML = svg;
 }
 mini.addEventListener('click', (e) => {
+  if (e.target.closest('#miniT')) { miniOpen = !miniOpen; renderMini(); return; }
   const t = e.target.closest('[data-d]'); if (!t) return;
   go(t.dataset.d, t.dataset.i ? +t.dataset.i : 0);
 });
@@ -314,7 +417,7 @@ let eyeT = 0;
 function updateEye(now) {
   if (now - eyeT < 200) return; eyeT = now;
   const e = document.getElementById('eye'); if (!e) return;
-  e.setAttribute('cx', mx(target.x).toFixed(1)); e.setAttribute('cy', mz(target.z).toFixed(1));
+  e.setAttribute('cx', mx(target.x)); e.setAttribute('cy', mz(target.z));
 }
 
 /* ---------- 状态与界面 ---------- */
@@ -375,10 +478,12 @@ function renderCityText() {
 $('#pBody').addEventListener('click', (e) => { const t = e.target.closest('[data-go]'); if (t) go(t.dataset.go, 0); });
 
 function setExpanded(v) {
+  const changed = expanded !== v;
   expanded = v;
   document.body.classList.toggle('expanded', v);
   $('#pClose').hidden = !GL;
   resize();
+  if (changed && cur && GL) { const s = D[cur].stations[idx]; flyTo(stationView(s), s.world, 0.6); }
 }
 $('#expand').addEventListener('click', () => setExpanded(true));
 $('#pClose').addEventListener('click', () => setExpanded(false));
@@ -400,6 +505,8 @@ function go(id, i = 0, fast = false) {
     // 进小区时自动展开分屏讲解（之后用户收起就保持收起）
     if (lastWasCity) { expanded = true; document.body.classList.add('expanded'); }
     lastWasCity = false;
+    document.body.classList.add('in-district');
+    resize();
     flyTo(stationView(s), s.world, fast ? 0.01 : 1.2);
     history.replaceState(null, '', `#${id}/${s.id}`);
   }
@@ -463,17 +570,21 @@ if (GL) {
 /* ---------- 尺寸：分屏时把模型画在讲解栏旁边，谁也不挡谁 ---------- */
 function resize() {
   if (!GL) return;
-  const w = innerWidth, h = innerHeight;
-  renderer.setSize(w, h, false);
-  labels.setSize(w, h);
-  camera.aspect = w / h;
-  camera.clearViewOffset();
+  const W = innerWidth, H = innerHeight;
+  let x = 0, y = 0, w = W, h = H;
   if (expanded && cur) {
     const panel = $('#panel');
-    if (isMobile()) { const ph = panel.offsetHeight || h * 0.52; camera.setViewOffset(w, h, 0, ph * 0.5, w, h); }
-    else { const pw = panel.offsetWidth || 420; camera.setViewOffset(w, h, -pw * 0.5, 0, w, h); }
+    if (isMobile()) { h = Math.round(H - (panel.offsetHeight || H * 0.5)); }
+    else { x = panel.offsetWidth || 420; w = W - x; }
   }
+  for (const el of [canvas, labels.domElement]) Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', right: 'auto', bottom: 'auto' });
+  renderer.setSize(w, h, false);
+  labels.setSize(w, h);
+  camera.aspect = areaAspect = w / h;
+  camera.clearViewOffset();
   camera.updateProjectionMatrix();
+  document.documentElement.style.setProperty('--ax', x + 'px');
+  document.documentElement.style.setProperty('--ah', h + 'px');
 }
 addEventListener('resize', resize);
 

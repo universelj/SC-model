@@ -31,20 +31,26 @@
 <aside class="panel" id="panel" aria-live="polite">
   <div class="p-head">
     <div class="p-crumb"><span class="tierchip" id="pTier"></span><span class="p-dist" id="pDistrict"></span>
-      <button class="p-link" id="pList">站点目录</button>
-      <button class="p-link" id="pClose">收起</button>
+      <span class="p-links"><button class="p-link" id="pList">站点</button><button class="p-link" id="pGloss">名词表</button><button class="p-link" id="pClose">收起</button></span>
     </div>
     <div class="p-title"><span class="no" id="pNo"></span><h2 id="pName"></h2></div>
     <div class="progress"><i id="pBar"></i></div>
     <div class="p-ctrl">
       <button class="pc" id="pPrev">‹ 上一站</button>
       <button class="pc speak" id="pSpeak" hidden>▶ 朗读</button>
+      <button class="pc auto" id="pAuto" hidden aria-pressed="false">自动读</button>
       <button class="pc primary" id="pNext">下一站 ›</button>
     </div>
-    <label class="auto" id="autoWrap" hidden><input type="checkbox" id="autoRead"> 切站时自动朗读</label>
   </div>
   <div class="p-body" id="pBody"></div>
 </aside>
+<div class="tip" id="tip" hidden></div>
+<div class="gloss" id="gloss" hidden>
+  <div class="gbox" role="dialog" aria-label="名词表">
+    <div class="ghead"><b>名词表</b><input id="glossQ" type="search" placeholder="搜一个词，比如 光刻、CoWoS"><button class="p-link" id="glossClose">关闭</button></div>
+    <div class="glist" id="glossList"></div>
+  </div>
+</div>
 
 <!-- 收起时：底部一小条 -->
 <footer class="dock" id="dock">
