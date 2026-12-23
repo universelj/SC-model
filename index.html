@@ -28,6 +28,7 @@
       </div>
     </div>
     <div class="top-actions">
+      <button id="btnVoice" class="btn ghost" aria-pressed="false">语音讲解</button>
       <button id="btnOverview" class="btn ghost">钱花在哪</button>
       <button id="btnStations" class="btn ghost">站点</button>
     </div>
@@ -63,7 +64,8 @@
   // 出错时把原因显示在加载页上，而不是一直转圈
   window.__showLoadError = function (msg) {
     var l = document.getElementById('loading');
-    if (!l || l.classList.contains('done')) return;
+    if (!l || l.classList.contains('done') || window.__loadErrorShown) return;
+    window.__loadErrorShown = true;
     l.innerHTML = '<div style="max-width:320px;line-height:1.7">网页没能加载出来。<br>' + msg +
       '<br><br>可以刷新一下，或换用新版的 Safari、Chrome 再试。</div>';
   };

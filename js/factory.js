@@ -1,36 +1,45 @@
-// 搭建工厂场景：车间、天车轨道、光刻机、涂胶显影机、刻蚀机，以及待建站点
+// 搭建工厂场景：洁净室参观通道、天车轨道、涂胶显影机、光刻机、刻蚀机，以及待建站点
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 export const COLORS = {
   tan: 0xB09673,
-  tanLight: 0xd8c8b0,
+  tanLight: 0xd9cbb5,
   red: 0xB22E29,
-  darkRed: 0x69201C,
   dark: 0x313131,
   gray: 0xE0E0E0,
-  white: 0xf3f2ef,
-  floor: 0xf1eee9,
 };
 
+/* ---------- 材质 ---------- */
 const M = {
-  body: new THREE.MeshStandardMaterial({ color: COLORS.white, roughness: 0.55, metalness: 0.05 }),
-  bodyWarm: new THREE.MeshStandardMaterial({ color: 0xf6f3ee, roughness: 0.6 }),
-  tan: new THREE.MeshStandardMaterial({ color: COLORS.tan, roughness: 0.5, metalness: 0.15 }),
-  tanLight: new THREE.MeshStandardMaterial({ color: COLORS.tanLight, roughness: 0.6 }),
-  dark: new THREE.MeshStandardMaterial({ color: COLORS.dark, roughness: 0.6, metalness: 0.2 }),
-  gray: new THREE.MeshStandardMaterial({ color: 0xcfcfcf, roughness: 0.5, metalness: 0.3 }),
-  steel: new THREE.MeshStandardMaterial({ color: 0xb8bcc0, roughness: 0.3, metalness: 0.7 }),
-  granite: new THREE.MeshStandardMaterial({ color: 0x55575a, roughness: 0.8 }),
-  red: new THREE.MeshStandardMaterial({ color: COLORS.red, roughness: 0.5, emissive: COLORS.red, emissiveIntensity: 0.35 }),
-  green: new THREE.MeshStandardMaterial({ color: 0x5f9a6a, emissive: 0x5f9a6a, emissiveIntensity: 0.5 }),
-  glass: new THREE.MeshPhysicalMaterial({ color: 0xdfe8ec, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.22, depthWrite: false }),
-  lensGlass: new THREE.MeshPhysicalMaterial({ color: 0xcfe0ea, roughness: 0.05, transparent: true, opacity: 0.6 }),
-  silicon: new THREE.MeshStandardMaterial({ color: 0x8e9196, roughness: 0.25, metalness: 0.6 }),
-  resist: new THREE.MeshStandardMaterial({ color: 0xd9b77e, roughness: 0.3 }),
-  foup: new THREE.MeshStandardMaterial({ color: 0xe8e4dc, roughness: 0.4, transparent: true, opacity: 0.92 }),
+  body: new THREE.MeshStandardMaterial({ color: 0xf4f3f0, roughness: 0.38, metalness: 0.05 }),
+  panel: new THREE.MeshStandardMaterial({ color: 0xeae7e1, roughness: 0.45, metalness: 0.05 }),
+  tan: new THREE.MeshStandardMaterial({ color: COLORS.tan, roughness: 0.35, metalness: 0.35 }),
+  tanMatte: new THREE.MeshStandardMaterial({ color: 0xc9b597, roughness: 0.6 }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.5, metalness: 0.3 }),
+  midGray: new THREE.MeshStandardMaterial({ color: 0x8d8f92, roughness: 0.45, metalness: 0.4 }),
+  steel: new THREE.MeshStandardMaterial({ color: 0xc4c8cc, roughness: 0.22, metalness: 0.85 }),
+  chrome: new THREE.MeshStandardMaterial({ color: 0xe6e8ea, roughness: 0.12, metalness: 0.95 }),
+  granite: new THREE.MeshStandardMaterial({ color: 0x4d4f52, roughness: 0.75, metalness: 0.1 }),
+  red: new THREE.MeshStandardMaterial({ color: COLORS.red, roughness: 0.4, emissive: COLORS.red, emissiveIntensity: 0.6 }),
+  green: new THREE.MeshStandardMaterial({ color: 0x6aa877, emissive: 0x6aa877, emissiveIntensity: 0.9 }),
+  amber: new THREE.MeshStandardMaterial({ color: 0xe0b35c, emissive: 0xe0b35c, emissiveIntensity: 0.7 }),
+  glass: new THREE.MeshPhysicalMaterial({ color: 0xe8f0f3, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }),
+  lensGlass: new THREE.MeshPhysicalMaterial({ color: 0xbfd8e6, roughness: 0.02, transparent: true, opacity: 0.55 }),
+  silicon: new THREE.MeshStandardMaterial({ color: 0x9da2a8, roughness: 0.15, metalness: 0.8 }),
+  resist: new THREE.MeshStandardMaterial({ color: 0xd9b77e, roughness: 0.25, metalness: 0.2 }),
+  foup: new THREE.MeshPhysicalMaterial({ color: 0xece7de, roughness: 0.3, transparent: true, opacity: 0.94 }),
+  ghost: new THREE.MeshStandardMaterial({ color: 0xf1ebe1, roughness: 0.5, transparent: true, opacity: 0.55 }),
 };
 
+/* ---------- 基础形状 ---------- */
+function rbox(w, h, d, mat, x = 0, y = 0, z = 0, r) {
+  const rad = r ?? Math.min(0.06, w / 4, h / 4, d / 4);
+  const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, rad), mat);
+  m.position.set(x, y, z);
+  return m;
+}
 function box(w, h, d, mat, x = 0, y = 0, z = 0) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   m.position.set(x, y, z);
@@ -41,31 +50,62 @@ function cyl(rt, rb, h, mat, seg = 32, x = 0, y = 0, z = 0) {
   m.position.set(x, y, z);
   return m;
 }
-
-// 柔和的地面阴影，代替实时阴影，手机上也流畅
-let shadowTex = null;
-function softShadow(w, d) {
-  if (!shadowTex) {
-    const c = document.createElement('canvas');
-    c.width = c.height = 128;
-    const g = c.getContext('2d');
-    const grd = g.createRadialGradient(64, 64, 10, 64, 64, 64);
-    grd.addColorStop(0, 'rgba(0,0,0,0.28)');
-    grd.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = grd;
-    g.fillRect(0, 0, 128, 128);
-    shadowTex = new THREE.CanvasTexture(c);
-  }
-  const m = new THREE.Mesh(
-    new THREE.PlaneGeometry(w, d),
-    new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })
-  );
-  m.rotation.x = -Math.PI / 2;
-  m.position.y = 0.012;
-  return m;
+function tube(points, r, mat) {
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
+  return new THREE.Mesh(new THREE.TubeGeometry(curve, 40, r, 10, false), mat);
 }
 
-// 给物体打上“可点击”的标记
+// 设备上的小屏幕（操作界面）
+let screenTex = null;
+function screen(w, h) {
+  if (!screenTex) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 160;
+    const g = c.getContext('2d');
+    g.fillStyle = '#2f3134'; g.fillRect(0, 0, 256, 160);
+    g.fillStyle = '#B09673'; g.fillRect(0, 0, 256, 22);
+    g.fillStyle = '#e9e2d4';
+    for (let i = 0; i < 5; i++) g.fillRect(14, 36 + i * 22, 70 + ((i * 37) % 90), 8);
+    g.strokeStyle = '#B09673'; g.lineWidth = 3; g.beginPath();
+    for (let x = 0; x < 90; x += 6) g.lineTo(150 + x, 120 - Math.sin(x / 12) * 30 - x * 0.3);
+    g.stroke();
+    g.fillStyle = '#6aa877'; g.beginPath(); g.arc(236, 11, 5, 0, 7); g.fill();
+    screenTex = new THREE.CanvasTexture(c);
+    screenTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  const g = new THREE.Group();
+  g.add(rbox(w + 0.05, h + 0.05, 0.04, M.dark, 0, 0, 0, 0.015));
+  const s = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false }));
+  s.position.z = 0.021;
+  g.add(s);
+  return g;
+}
+
+// 状态灯塔：绿/黄/红
+function lightTower(h = 0.45) {
+  const g = new THREE.Group();
+  g.add(cyl(0.018, 0.018, h, M.steel, 10, 0, h / 2, 0));
+  const mats = [M.green, M.amber, M.red];
+  mats.forEach((m, i) => g.add(cyl(0.04, 0.04, 0.07, i === 0 ? m : new THREE.MeshStandardMaterial({ color: m.color, roughness: 0.4, transparent: true, opacity: 0.55 }), 16, 0, h + 0.04 + i * 0.075, 0)));
+  g.add(cyl(0.042, 0.042, 0.012, M.dark, 16, 0, h + 0.27, 0));
+  return g;
+}
+
+// 一排散热格栅
+function vents(w, h, n, mat = M.midGray) {
+  const g = new THREE.Group();
+  for (let i = 0; i < n; i++) g.add(box(w, 0.012, 0.012, mat, 0, -h / 2 + (i + 0.5) * (h / n), 0));
+  return g;
+}
+
+// 门板：在外壳上贴一块略凸出的板，造出“分缝”的效果
+function doorPanel(w, h, x, y, z, mat = M.panel) {
+  const g = new THREE.Group();
+  g.add(rbox(w, h, 0.03, mat, x, y, z, 0.012));
+  g.add(box(0.012, h * 0.35, 0.03, M.steel, x + w / 2 - 0.08, y, z + 0.02));
+  return g;
+}
+
 function tag(obj, info) {
   obj.userData = { ...obj.userData, ...info };
   return obj;
@@ -85,69 +125,130 @@ function makeLabel(html, cls, onClick) {
 /* ---------- 晶圆盒 FOUP ---------- */
 function makeFoup() {
   const g = new THREE.Group();
-  g.add(box(0.42, 0.34, 0.4, M.foup, 0, 0.17, 0));
-  g.add(box(0.44, 0.04, 0.42, M.tan, 0, 0.36, 0));
-  g.add(box(0.2, 0.05, 0.08, M.dark, 0, 0.41, 0));
+  g.add(rbox(0.4, 0.33, 0.4, M.foup, 0, 0.17, 0, 0.05));
+  g.add(rbox(0.36, 0.28, 0.02, M.tanMatte, 0, 0.17, 0.2, 0.01));
+  g.add(rbox(0.26, 0.04, 0.16, M.dark, 0, 0.36, 0, 0.015));
   return g;
 }
 
-/* ---------- 车间 ---------- */
+/* ---------- 洁净室车间 ---------- */
+export const HALL = { x0: -36, x1: 42, back: -9, front: 4.5, ceil: 5.4 };
+
+function floorTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#eeebe6'; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = '#e2ded7';
+  for (let y = 12; y < 256; y += 16) for (let x = 12; x < 256; x += 16) { g.beginPath(); g.arc(x, y, 2.2, 0, 7); g.fill(); }
+  g.strokeStyle = '#d6d1c9'; g.lineWidth = 3; g.strokeRect(1.5, 1.5, 253, 253);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
 function buildHall(scene) {
-  // 地面
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(120, 40), new THREE.MeshStandardMaterial({ color: COLORS.floor, roughness: 0.9 }));
+  const W = HALL.x1 - HALL.x0, cx = (HALL.x0 + HALL.x1) / 2;
+  const D = HALL.front - HALL.back, cz = (HALL.front + HALL.back) / 2;
+
+  // 防静电高架地板（0.6 米一块的带孔地砖）
+  const ft = floorTexture();
+  ft.repeat.set(W / 0.6, D / 0.6);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ map: ft, roughness: 0.7, metalness: 0.05 }));
   floor.rotation.x = -Math.PI / 2;
-  floor.position.set(2, 0, -2);
+  floor.position.set(cx, 0, cz);
   scene.add(floor);
 
-  // 防静电地板的格子
-  const grid = new THREE.GridHelper(120, 200, 0xdcd6cc, 0xe6e1d9);
-  grid.position.set(2, 0.003, -2);
-  grid.material.transparent = true;
-  grid.material.opacity = 0.7;
-  scene.add(grid);
+  // 参观通道：浅色地面 + 金色边线
+  const walk = new THREE.Mesh(new THREE.PlaneGeometry(W, 3.2), new THREE.MeshStandardMaterial({ color: 0xf6f2ea, roughness: 0.8 }));
+  walk.rotation.x = -Math.PI / 2;
+  walk.position.set(cx, 0.004, 2.0);
+  scene.add(walk);
+  for (const z of [0.38, 3.6]) {
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(W, 0.06), new THREE.MeshBasicMaterial({ color: COLORS.tan }));
+    line.rotation.x = -Math.PI / 2;
+    line.position.set(cx, 0.006, z);
+    scene.add(line);
+  }
+  // 通道边的玻璃护栏
+  scene.add(box(W, 0.9, 0.02, M.glass, cx, 0.55, 0.3));
+  scene.add(box(W, 0.05, 0.07, M.tan, cx, 1.02, 0.3));
+  scene.add(box(W, 0.1, 0.08, M.panel, cx, 0.05, 0.3));
+  for (let x = HALL.x0; x <= HALL.x1; x += 3) scene.add(box(0.04, 0.95, 0.04, M.steel, x, 0.52, 0.3));
 
-  // 晶圆走的路线：地面上的金色引导线
-  const path = new THREE.Mesh(new THREE.PlaneGeometry(92, 0.08), new THREE.MeshBasicMaterial({ color: COLORS.tan }));
-  path.rotation.x = -Math.PI / 2;
-  path.position.set(2, 0.006, -0.6);
-  scene.add(path);
+  // 后墙：浅色墙板 + 竖向分缝
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xefece7, roughness: 0.9 });
+  scene.add(box(W, HALL.ceil, 0.2, wallMat, cx, HALL.ceil / 2, HALL.back));
+  const seamMat = new THREE.MeshStandardMaterial({ color: 0xe2ddd5 });
+  for (let x = HALL.x0; x <= HALL.x1; x += 1.5) scene.add(box(0.015, HALL.ceil - 0.6, 0.02, seamMat, x, HALL.ceil / 2, HALL.back + 0.11));
+  scene.add(box(W, 0.3, 0.06, M.tanMatte, cx, 0.15, HALL.back + 0.12));
+  // 两端墙
+  scene.add(box(0.2, HALL.ceil, D, wallMat, HALL.x0, HALL.ceil / 2, cz));
+  scene.add(box(0.2, HALL.ceil, D, wallMat, HALL.x1, HALL.ceil / 2, cz));
 
-  // 后墙
-  const wall = box(120, 6, 0.3, new THREE.MeshStandardMaterial({ color: 0xebe8e3, roughness: 0.95 }), 2, 3, -10);
-  scene.add(wall);
-  const wallBand = box(120, 0.25, 0.32, M.tanLight, 2, 1.0, -10);
-  scene.add(wallBand);
-
-  // 柱子
-  for (let x = -44; x <= 48; x += 11.5) {
-    scene.add(box(0.6, 6, 0.6, new THREE.MeshStandardMaterial({ color: 0xe9e6e0 }), x, 3, -9.6));
+  // 天花板：只从下面看得见（俯视时自动隐藏），带发光的过滤器灯板
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ color: 0xf2f0ec, roughness: 0.9, side: THREE.BackSide }));
+  ceil.rotation.x = -Math.PI / 2;
+  ceil.position.set(cx, HALL.ceil, cz);
+  scene.add(ceil);
+  const lampMat = new THREE.MeshBasicMaterial({ color: 0xfffdf6, side: THREE.BackSide });
+  for (let x = HALL.x0 + 1; x < HALL.x1; x += 2.4) {
+    for (const z of [-7, -4.2, -1.4, 2]) {
+      const lamp = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.35), lampMat);
+      lamp.rotation.x = -Math.PI / 2;
+      lamp.position.set(x, HALL.ceil - 0.01, z);
+      scene.add(lamp);
+    }
   }
 }
 
-/* ---------- 天车轨道（AMHS） ---------- */
-export function buildRail(scene) {
-  const rail = new THREE.Group();
-  const y = 3.6, z = -1.4;
-  rail.add(box(96, 0.08, 0.12, M.gray, 2, y, z));
-  rail.add(box(96, 0.05, 0.3, M.steel, 2, y + 0.08, z));
-  for (let x = -44; x <= 48; x += 4) {
-    rail.add(box(0.05, 2.2, 0.05, M.gray, x, y + 1.15, z));
+// 每个展位：地面区域、两侧玻璃隔断、后墙编号牌
+function buildBay(scene, x0, x1, num, title, zoneColor) {
+  const cx = (x0 + x1) / 2;
+  const pad = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 - 0.3, 8.6), new THREE.MeshStandardMaterial({ color: zoneColor || 0xf3efe8, roughness: 0.85, transparent: true, opacity: 0.7 }));
+  pad.rotation.x = -Math.PI / 2;
+  pad.position.set(cx, 0.003, -4.7);
+  scene.add(pad);
+  for (const x of [x0, x1]) {
+    scene.add(box(0.03, 2.4, 3.2, M.glass, x, 1.25, -7.3));
+    scene.add(box(0.06, 0.06, 3.2, M.tan, x, 2.47, -7.3));
+    scene.add(box(0.06, 2.5, 0.06, M.steel, x, 1.25, -5.7));
   }
-  scene.add(rail);
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fbf9f5'; g.fillRect(0, 0, 512, 128);
+  g.fillStyle = '#B09673'; g.fillRect(0, 0, 14, 128);
+  g.font = 'bold 64px "Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif';
+  g.fillStyle = '#B09673'; g.fillText(num, 36, 86);
+  g.fillStyle = '#313131'; g.font = 'bold 50px "Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif';
+  g.fillText(title, 130, 84);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }));
+  sign.position.set(cx, 4.2, HALL.back + 0.12);
+  scene.add(sign);
+}
 
-  // 几辆来回跑的天车小车
+/* ---------- 天车轨道（AMHS） ---------- */
+export const RAIL = { y: 4.55, z: -1.0 };
+function buildRail(scene) {
+  const W = HALL.x1 - HALL.x0 - 1, cx = (HALL.x0 + HALL.x1) / 2;
+  scene.add(rbox(W, 0.1, 0.16, M.steel, cx, RAIL.y, RAIL.z, 0.03));
+  scene.add(box(W, 0.04, 0.3, M.panel, cx, RAIL.y + 0.08, RAIL.z));
+  for (let x = HALL.x0 + 1; x <= HALL.x1 - 1; x += 3) scene.add(box(0.04, HALL.ceil - RAIL.y, 0.04, M.steel, x, (HALL.ceil + RAIL.y) / 2, RAIL.z));
   const carts = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 3; i++) {
     const c = new THREE.Group();
-    c.add(box(0.5, 0.25, 0.4, M.body, 0, -0.1, 0));
-    c.add(box(0.52, 0.06, 0.42, M.tan, 0, 0.03, 0));
-    const f = makeFoup();
-    f.position.y = -0.62;
-    c.add(f);
-    c.add(box(0.03, 0.4, 0.03, M.dark, 0.15, -0.35, 0));
-    c.add(box(0.03, 0.4, 0.03, M.dark, -0.15, -0.35, 0));
-    c.position.set(-40 + i * 24, y - 0.05, z);
-    c.userData.speed = (i % 2 ? -1 : 1) * (1.4 + i * 0.25);
+    c.add(rbox(0.55, 0.28, 0.42, M.body, 0, -0.12, 0, 0.05));
+    c.add(box(0.57, 0.05, 0.44, M.tan, 0, 0.02, 0));
+    const f = makeFoup(); f.position.y = -0.66; c.add(f);
+    c.add(box(0.02, 0.38, 0.02, M.dark, 0.16, -0.36, 0));
+    c.add(box(0.02, 0.38, 0.02, M.dark, -0.16, -0.36, 0));
+    c.position.set(HALL.x0 + 4 + i * 26, RAIL.y - 0.06, RAIL.z);
+    c.userData.speed = (i % 2 ? -1 : 1) * (1.3 + i * 0.3);
     scene.add(c);
     carts.push(c);
   }
@@ -155,94 +256,107 @@ export function buildRail(scene) {
 }
 
 /* ---------- 涂胶显影机 ---------- */
-function buildTrack(onPick) {
+function buildTrack() {
   const g = new THREE.Group();
   tag(g, { machineId: 'track' });
-  const L = 6;
+  const L = 5.6, D = 2.2;
 
-  // 下柜（化学品、泵）
-  g.add(box(L, 0.9, 2.0, M.body, 0, 0.45, 0));
-  for (let i = 0; i < 6; i++) g.add(box(0.9, 0.7, 0.02, M.bodyWarm, -L / 2 + 0.55 + i * 0.98, 0.45, 1.01));
-  g.add(box(L, 0.06, 2.02, M.tan, 0, 0.92, 0));
+  // 底柜（化学品、泵），门板分缝
+  g.add(rbox(L, 0.95, D, M.body, 0, 0.5, 0, 0.05));
+  for (let i = 0; i < 6; i++) g.add(doorPanel(0.86, 0.72, -L / 2 + 0.52 + i * 0.913, 0.52, D / 2 + 0.005));
+  g.add(box(L - 0.2, 0.06, 0.02, M.dark, 0, 0.06, D / 2 + 0.01)); // 踢脚
 
-  // 后排：热盘塔
+  // 后半段：热盘塔
   const hot = new THREE.Group();
   tag(hot, { partId: 'hotplate' });
-  for (let s = 0; s < 3; s++) {
+  hot.add(rbox(L, 1.55, 0.95, M.body, 0, 1.78, -0.6, 0.05));
+  for (let s = 0; s < 4; s++) {
     for (let i = 0; i < 4; i++) {
-      const y = 1.15 + i * 0.32;
-      hot.add(box(0.95, 0.28, 0.75, M.body, -1.9 + s * 1.9, y, -0.55));
-      hot.add(box(0.85, 0.04, 0.02, i === 1 ? M.red : M.tan, -1.9 + s * 1.9, y, -0.16));
+      const x = -2.0 + s * 1.33, y = 1.2 + i * 0.33;
+      hot.add(rbox(1.15, 0.27, 0.05, M.panel, x, y, -0.11, 0.015));
+      hot.add(box(0.5, 0.03, 0.01, (i === 1 && s === 2) ? M.red : M.tanMatte, x, y + 0.05, -0.08));
+      hot.add(box(0.06, 0.06, 0.01, i % 2 ? M.green : M.midGray, x + 0.45, y + 0.05, -0.08));
     }
   }
   g.add(hot);
-  g.add(box(L, 0.1, 0.9, M.body, 0, 2.48, -0.55));
+  // 顶部过滤器
+  g.add(rbox(L + 0.04, 0.22, D + 0.04, M.panel, 0, 2.66, 0, 0.05));
+  const v = vents(L - 1, 0.14, 3); v.position.set(0, 2.66, D / 2 + 0.03); g.add(v);
+  g.add(box(L + 0.06, 0.05, D + 0.06, M.tan, 0, 2.54, 0));
 
-  // 前排：涂胶碗和显影碗（透明罩里能看见）
-  function bowl(x, partId, color) {
+  // 前面的工艺区：涂胶碗、显影碗
+  function bowl(x, partId, waferMat) {
     const b = new THREE.Group();
     tag(b, { partId });
-    b.add(cyl(0.36, 0.3, 0.22, M.gray, 40, 0, 1.05, 0));
-    b.add(cyl(0.3, 0.3, 0.2, M.dark, 40, 0, 1.08, 0));
-    const chuck = new THREE.Group();
-    const wafer = cyl(0.15, 0.15, 0.01, new THREE.MeshStandardMaterial({ color, roughness: 0.25, metalness: 0.3 }), 48, 0, 1.19, 0);
-    chuck.add(wafer);
-    chuck.add(box(0.3, 0.012, 0.02, M.dark, 0, 1.196, 0)); // 让旋转看得出来
-    b.add(chuck);
-    b.userData.spinner = chuck;
-    // 喷嘴臂
-    b.add(box(0.03, 0.35, 0.03, M.steel, 0.42, 1.25, 0));
-    b.add(box(0.4, 0.03, 0.03, M.steel, 0.22, 1.42, 0));
-    b.add(cyl(0.02, 0.01, 0.08, M.tan, 12, 0.03, 1.37, 0));
+    b.add(cyl(0.34, 0.3, 0.24, M.steel, 48, 0, 1.1, 0));
+    b.add(cyl(0.3, 0.3, 0.2, M.dark, 48, 0, 1.13, 0));
+    const spin = new THREE.Group();
+    spin.add(cyl(0.15, 0.15, 0.01, waferMat, 48, 0, 1.235, 0));
+    spin.add(box(0.29, 0.012, 0.015, M.dark, 0, 1.243, 0));
+    b.add(spin);
+    b.userData.spinner = spin;
+    b.add(cyl(0.02, 0.02, 0.4, M.steel, 12, 0.45, 1.3, -0.1));
+    b.add(box(0.42, 0.03, 0.03, M.steel, 0.24, 1.5, -0.1));
+    b.add(cyl(0.018, 0.008, 0.1, M.tan, 12, 0.04, 1.44, -0.1));
     b.position.set(x, 0, 0.45);
     return b;
   }
-  const coater = bowl(-1.5, 'coater', 0xd9b77e);
-  const developer = bowl(1.5, 'developer', 0xb9c4cc);
+  const resistMat = new THREE.MeshStandardMaterial({ color: 0xd9b77e, roughness: 0.15, metalness: 0.3 });
+  const coater = bowl(-1.65, 'coater', resistMat);
+  const developer = bowl(1.65, 'developer', M.silicon);
   g.add(coater, developer);
+  g.add(box(L - 0.1, 0.02, 1.0, M.panel, 0, 0.985, 0.55)); // 工作台面
 
-  // 前排中间：机械手
+  // 机械手
   const robot = new THREE.Group();
   tag(robot, { partId: 'trackRobot' });
-  robot.add(cyl(0.16, 0.18, 0.25, M.dark, 24, 0, 1.08, 0));
+  robot.add(cyl(0.15, 0.17, 0.24, M.dark, 24, 0, 1.12, 0));
+  robot.add(cyl(0.12, 0.12, 0.1, M.tan, 24, 0, 1.29, 0));
   const arm = new THREE.Group();
-  arm.position.y = 1.25;
-  arm.add(box(0.5, 0.06, 0.12, M.tan, 0.2, 0, 0));
-  arm.add(box(0.35, 0.05, 0.1, M.body, 0.55, 0.05, 0));
-  arm.add(cyl(0.15, 0.15, 0.01, M.silicon, 32, 0.75, 0.09, 0));
+  arm.position.y = 1.36;
+  arm.add(rbox(0.5, 0.06, 0.13, M.body, 0.22, 0, 0, 0.025));
+  arm.add(rbox(0.38, 0.05, 0.1, M.tanMatte, 0.58, 0.05, 0, 0.02));
+  arm.add(cyl(0.15, 0.15, 0.01, M.silicon, 32, 0.78, 0.09, 0));
   robot.add(arm);
-  robot.position.set(0, 0, 0.45);
+  robot.position.set(0, 0, 0.5);
   robot.userData.arm = arm;
   g.add(robot);
-  g.add(box(L - 0.4, 0.03, 0.05, M.steel, 0, 0.96, 0.85)); // 机械手导轨
+  g.add(box(L - 0.6, 0.03, 0.06, M.steel, 0, 1.0, 0.92));
 
-  // 透明罩
-  g.add(box(L, 0.9, 0.95, M.glass, 0, 1.38, 0.5));
-  g.add(box(L, 0.05, 0.97, M.body, 0, 1.85, 0.5));
-  // 罩子框架
-  for (const x of [-L / 2, -L / 6, L / 6, L / 2]) g.add(box(0.05, 0.9, 0.05, M.body, x, 1.38, 0.97));
+  // 玻璃前窗和框架
+  g.add(box(L - 0.1, 1.5, 0.02, M.glass, 0, 1.75, D / 2));
+  for (const x of [-L / 2 + 0.04, -L / 6, L / 6, L / 2 - 0.04]) g.add(box(0.05, 1.5, 0.05, M.panel, x, 1.75, D / 2));
+  g.add(box(L, 0.05, 0.05, M.tan, 0, 1.0, D / 2 + 0.02));
 
-  // 左端装载口
-  const lp = box(0.7, 1.6, 2.0, M.body, -L / 2 - 0.35, 0.8, 0);
+  // 左端：装载口
+  const lp = new THREE.Group();
+  lp.add(rbox(0.75, 1.65, D, M.body, 0, 0.85, 0, 0.05));
+  lp.add(rbox(0.6, 0.06, 0.55, M.tan, 0, 0.95, 0.75, 0.02));
+  const f1 = makeFoup(); f1.position.set(0, 0.98, 0.75); lp.add(f1);
+  lp.add(doorPanel(0.6, 0.6, 0, 0.42, D / 2 + 0.005));
+  lp.position.set(-L / 2 - 0.38, 0, 0);
   g.add(lp);
-  g.add(box(0.6, 0.06, 0.6, M.tan, -L / 2 - 0.35, 0.9, 1.2));
-  const f = makeFoup(); f.position.set(-L / 2 - 0.35, 0.93, 1.2); g.add(f);
-  // 右端接口模块（连向光刻机）
-  g.add(box(0.8, 1.9, 1.8, M.body, L / 2 + 0.4, 0.95, -0.1));
-  g.add(box(0.82, 0.08, 1.82, M.tan, L / 2 + 0.4, 1.6, -0.1));
+  const scr = screen(0.42, 0.28);
+  scr.position.set(-L / 2 - 0.38, 1.45, D / 2 + 0.06);
+  scr.rotation.x = -0.25;
+  g.add(scr);
+  const tower = lightTower();
+  tower.position.set(-L / 2 - 0.6, 1.68, -0.6);
+  g.add(tower);
 
-  // 状态灯塔
-  g.add(cyl(0.04, 0.04, 0.35, M.gray, 12, -L / 2 - 0.55, 1.8, 0.8));
-  g.add(cyl(0.05, 0.05, 0.08, M.green, 12, -L / 2 - 0.55, 2.0, 0.8));
-  g.add(cyl(0.05, 0.05, 0.08, M.tanLight, 12, -L / 2 - 0.55, 2.09, 0.8));
-
-  g.add(softShadow(L + 3, 3.5));
+  // 右端：接口模块，连向光刻机
+  const ifc = new THREE.Group();
+  ifc.add(rbox(0.9, 2.1, D - 0.3, M.body, 0, 1.05, -0.1, 0.05));
+  ifc.add(box(0.92, 0.05, D - 0.28, M.tan, 0, 1.7, -0.1));
+  ifc.add(doorPanel(0.7, 1.2, 0, 0.8, (D - 0.3) / 2 - 0.08));
+  ifc.position.set(L / 2 + 0.45, 0, 0);
+  g.add(ifc);
 
   const parts = {
-    coater: { obj: coater, label: new THREE.Vector3(-1.5, 1.95, 0.6) },
-    developer: { obj: developer, label: new THREE.Vector3(1.5, 1.95, 0.6) },
-    hotplate: { obj: hot, label: new THREE.Vector3(-1.9, 2.7, -0.55) },
-    trackRobot: { obj: robot, label: new THREE.Vector3(0, 1.7, 0.9) },
+    coater: { obj: coater, label: new THREE.Vector3(-1.65, 2.0, 0.9) },
+    developer: { obj: developer, label: new THREE.Vector3(1.65, 2.0, 0.9) },
+    hotplate: { obj: hot, label: new THREE.Vector3(-0.7, 2.3, -0.2) },
+    trackRobot: { obj: robot, label: new THREE.Vector3(0, 1.62, 0.95) },
   };
   return { group: g, parts, anim: { coater, developer, robot } };
 }
@@ -251,103 +365,117 @@ function buildTrack(onPick) {
 function buildScanner() {
   const g = new THREE.Group();
   tag(g, { machineId: 'scanner' });
-  const W = 4.2, H = 2.7, D = 3.0;
+  const W = 4.0, H = 2.6, D = 3.0;
 
-  // 外壳：留出前面的观察窗，能看到内部
-  g.add(box(W, 0.5, D, M.body, 0, 0.25, 0));          // 底座
-  g.add(box(W, H, 0.1, M.body, 0, H / 2, -D / 2));    // 后板
-  g.add(box(0.1, H, D, M.body, -W / 2, H / 2, 0));    // 左板
-  g.add(box(0.1, H, D, M.body, W / 2, H / 2, 0));     // 右板
-  g.add(box(W, 0.12, D, M.body, 0, H, 0));            // 顶板
-  g.add(box(W, 0.7, 0.1, M.body, 0, 0.85, D / 2));    // 前下板
-  g.add(box(W, H - 1.2, 0.04, M.glass, 0, 1.2 + (H - 1.2) / 2, D / 2)); // 观察窗
-  g.add(box(W + 0.02, 0.14, D + 0.02, M.tan, 0, H - 0.25, 0));          // 金色腰线
-  g.add(box(W + 0.02, 0.05, 0.12, M.tan, 0, 1.2, D / 2));
-  // 侧面的电控柜
-  g.add(box(0.9, H, D, M.bodyWarm, W / 2 + 0.45, H / 2, 0));
-  for (let i = 0; i < 3; i++) g.add(box(0.02, 0.6, 0.7, M.tanLight, W / 2 + 0.91, 0.6 + i * 0.75, 0.6));
-  g.add(box(0.06, 0.06, 0.02, M.red, W / 2 + 0.6, 2.2, D / 2 + 0.01)); // 急停按钮
+  // 主机外壳（前面开大观察窗）
+  g.add(rbox(W, 0.62, D, M.body, 0, 0.31, 0, 0.06));
+  g.add(rbox(W, H, 0.12, M.body, 0, H / 2, -D / 2 + 0.06, 0.05));
+  g.add(rbox(0.14, H, D, M.body, -W / 2 + 0.07, H / 2, 0, 0.05));
+  g.add(rbox(0.14, H, D, M.body, W / 2 - 0.07, H / 2, 0, 0.05));
+  g.add(rbox(W + 0.06, 0.3, D + 0.06, M.body, 0, H + 0.05, 0, 0.08));
+  g.add(rbox(W, 0.5, 0.12, M.body, 0, 0.87, D / 2 - 0.06, 0.04));
+  g.add(box(W - 0.2, H - 1.25, 0.02, M.glass, 0, 1.12 + (H - 1.12) / 2, D / 2 - 0.02));
+  g.add(box(W + 0.08, 0.12, D + 0.08, M.tan, 0, H - 0.18, 0));
+  g.add(box(W - 0.15, 0.03, 0.04, M.tan, 0, 1.13, D / 2 + 0.01));
+  // 顶部“帽子”：掩模装载区
+  g.add(rbox(2.0, 0.55, 1.6, M.panel, -0.6, H + 0.45, -0.3, 0.08));
+  const hv = vents(1.6, 0.3, 5); hv.position.set(-0.6, H + 0.45, 0.51); g.add(hv);
+  // 侧面电控柜和操作台
+  const cab = new THREE.Group();
+  cab.add(rbox(1.0, H + 0.2, D, M.body, 0, (H + 0.2) / 2, 0, 0.05));
+  for (let i = 0; i < 3; i++) cab.add(doorPanel(0.8, 0.78, 0, 0.5 + i * 0.86, D / 2 + 0.005));
+  cab.add(box(1.02, 0.12, D + 0.02, M.tan, 0, H - 0.18, 0));
+  cab.position.set(W / 2 + 0.52, 0, 0);
+  g.add(cab);
+  const console1 = screen(0.5, 0.32);
+  console1.position.set(W / 2 + 0.52, 1.55, D / 2 + 0.08);
+  console1.rotation.x = -0.15;
+  g.add(console1);
+  g.add(rbox(0.6, 0.06, 0.3, M.dark, W / 2 + 0.52, 1.1, D / 2 + 0.15, 0.02));
+  g.add(box(0.07, 0.07, 0.03, M.red, W / 2 + 0.25, 0.95, D / 2 + 0.03));
+  const tower = lightTower(0.5);
+  tower.position.set(W / 2 + 0.8, H + 0.2, -0.9);
+  g.add(tower);
 
-  // 内部：花岗岩基座 + 晶圆台
+  // 内部：花岗岩基座 + 双晶圆台
   const waferStage = new THREE.Group();
   tag(waferStage, { partId: 'waferStage' });
-  waferStage.add(box(3.2, 0.25, 2.0, M.granite, 0, 0.62, 0.1));
+  waferStage.add(rbox(3.4, 0.22, 2.2, M.granite, 0, 0.72, 0.1, 0.04));
   const stageA = new THREE.Group();
-  stageA.add(box(0.7, 0.18, 0.7, M.body, 0, 0, 0));
-  stageA.add(box(0.72, 0.03, 0.72, M.tan, 0, 0.1, 0));
-  stageA.add(cyl(0.15, 0.15, 0.012, M.resist, 48, 0, 0.12, 0));
-  stageA.position.set(-0.55, 0.84, 0.3);
+  stageA.add(rbox(0.72, 0.16, 0.72, M.body, 0, 0, 0, 0.04));
+  stageA.add(box(0.74, 0.025, 0.74, M.tan, 0, 0.09, 0));
+  stageA.add(cyl(0.15, 0.15, 0.012, M.resist, 48, 0, 0.11, 0));
+  stageA.position.set(-0.6, 0.91, 0.35);
   const stageB = stageA.clone();
-  stageB.position.set(0.95, 0.84, 0.3);
+  stageB.position.set(0.95, 0.91, 0.35);
   waferStage.add(stageA, stageB);
+  waferStage.add(box(3.0, 0.03, 0.08, M.steel, 0, 0.845, -0.25));
+  waferStage.add(box(3.0, 0.03, 0.08, M.steel, 0, 0.845, 0.9));
   waferStage.userData.stages = [stageA, stageB];
   g.add(waferStage);
 
-  // 投影物镜：一摞镜片筒
+  // 投影物镜
   const lens = new THREE.Group();
   tag(lens, { partId: 'lens' });
-  const rings = [0.34, 0.4, 0.44, 0.42, 0.36, 0.3, 0.26];
+  const rings = [0.3, 0.38, 0.44, 0.46, 0.42, 0.36, 0.3];
   rings.forEach((r, i) => {
-    lens.add(cyl(r, r, 0.14, i % 2 ? M.steel : M.body, 40, 0, 1.12 + i * 0.15, 0));
-    if (i % 2 === 0) lens.add(cyl(r * 0.6, r * 0.6, 0.02, M.lensGlass, 32, 0, 1.12 + i * 0.15 + 0.08, 0));
+    const y = 1.18 + i * 0.15;
+    lens.add(cyl(r, r, 0.13, i % 2 ? M.chrome : M.body, 48, 0, y, 0));
+    lens.add(cyl(r + 0.01, r + 0.01, 0.015, M.tan, 48, 0, y + 0.07, 0));
   });
-  lens.add(cyl(0.48, 0.48, 0.05, M.tan, 40, 0, 1.6, 0));
-  lens.position.set(-0.55, 0, 0.3);
+  lens.add(cyl(0.12, 0.12, 0.02, M.lensGlass, 32, 0, 1.11, 0));
+  lens.add(cyl(0.52, 0.52, 0.05, M.tan, 48, 0, 1.68, 0));
+  lens.position.set(-0.6, 0, 0.35);
   g.add(lens);
 
   // 掩模台
   const reticleStage = new THREE.Group();
   tag(reticleStage, { partId: 'reticleStage' });
-  reticleStage.add(box(1.5, 0.08, 0.9, M.granite, 0, 2.3, 0));
+  reticleStage.add(rbox(1.6, 0.1, 1.0, M.granite, 0, 2.28, 0, 0.03));
   const reticle = new THREE.Group();
-  reticle.add(box(0.5, 0.05, 0.5, M.body, 0, 0, 0));
-  // 掩模版：带电路图案的“底片”
+  reticle.add(rbox(0.5, 0.05, 0.5, M.body, 0, 0, 0, 0.015));
   const rc = document.createElement('canvas');
   rc.width = rc.height = 128;
   const rg = rc.getContext('2d');
-  rg.fillStyle = '#e9e2d4'; rg.fillRect(0, 0, 128, 128);
+  rg.fillStyle = '#efe7d8'; rg.fillRect(0, 0, 128, 128);
   rg.fillStyle = '#8a7356';
   for (let i = 0; i < 9; i++) rg.fillRect(14 + i * 11, 14, 5, 100);
   rg.fillRect(14, 60, 100, 6);
   const reticleTex = new THREE.CanvasTexture(rc);
-  reticle.add(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.015, 0.34), new THREE.MeshStandardMaterial({ map: reticleTex, emissive: 0xffffff, emissiveMap: reticleTex, emissiveIntensity: 0.35 })));
-  reticle.children[1].position.y = 0.035;
-  reticle.position.set(0, 2.38, 0);
+  reticleTex.colorSpace = THREE.SRGBColorSpace;
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.012, 0.34), new THREE.MeshStandardMaterial({ map: reticleTex, emissive: 0xffffff, emissiveMap: reticleTex, emissiveIntensity: 0.4 }));
+  plate.position.y = 0.032;
+  reticle.add(plate);
+  reticle.position.set(0, 2.36, 0);
   reticleStage.add(reticle);
   reticleStage.userData.reticle = reticle;
-  reticleStage.position.set(-0.55, 0, 0.3);
+  reticleStage.position.set(-0.6, 0, 0.35);
   g.add(reticleStage);
 
-  // 曝光的光束（从掩模到晶圆）
+  // 曝光光束
   const beam = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.05, 0.12, 1.4, 24, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0x9fb6ff, transparent: true, opacity: 0.0, depthWrite: false, side: THREE.DoubleSide })
+    new THREE.CylinderGeometry(0.04, 0.1, 0.12, 24, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0x8fa7ff, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide })
   );
-  beam.position.set(-0.55, 1.58, 0.3);
+  beam.position.set(-0.6, 1.06, 0.35);
   g.add(beam);
 
-  // 后方的光源（激光器）和光路管道
+  // 后方光源（激光器）和光路
   const light = new THREE.Group();
   tag(light, { partId: 'lightSource' });
-  light.add(box(1.8, 2.0, 1.4, M.body, 0, 1.0, 0));
-  light.add(box(1.82, 0.12, 1.42, M.tan, 0, 1.7, 0));
-  light.add(box(0.5, 0.5, 0.02, M.dark, -0.4, 1.1, 0.71));
-  light.add(cyl(0.05, 0.05, 0.08, M.green, 12, 0.5, 1.2, 0.72));
-  light.children[light.children.length - 1].rotation.x = Math.PI / 2;
-  // 光路管
-  const pipe = cyl(0.12, 0.12, 2.1, M.steel, 20, 0, 2.15, 1.45);
-  pipe.rotation.x = Math.PI / 2;
-  light.add(pipe);
-  light.add(cyl(0.12, 0.12, 0.3, M.steel, 20, 0, 2.0, 0.6));
-  light.position.set(-0.55, 0, -D / 2 - 1.6);
+  light.add(rbox(1.9, 2.1, 1.4, M.body, 0, 1.05, 0, 0.06));
+  light.add(box(1.92, 0.1, 1.42, M.tan, 0, 1.75, 0));
+  light.add(doorPanel(0.8, 1.2, -0.45, 0.85, 0.705));
+  light.add(doorPanel(0.8, 1.2, 0.45, 0.85, 0.705));
+  light.add(tube([[0, 2.1, 0.3], [0, 2.75, 0.5], [0, 2.75, 1.6], [0, H + 0.2, 2.2]], 0.1, M.steel));
+  light.position.set(-0.6, 0, -D / 2 - 1.5);
   g.add(light);
-  g.add(softShadow(W + 2.5, D + 4));
 
   const parts = {
-    lightSource: { obj: light, label: new THREE.Vector3(-0.55, 2.35, -D / 2 - 1.6) },
-    reticleStage: { obj: reticleStage, label: new THREE.Vector3(0.4, 2.55, 0.6) },
-    lens: { obj: lens, label: new THREE.Vector3(-1.4, 1.65, 0.8) },
-    waferStage: { obj: waferStage, label: new THREE.Vector3(1.2, 1.15, 0.9) },
+    lightSource: { obj: light, label: new THREE.Vector3(0.4, 2.6, -D / 2 - 1.5) },
+    reticleStage: { obj: reticleStage, label: new THREE.Vector3(0.45, 2.45, 0.9) },
+    lens: { obj: lens, label: new THREE.Vector3(-1.45, 1.75, 1.0) },
+    waferStage: { obj: waferStage, label: new THREE.Vector3(1.1, 1.25, 1.1) },
   };
   return { group: g, parts, anim: { waferStage, reticleStage, beam } };
 }
@@ -360,47 +488,56 @@ function buildEtch() {
   // 前端模块 EFEM + 三个装载口
   const efem = new THREE.Group();
   tag(efem, { partId: 'efem' });
-  efem.add(box(3.0, 2.0, 1.0, M.body, 0, 1.0, 0));
-  efem.add(box(3.02, 0.1, 1.02, M.tan, 0, 1.75, 0));
+  efem.add(rbox(3.1, 2.1, 1.0, M.body, 0, 1.05, 0, 0.05));
+  efem.add(box(3.12, 0.08, 1.02, M.tan, 0, 1.8, 0));
+  efem.add(box(2.6, 0.7, 0.02, M.glass, 0, 1.42, 0.51));
+  efem.add(rbox(3.12, 0.18, 1.02, M.panel, 0, 2.16, 0, 0.04));
   for (let i = -1; i <= 1; i++) {
-    efem.add(box(0.6, 0.05, 0.55, M.tan, i * 0.95, 0.9, 0.78));
-    efem.add(box(0.6, 0.85, 0.1, M.bodyWarm, i * 0.95, 0.45, 0.6));
-    const f = makeFoup(); f.position.set(i * 0.95, 0.93, 0.78); efem.add(f);
+    efem.add(rbox(0.62, 0.9, 0.16, M.panel, i * 0.98, 0.45, 0.56, 0.03));
+    efem.add(rbox(0.6, 0.05, 0.56, M.tan, i * 0.98, 0.92, 0.82, 0.02));
+    const f = makeFoup(); f.position.set(i * 0.98, 0.95, 0.82); efem.add(f);
+    efem.add(box(0.08, 0.04, 0.01, M.green, i * 0.98 + 0.2, 0.8, 0.645));
   }
-  efem.position.set(0, 0, 1.6);
+  const scr = screen(0.4, 0.26);
+  scr.position.set(1.62, 1.4, 0.3);
+  scr.rotation.y = Math.PI / 2 - 0.4;
+  efem.add(scr);
+  efem.position.set(0, 0, 1.7);
   g.add(efem);
 
-  // 两个过渡舱（Load Lock）
-  g.add(box(0.7, 0.6, 0.8, M.gray, -0.55, 1.0, 0.7));
-  g.add(box(0.7, 0.6, 0.8, M.gray, 0.55, 1.0, 0.7));
-  g.add(box(2.2, 0.75, 0.9, M.body, 0, 0.35, 0.7));
+  // 过渡舱
+  g.add(rbox(0.7, 0.6, 0.9, M.midGray, -0.5, 1.05, 0.75, 0.05));
+  g.add(rbox(0.7, 0.6, 0.9, M.midGray, 0.5, 1.05, 0.75, 0.05));
+  g.add(rbox(2.0, 0.75, 1.0, M.body, 0, 0.38, 0.75, 0.04));
 
-  // 中央真空传输腔（六边形）
+  // 中央真空传输腔
   const transfer = new THREE.Group();
   tag(transfer, { partId: 'transferRobot' });
-  const hex = cyl(1.15, 1.15, 0.6, M.steel, 6, 0, 1.0, 0);
-  hex.rotation.y = Math.PI / 6;
-  transfer.add(hex);
-  const lid = cyl(1.1, 1.1, 0.02, M.glass, 6, 0, 1.31, 0);
-  lid.rotation.y = Math.PI / 6;
-  transfer.add(lid);
-  const hexBase = cyl(1.2, 1.2, 0.7, M.body, 6, 0, 0.35, 0);
+  const hexBase = cyl(1.22, 1.22, 0.75, M.body, 6, 0, 0.375, 0);
   hexBase.rotation.y = Math.PI / 6;
   transfer.add(hexBase);
-  // 机械手
+  const hex = cyl(1.15, 1.15, 0.55, M.chrome, 6, 0, 1.03, 0);
+  hex.rotation.y = Math.PI / 6;
+  transfer.add(hex);
+  const lidRing = cyl(1.18, 1.18, 0.05, M.tan, 6, 0, 1.32, 0);
+  lidRing.rotation.y = Math.PI / 6;
+  transfer.add(lidRing);
+  const lid = cyl(1.05, 1.05, 0.02, M.glass, 6, 0, 1.33, 0);
+  lid.rotation.y = Math.PI / 6;
+  transfer.add(lid);
   const robot = new THREE.Group();
   robot.add(cyl(0.18, 0.18, 0.1, M.dark, 24, 0, 1.33, 0));
   const arm = new THREE.Group();
   arm.position.y = 1.4;
-  arm.add(box(0.6, 0.05, 0.12, M.tan, 0.3, 0, 0));
-  arm.add(box(0.45, 0.04, 0.1, M.body, 0.75, 0.04, 0));
+  arm.add(rbox(0.6, 0.05, 0.13, M.body, 0.3, 0, 0, 0.02));
+  arm.add(rbox(0.45, 0.04, 0.1, M.tanMatte, 0.75, 0.04, 0, 0.015));
   arm.add(cyl(0.15, 0.15, 0.01, M.silicon, 32, 0.95, 0.07, 0));
   robot.add(arm);
   transfer.add(robot);
   transfer.position.set(0, 0, -1.2);
   g.add(transfer);
 
-  // 四个反应腔
+  // 四个反应腔（中间半透明，能看见晶圆和等离子体）
   const chambers = new THREE.Group();
   tag(chambers, { partId: 'etchChamber' });
   const plasmas = [];
@@ -409,129 +546,155 @@ function buildEtch() {
     const ch = new THREE.Group();
     const r = 1.95;
     ch.position.set(Math.cos(a) * r, 0, -1.2 + Math.sin(a) * r);
-    ch.add(box(1.1, 0.75, 1.1, M.body, 0, 0.375, 0));         // 底柜
-    // 腔体：上下是金属环，中间做成半透明，能看见里面的晶圆和等离子体
-    ch.add(cyl(0.56, 0.56, 0.12, M.steel, 40, 0, 0.81, 0));
-    ch.add(cyl(0.55, 0.55, 0.5, M.glass, 40, 0, 1.12, 0));
-    ch.add(cyl(0.56, 0.56, 0.12, M.steel, 40, 0, 1.43, 0));
-    ch.add(cyl(0.57, 0.57, 0.05, M.tan, 40, 0, 1.51, 0));
-    ch.add(box(0.5, 0.35, 0.5, M.body, 0, 1.71, 0));          // 顶上的射频匹配器
-    ch.add(box(0.52, 0.04, 0.52, M.tan, 0, 1.89, 0));
-    ch.add(cyl(0.22, 0.22, 0.05, M.dark, 32, 0, 0.9, 0));     // 静电卡盘
-    if (idx !== 0) ch.add(cyl(0.15, 0.15, 0.01, M.silicon, 40, 0, 0.93, 0));
+    ch.add(rbox(1.15, 0.78, 1.15, M.body, 0, 0.39, 0, 0.05));
+    ch.add(cyl(0.58, 0.58, 0.12, M.chrome, 48, 0, 0.84, 0));
+    ch.add(cyl(0.55, 0.55, 0.48, M.glass, 48, 0, 1.14, 0));
+    ch.add(cyl(0.58, 0.58, 0.12, M.chrome, 48, 0, 1.44, 0));
+    ch.add(cyl(0.6, 0.6, 0.04, M.tan, 48, 0, 1.52, 0));
+    ch.add(rbox(0.52, 0.36, 0.52, M.body, 0, 1.73, 0, 0.04));
+    ch.add(box(0.53, 0.04, 0.53, M.tan, 0, 1.9, 0));
+    ch.add(cyl(0.06, 0.06, 0.3, M.steel, 12, 0.15, 2.05, 0.15));
+    ch.add(cyl(0.22, 0.22, 0.05, M.dark, 32, 0, 0.92, 0));
+    if (idx !== 0) ch.add(cyl(0.15, 0.15, 0.01, M.silicon, 40, 0, 0.95, 0));
     const plasma = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.4, 0.4, 0.3, 32),
+      new THREE.CylinderGeometry(0.42, 0.42, 0.3, 32),
       new THREE.MeshBasicMaterial({ color: 0xc89ad8, transparent: true, opacity: 0.45, depthWrite: false })
     );
-    plasma.position.y = 1.1;
+    plasma.position.y = 1.12;
     plasma.userData.phase = idx * 1.3;
     ch.add(plasma);
     plasmas.push(plasma);
-    // 连到传输腔的阀门
     const dx = -ch.position.x, dz = -1.2 - ch.position.z;
     const len = Math.hypot(dx, dz);
-    const valve = box(0.5, 0.45, 0.35, M.gray, (dx / len) * 0.7, 1.05, (dz / len) * 0.7);
+    const valve = rbox(0.5, 0.42, 0.35, M.midGray, (dx / len) * 0.72, 1.05, (dz / len) * 0.72, 0.04);
     valve.rotation.y = Math.atan2(dx, dz);
     ch.add(valve);
     chambers.add(ch);
   });
-  // 让腔体半透明一点，看得见里面的等离子体
   g.add(chambers);
 
-  // 后方：射频电源机柜 + 气柜
+  // 后方：射频电源机柜、气柜、管线
   const rf = new THREE.Group();
   tag(rf, { partId: 'rfGen' });
   for (let i = 0; i < 3; i++) {
-    rf.add(box(0.8, 1.8, 0.8, M.body, -1.0 + i * 0.95, 0.9, 0));
-    for (let k = 0; k < 4; k++) rf.add(box(0.7, 0.3, 0.02, k === 0 ? M.tan : M.bodyWarm, -1.0 + i * 0.95, 0.4 + k * 0.38, 0.41));
-    rf.add(box(0.05, 0.05, 0.02, M.green, -0.75 + i * 0.95, 1.65, 0.42));
+    const x = -1.0 + i * 0.95;
+    rf.add(rbox(0.85, 1.9, 0.85, M.body, x, 0.95, 0, 0.04));
+    for (let k = 0; k < 4; k++) {
+      rf.add(rbox(0.72, 0.3, 0.03, k === 3 ? M.tanMatte : M.panel, x, 0.42 + k * 0.38, 0.43, 0.012));
+      rf.add(box(0.05, 0.05, 0.01, k === 3 ? M.green : M.midGray, x + 0.27, 0.48 + k * 0.38, 0.45));
+    }
   }
-  rf.position.set(0, 0, -4.4);
+  rf.position.set(0, 0, -4.5);
   g.add(rf);
-  g.add(box(1.0, 2.0, 0.9, M.bodyWarm, 2.3, 1.0, -4.4)); // 气柜
-  g.add(box(1.02, 0.1, 0.92, M.red, 2.3, 1.85, -4.4));
-  // 管线
-  const cable = cyl(0.06, 0.06, 2.2, M.dark, 10, 0, 1.9, -3.3);
-  cable.rotation.x = Math.PI / 2;
-  g.add(cable);
-
-  g.add(softShadow(6.5, 8));
+  const gas = new THREE.Group();
+  gas.add(rbox(1.0, 2.0, 0.9, M.panel, 0, 1.0, 0, 0.04));
+  gas.add(box(1.02, 0.08, 0.92, M.red, 0, 1.92, 0));
+  gas.add(box(0.7, 1.1, 0.02, M.glass, 0, 1.1, 0.46));
+  for (let k = 0; k < 4; k++) gas.add(cyl(0.025, 0.025, 1.0, M.chrome, 10, -0.25 + k * 0.17, 1.1, 0.35));
+  gas.position.set(2.35, 0, -4.5);
+  g.add(gas);
+  g.add(tube([[2.35, 2.0, -4.1], [2.35, 2.4, -3.3], [1.9, 2.3, -2.0], [1.65, 2.05, -1.9]], 0.04, M.chrome));
+  g.add(tube([[-1.0, 1.9, -4.1], [-1.2, 2.3, -3.2], [-1.6, 2.2, -1.5], [-1.75, 2.05, -0.75]], 0.05, M.dark));
+  g.add(tube([[0, 1.9, -4.1], [0, 2.35, -3.0], [0.3, 2.3, -2.8], [0.8, 2.05, -2.45]], 0.05, M.dark));
+  const tower = lightTower(0.5);
+  tower.position.set(-1.45, 2.2, 1.6);
+  g.add(tower);
 
   const parts = {
-    etchChamber: { obj: chambers, label: new THREE.Vector3(-2.2, 2.1, -0.6) },
-    transferRobot: { obj: transfer, label: new THREE.Vector3(0.6, 1.75, -1.2) },
-    efem: { obj: efem, label: new THREE.Vector3(1.3, 2.1, 1.6) },
-    rfGen: { obj: rf, label: new THREE.Vector3(0, 2.1, -4.4) },
+    etchChamber: { obj: chambers, label: new THREE.Vector3(-2.2, 2.25, -0.4) },
+    transferRobot: { obj: transfer, label: new THREE.Vector3(0.4, 1.7, -1.2) },
+    efem: { obj: efem, label: new THREE.Vector3(1.2, 2.4, 1.9) },
+    rfGen: { obj: rf, label: new THREE.Vector3(-0.5, 2.15, -4.5) },
   };
   return { group: g, parts, anim: { robotArm: robot, plasmas } };
 }
 
-/* ---------- 待建站点 ---------- */
-function buildPlaceholder(w, h, d) {
+/* ---------- 待建站点：半透明的“预告”设备 ---------- */
+function buildGhostTool(kind) {
   const g = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false });
-  const b = box(w, h, d, mat, 0, h / 2, 0);
-  g.add(b);
-  const edges = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d)),
-    new THREE.LineDashedMaterial({ color: COLORS.tan, dashSize: 0.2, gapSize: 0.12 })
-  );
-  edges.position.y = h / 2;
-  edges.computeLineDistances();
-  g.add(edges);
-  g.add(softShadow(w + 1.5, d + 1.5));
+  const add = (m) => { g.add(m); return m; };
+  const gm = M.ghost;
+  if (kind === 'cluster') {
+    add(rbox(2.6, 1.9, 1.0, gm, 0, 0.95, 0.9));
+    const hex = add(cyl(0.9, 0.9, 0.9, gm, 6, 0, 0.45, -0.6)); hex.rotation.y = Math.PI / 6;
+    for (const a of [0.9, 1.5, 2.1].map((t) => t * Math.PI)) add(cyl(0.45, 0.45, 1.3, gm, 32, Math.cos(a) * 1.5, 0.65, -0.6 + Math.sin(a) * 1.2));
+  } else if (kind === 'bench') {
+    add(rbox(3.4, 1.0, 1.6, gm, 0, 0.5, 0));
+    add(rbox(3.4, 1.0, 0.9, gm, 0, 1.5, -0.35));
+    for (let i = 0; i < 4; i++) add(cyl(0.25, 0.25, 0.1, gm, 24, -1.2 + i * 0.8, 1.05, 0.35));
+  } else if (kind === 'tall') {
+    add(rbox(2.4, 2.3, 1.8, gm, 0, 1.15, 0));
+    add(rbox(1.0, 1.4, 1.2, gm, 1.8, 0.7, 0.2));
+  } else if (kind === 'implant') {
+    add(rbox(1.6, 2.0, 1.6, gm, -1.6, 1.0, -0.2));
+    const beam = add(cyl(0.25, 0.25, 1.8, gm, 24, 0.1, 1.2, -0.2)); beam.rotation.z = Math.PI / 2;
+    add(rbox(1.4, 1.8, 1.6, gm, 1.8, 0.9, -0.2));
+  } else {
+    add(rbox(2.8, 1.8, 1.8, gm, 0, 0.9, 0));
+    for (const x of [-0.7, 0.7]) add(cyl(0.45, 0.45, 0.06, gm, 32, x, 1.84, 0));
+  }
+  g.add(rbox(4.2, 0.06, 3.0, M.tanMatte, 0, 0.03, 0, 0.02)); // 金色底座
   return g;
 }
 
-/* ---------- 组装 ---------- */
-// 每个站点的位置、相机视角、晶圆停靠点
-export const LAYOUT = {
-  entry:   { x: -46, wafer: [-46, 1.0, -1.4], view: { pos: [-41, 3.2, 6], target: [-46, 1.4, -2] } },
-  clean:   { x: -38, wafer: [-38, 1.25, -2.4], view: { pos: [-35, 4, 6.5], target: [-38, 1.2, -3] } },
-  depo:    { x: -29, wafer: [-29, 1.25, -2.4], view: { pos: [-26, 4, 6.5], target: [-29, 1.2, -3] } },
-  track:   { x: -17, wafer: [-18.5, 1.2, -3.35], view: { pos: [-15.5, 3.6, 4.2], target: [-17, 1.3, -3.8] } },
-  scanner: { x: -8.5, wafer: [-9.05, 0.97, -3.6], view: { pos: [-6, 3.3, 3.6], target: [-8.8, 1.4, -4.2] } },
-  etch:    { x: 4, wafer: [4, 1.3, -5.2], view: { pos: [8.2, 4.6, 3.6], target: [3.6, 1.0, -4.0] } },
-  strip:   { x: 15, wafer: [15, 1.25, -2.4], view: { pos: [18, 4, 6.5], target: [15, 1.2, -3] } },
-  metro:   { x: 24, wafer: [24, 1.25, -2.4], view: { pos: [27, 4, 6.5], target: [24, 1.2, -3] } },
-  implant: { x: 33, view: { pos: [36, 4, 6.5], target: [33, 1.2, -3] } },
-  cmp:     { x: 42, view: { pos: [45, 4, 6.5], target: [42, 1.2, -3] } },
+/* ---------- 布局 ---------- */
+export const BAYS = {
+  entry:   { x0: -36, x1: -28.5 },
+  clean:   { x0: -28.5, x1: -22.5, num: '01', name: '清洗', ghost: 'bench' },
+  depo:    { x0: -22.5, x1: -16, num: '02', name: '薄膜沉积', ghost: 'cluster' },
+  track:   { x0: -16, x1: -5.5, num: '03', name: '涂胶显影' },
+  scanner: { x0: -5.5, x1: 4.5, num: '04', name: '光刻' },
+  etch:    { x0: 4.5, x1: 13.5, num: '05', name: '刻蚀' },
+  strip:   { x0: 13.5, x1: 19.5, num: '06', name: '去胶', ghost: 'bench' },
+  metro:   { x0: 19.5, x1: 26, num: '07', name: '量检测', ghost: 'tall' },
+  implant: { x0: 26, x1: 34, num: '08', name: '离子注入', ghost: 'implant' },
+  cmp:     { x0: 34, x1: 42, num: '09', name: 'CMP 抛光', ghost: 'box' },
 };
-
 export const STATION_ORDER = ['clean', 'depo', 'track', 'scanner', 'etch', 'strip', 'metro', 'implant', 'cmp'];
-const NUMS = { clean: '①', depo: '②', track: '③', scanner: '④', etch: '⑤', strip: '⑥', metro: '⑦', implant: '⑧', cmp: '⑨' };
+// 镜头从哪个方向看每台设备（x 向右、y 向上、z 朝参观通道）
+export const VIEW_DIR = {
+  entry: [0.3, 0.45, 1], track: [0.18, 0.34, 1], scanner: [0.4, 0.34, 1], etch: [0.45, 0.6, 1],
+};
+const NUMS = { clean: '01', depo: '02', track: '03', scanner: '04', etch: '05', strip: '06', metro: '07', implant: '08', cmp: '09' };
 
 export function buildFactory(scene, { machines, onPickMachine, onPickPart }) {
   buildHall(scene);
   const carts = buildRail(scene);
-
-  const stations = {};   // id -> { group, parts, anim, label, partLabels }
+  const stations = {};
   const pickables = [];
+
+  for (const [id, b] of Object.entries(BAYS)) {
+    if (!b.num) continue;
+    const yellow = id === 'track' || id === 'scanner';
+    buildBay(scene, b.x0, b.x1, b.num, b.name, yellow ? 0xf6e9c9 : null);
+  }
 
   function addStationLabel(id, pos, wip) {
     const name = machines[id].title.replace(/（.*）/, '');
-    const lbl = makeLabel(`<span class="no">${NUMS[id] || ''}</span>${name}${wip ? ' · 建设中' : ''}`, 'label3d' + (wip ? ' wip' : ''), () => onPickMachine(id));
+    const lbl = makeLabel(`<span class="no">${NUMS[id] || ''}</span>${name}${wip ? '<span class="soon">即将上线</span>' : ''}`, 'label3d' + (wip ? ' wip' : ''), () => onPickMachine(id));
     lbl.position.copy(pos);
     scene.add(lbl);
     return lbl;
   }
 
-  // 已建成的三台设备
   const track = buildTrack();
-  track.group.position.set(-17, 0, -4.3);
+  track.group.position.set(-10.6, 0, -2.75);
   const scanner = buildScanner();
-  scanner.group.position.set(-8.5, 0, -4.5);
+  scanner.group.position.set(-1.3, 0, -3.1);
   const etch = buildEtch();
-  etch.group.position.set(4, 0, -3.8);
+  etch.group.position.set(9, 0, -3.5);
 
-  for (const [id, st, labelY] of [['track', track, 3.1], ['scanner', scanner, 3.3], ['etch', etch, 2.9]]) {
+  for (const [id, st, labelPos] of [
+    ['track', track, [0, 3.15, 0.6]],
+    ['scanner', scanner, [0, 3.65, 0.8]],
+    ['etch', etch, [-0.8, 2.85, 2.2]],
+  ]) {
     scene.add(st.group);
     pickables.push(st.group);
-    const p = st.group.position.clone();
-    st.label = addStationLabel(id, new THREE.Vector3(p.x, labelY, p.z + (id === 'etch' ? 2.2 : 1.2)), false);
+    st.label = addStationLabel(id, st.group.position.clone().add(new THREE.Vector3(...labelPos)), false);
     st.partLabels = [];
     for (const [pid, info] of Object.entries(st.parts)) {
-      const pl = makeLabel(machinesParts[pid] || pid, 'partlabel', () => onPickPart(pid));
+      const pl = makeLabel(PART_NAMES[pid] || pid, 'partlabel', () => onPickPart(pid));
       pl.position.copy(info.label);
       st.group.add(pl);
       pl.visible = false;
@@ -540,52 +703,74 @@ export function buildFactory(scene, { machines, onPickMachine, onPickPart }) {
     stations[id] = st;
   }
 
-  // 黄光区：光刻区的标识和暖色地面
-  const yellowZone = new THREE.Mesh(new THREE.PlaneGeometry(18, 9), new THREE.MeshBasicMaterial({ color: 0xf5e7c4, transparent: true, opacity: 0.55, depthWrite: false }));
-  yellowZone.rotation.x = -Math.PI / 2;
-  yellowZone.position.set(-12.5, 0.008, -4.6);
-  scene.add(yellowZone);
-  const zoneLight = new THREE.PointLight(0xffd98a, 6, 16, 1.6);
-  zoneLight.position.set(-12.5, 5, -3.5);
+  // 光刻区的黄光
+  const zoneLight = new THREE.PointLight(0xffd98a, 18, 14, 1.4);
+  zoneLight.position.set(-5.5, 4.6, -2.5);
   scene.add(zoneLight);
-  const zl = makeLabel('光刻区 · 黄光照明（光刻胶怕普通白光，所以这里用黄光）', 'label3d zone');
-  zl.position.set(-12.5, 4.6, -9.6);
+  const zl = makeLabel('黄光区：光刻胶怕普通白光，所以这里用黄光照明', 'label3d zone');
+  zl.position.set(-5.5, 4.95, HALL.back + 0.3);
   scene.add(zl);
-  const el = makeLabel('刻蚀区', 'label3d zone');
-  el.position.set(4, 4.6, -9.6);
-  scene.add(el);
 
   // 待建站点
-  const ph = { clean: [3, 2.2, 2.4], depo: [4, 2.4, 3], strip: [3, 2.2, 2.4], metro: [3.2, 2.2, 2.6], implant: [5, 2.4, 3], cmp: [3.6, 2.2, 3] };
-  for (const [id, [w, h, d]] of Object.entries(ph)) {
-    const g = buildPlaceholder(w, h, d);
-    g.position.set(LAYOUT[id].x, 0, -4);
+  for (const id of ['clean', 'depo', 'strip', 'metro', 'implant', 'cmp']) {
+    const b = BAYS[id];
+    const g = buildGhostTool(b.ghost);
+    g.position.set((b.x0 + b.x1) / 2, 0, -3.6);
     tag(g, { machineId: id });
     scene.add(g);
     pickables.push(g);
-    const lbl = addStationLabel(id, new THREE.Vector3(LAYOUT[id].x, h + 0.5, -2.7), true);
+    const lbl = addStationLabel(id, new THREE.Vector3((b.x0 + b.x1) / 2, 2.9, -2.2), true);
     stations[id] = { group: g, label: lbl, partLabels: [], parts: {} };
   }
 
-  // 入口：晶圆盒停在这里
+  // 入口：晶圆盒停靠台
   const dock = new THREE.Group();
-  dock.add(box(1.2, 0.9, 1.0, M.body, 0, 0.45, 0));
-  dock.add(box(1.22, 0.06, 1.02, M.tan, 0, 0.9, 0));
-  const df = makeFoup(); df.position.set(0, 0.93, 0); dock.add(df);
-  dock.position.set(-46, 0, -1.4);
+  dock.add(rbox(1.3, 0.95, 1.0, M.body, 0, 0.48, 0, 0.05));
+  dock.add(box(1.32, 0.05, 1.02, M.tan, 0, 0.93, 0));
+  const df = makeFoup(); df.position.set(0, 0.96, 0); dock.add(df);
+  const sc = screen(0.4, 0.26); sc.position.set(0.45, 1.25, 0.3); sc.rotation.x = -0.3; dock.add(sc);
+  dock.position.set(-31.5, 0, -1.6);
   tag(dock, { machineId: 'entry' });
   scene.add(dock);
   pickables.push(dock);
-  const entryLabel = makeLabel('入口 · 晶圆盒', 'label3d', () => onPickMachine('entry'));
-  entryLabel.position.set(-46, 2.0, -1.4);
+  const entryLabel = makeLabel('<span class="no">00</span>入口 · 晶圆盒', 'label3d', () => onPickMachine('entry'));
+  entryLabel.position.set(-31.5, 2.0, -1.6);
   scene.add(entryLabel);
   stations.entry = { group: dock, label: entryLabel, partLabels: [], parts: {} };
 
-  return { stations, pickables, carts, anim: { track: track.anim, scanner: scanner.anim, etch: etch.anim } };
+  // 阴影：实体投影，透明的玻璃不投影
+  scene.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = !o.material?.transparent;
+      o.receiveShadow = true;
+    }
+  });
+
+  // 主角晶圆在每一步的停靠点（世界坐标），以及进出设备的路线
+  scene.updateMatrixWorld(true);
+  const wp = (grp, x, y, z) => grp.localToWorld(new THREE.Vector3(x, y, z));
+  const ghostPos = (id) => new THREE.Vector3((BAYS[id].x0 + BAYS[id].x1) / 2, 2.05, -2.0);
+  const chamber0 = etch.parts.etchChamber.obj.children[0];
+  const anchors = {
+    start: { pos: wp(dock, 0, 1.42, 0) },
+    clean: { pos: ghostPos('clean') },
+    film: { pos: ghostPos('depo') },
+    coat: { pos: wp(track.group, -1.65, 1.255, 0.45) },
+    expose: {
+      pos: wp(scanner.group, -0.6, 1.035, 0.35),
+      approach: [wp(scanner.group, 0.95, 1.45, 2.2), wp(scanner.group, 0.95, 1.45, 0.35), wp(scanner.group, 0.95, 1.035, 0.35)],
+      follow: scanner.anim.waferStage.userData.stages[0],
+    },
+    develop: { pos: wp(track.group, 1.65, 1.255, 0.45) },
+    etch: { pos: chamber0.localToWorld(new THREE.Vector3(0, 0.96, 0)) },
+    strip: { pos: ghostPos('strip') },
+    inspect: { pos: ghostPos('metro') },
+  };
+
+  return { stations, pickables, carts, anchors, anim: { track: track.anim, scanner: scanner.anim, etch: etch.anim } };
 }
 
-// 部件中文名（标签用）
-const machinesParts = {
+const PART_NAMES = {
   coater: '涂胶单元', developer: '显影单元', hotplate: '热盘', trackRobot: '机械手',
   lightSource: '光源', reticleStage: '掩模台', lens: '投影物镜', waferStage: '晶圆台',
   etchChamber: '反应腔', transferRobot: '真空传输腔', efem: '装载口', rfGen: '射频电源',
@@ -594,12 +779,11 @@ const machinesParts = {
 /* ---------- 主角晶圆 ---------- */
 export function makeHeroWafer() {
   const g = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0.35 });
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25, metalness: 0.4 });
   const side = new THREE.MeshStandardMaterial({ color: 0x9a9da2, roughness: 0.3, metalness: 0.6 });
   const disk = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.012, 64), [side, mat, side]);
   g.add(disk);
-  // 一圈光环，方便在场景里找到它
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.24, 48), new THREE.MeshBasicMaterial({ color: COLORS.red, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.235, 48), new THREE.MeshBasicMaterial({ color: COLORS.red, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2;
   g.add(ring);
   g.userData.topMat = mat;

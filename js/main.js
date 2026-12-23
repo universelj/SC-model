@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
-import { buildFactory, makeHeroWafer, LAYOUT, STATION_ORDER } from './factory.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildFactory, makeHeroWafer, STATION_ORDER, VIEW_DIR, RAIL } from './factory.js';
 import { OVERVIEW, STEPS, MACHINES, PARTS, SOURCES } from './data.js';
 
 const $ = (id) => document.getElementById(id);
@@ -20,7 +21,9 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const labelRenderer = new CSS2DRenderer();
 labelRenderer.setSize(window.innerWidth, window.innerHeight);
@@ -32,26 +35,36 @@ $('app').insertBefore(labelRenderer.domElement, $('scene').nextSibling);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xf4f2ee);
-scene.fog = new THREE.Fog(0xf4f2ee, 45, 95);
+scene.fog = new THREE.Fog(0xf4f2ee, 45, 110);
+// 环境反射：让金属、玻璃有真实的高光
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.55;
 
 const camera = new THREE.PerspectiveCamera(isMobile() ? 60 : 48, window.innerWidth / window.innerHeight, 0.1, 300);
 camera.position.set(4, 24, 30);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
-controls.dampingFactor = 0.08;
+controls.dampingFactor = 0.09;
+controls.rotateSpeed = 0.6;
+controls.zoomSpeed = 0.8;
 controls.maxPolarAngle = Math.PI * 0.47;
 controls.minDistance = 1.5;
 controls.maxDistance = 60;
-controls.target.set(-4, 0.5, -4);
 controls.screenSpacePanning = true;
 
 // 灯光
-scene.add(new THREE.HemisphereLight(0xffffff, 0xe6dfd3, 1.6));
-const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-sun.position.set(10, 20, 14);
-scene.add(sun);
-const fill = new THREE.DirectionalLight(0xfff4e6, 0.6);
+scene.add(new THREE.HemisphereLight(0xffffff, 0xe6dfd3, 0.9));
+// 主光：跟着镜头看的地方移动，只给当前展位打阴影，手机上也流畅
+const sun = new THREE.DirectionalLight(0xffffff, 1.7);
+sun.castShadow = true;
+sun.shadow.mapSize.set(isMobile() ? 1024 : 2048, isMobile() ? 1024 : 2048);
+Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 });
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.02;
+scene.add(sun, sun.target);
+const fill = new THREE.DirectionalLight(0xfff4e6, 0.5);
 fill.position.set(-15, 8, 10);
 scene.add(fill);
 
@@ -65,26 +78,13 @@ const factory = buildFactory(scene, {
 // 主角晶圆和每一步的停靠位置
 const hero = makeHeroWafer();
 scene.add(hero);
-const STEP_POS = {
-  start: [-46, 1.38, -1.4],
-  clean: [-38, 1.4, -2.3],
-  film: [-29, 1.4, -2.0],
-  coat: [-18.5, 1.215, -3.85],
-  expose: [-9.05, 0.99, -4.2],
-  develop: [-15.5, 1.215, -3.85],
-  etch: [2.263, 0.935, -4.115],
-  strip: [15, 1.4, -2.3],
-  inspect: [24, 1.4, -2.2],
-};
-const RAIL_Y = 3.25, RAIL_Z = -1.4;
-// 进出设备时的路线（从过道到停靠点），避免穿过机器内部
-const APPROACH = {
-  expose: [[-7.55, 1.4, RAIL_Z], [-7.55, 1.4, -4.2], [-7.55, 0.99, -4.2]],
-};
+const ANCH = factory.anchors;
+// 晶圆在两站之间：先退到设备前方，升到天车轨道高度，平移，再降下来进入下一台设备
+const TRAVEL_Y = RAIL.y - 0.75, FRONT_Z = -0.4;
 function approachOf(id) {
-  if (APPROACH[id]) return APPROACH[id].map((p) => new THREE.Vector3(...p));
-  const p = STEP_POS[id];
-  return [new THREE.Vector3(p[0], p[1], RAIL_Z)];
+  const a = ANCH[id];
+  if (a.approach) return [new THREE.Vector3(a.approach[0].x, a.approach[0].y, FRONT_Z), ...a.approach.map((p) => p.clone())];
+  return [new THREE.Vector3(a.pos.x, a.pos.y, FRONT_Z)];
 }
 
 /* ---------- 晶圆表面贴图（每一步的样子不同） ---------- */
@@ -219,6 +219,67 @@ function drawSection(cv, state) {
   }
 }
 
+
+/* ---------- 语音讲解（浏览器自带的语音合成，不需要音频文件） ---------- */
+const voice = { on: false, supported: 'speechSynthesis' in window, zh: null, token: 0 };
+function pickVoice() {
+  if (!voice.supported) return;
+  const vs = window.speechSynthesis.getVoices();
+  voice.zh = vs.find((v) => /zh[-_]CN/i.test(v.lang)) || vs.find((v) => /^zh/i.test(v.lang) && !/HK|TW/i.test(v.lang)) || vs.find((v) => /^zh/i.test(v.lang)) || null;
+}
+if (voice.supported) {
+  pickVoice();
+  window.speechSynthesis.onvoiceschanged = pickVoice;
+}
+function stopSpeak() {
+  voice.token++;
+  if (voice.supported) window.speechSynthesis.cancel();
+}
+// 把讲解词按句子切开排队朗读（太长的一句在部分浏览器里会被截断）
+function speak(text, onDone) {
+  if (!voice.on || !voice.supported || !text) return;
+  const my = ++voice.token;
+  const synth = window.speechSynthesis;
+  if (synth.speaking || synth.pending) synth.cancel();
+  const parts = text.split(/(?<=[。！？；])/).map((x) => x.trim()).filter(Boolean);
+  parts.forEach((t, i) => {
+    const u = new SpeechSynthesisUtterance(t);
+    u.lang = 'zh-CN';
+    if (voice.zh) u.voice = voice.zh;
+    u.rate = 1.0;
+    if (i === parts.length - 1) u.onend = () => { if (my === voice.token && onDone) onDone(); };
+    synth.speak(u);
+  });
+}
+function setVoice(on) {
+  voice.on = on && voice.supported;
+  const b = $('btnVoice');
+  b.classList.toggle('on', voice.on);
+  b.setAttribute('aria-pressed', String(voice.on));
+  b.textContent = voice.on ? '讲解中' : '语音讲解';
+  if (!voice.on) stopSpeak();
+}
+function machineSay(id) {
+  const m = MACHINES[id];
+  const get = (k) => (m.sections || []).find((x) => x[0] === k)?.[1] || '';
+  return [m.title.replace(/（.*）/, '') + '。', m.lead, get('国产化程度'), get('投资人视角')].join('');
+}
+function partSay(pid) {
+  const p = PARTS[pid];
+  return p.title + '。' + p.lead + (p.extra || '');
+}
+let lastSay = () => STEPS[currentStep].say;
+$('btnVoice').onclick = () => {
+  if (!voice.supported) {
+    alert('这个浏览器不支持语音朗读，可以换用 Safari 或 Chrome 试试。');
+    return;
+  }
+  if (voice.on) { setVoice(false); return; }
+  setVoice(true);
+  // iPhone 要求在点击时开始第一次朗读
+  speak(lastSay(), playing ? onStepSpoken : null);
+};
+
 /* ---------- 面板 ---------- */
 const panel = $('panel');
 const body = $('panelBody');
@@ -270,6 +331,10 @@ function bindChips() {
   body.querySelectorAll('[data-part]').forEach((b) => (b.onclick = () => { stopPlay(); showPart(b.dataset.part); }));
   body.querySelectorAll('[data-machine]').forEach((b) => (b.onclick = () => focusMachine(b.dataset.machine, true)));
   body.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { stopPlay(); goStep(currentStep + Number(b.dataset.go)); }));
+  body.querySelectorAll('[data-act="play"]').forEach((b) => (b.onclick = () => {
+    if (playing) { stopPlay(); stopSpeak(); } else startPlay();
+    showStepPanel(currentStep);
+  }));
 }
 
 function showStepPanel(i) {
@@ -278,6 +343,7 @@ function showStepPanel(i) {
   h += `<div class="chips" style="margin:10px 0 4px">`;
   if (i > 0) h += `<button class="chip" data-go="-1">‹ 上一步</button>`;
   if (i < STEPS.length - 1) h += `<button class="chip" data-go="1" style="background:#B09673;color:#fff">下一步：${esc(STEPS[i + 1].name)} ›</button>`;
+  h += `<button class="chip" data-act="play">${playing ? '❚❚ 暂停自动讲解' : '▶ 自动讲解'}</button>`;
   h += `</div>`;
   h += `<h3>这一步用的设备</h3>` + machineHTML(s.station).replace('<h2>', '<h2 style="font-size:17px">');
   body.innerHTML = h;
@@ -288,6 +354,8 @@ function showStepPanel(i) {
 }
 
 function showMachinePanel(id) {
+  lastSay = () => machineSay(id);
+  speak(machineSay(id));
   body.innerHTML = machineHTML(id);
   bindChips();
   body.scrollTop = 0;
@@ -296,6 +364,8 @@ function showMachinePanel(id) {
 
 function showPart(pid) {
   const p = PARTS[pid];
+  lastSay = () => partSay(pid);
+  speak(partSay(pid));
   const m = MACHINES[p.of];
   focusStation(p.of);
   highlight(factory.stations[p.of]?.parts?.[pid]?.obj || factory.stations[p.of].group);
@@ -312,6 +382,8 @@ function showPart(pid) {
 
 function showOverview() {
   const o = OVERVIEW;
+  lastSay = () => o.lead;
+  speak(o.lead);
   let h = `<span class="tag">${o.tag}</span><h2>${o.title}</h2><p class="lead">${o.lead}</p>`;
   h += '<h3>设备投资大致怎么分</h3><div class="bars">';
   const max = Math.max(...o.shares.map((s) => s[1]));
@@ -349,33 +421,74 @@ $('btnOverview').onclick = () => { stopPlay(); menu.classList.add('hidden'); sho
 document.addEventListener('click', (e) => { if (!menu.contains(e.target) && e.target !== $('btnStations')) menu.classList.add('hidden'); });
 
 /* ---------- 相机飞行 ---------- */
-// 总览视角：手机竖屏时拉近到光刻区和刻蚀区
+// 画面上真正露出来的部分（讲解卡片会挡住一块）
+function visibleFrac() {
+  const w = window.innerWidth;
+  if (isMobile()) return { fx: 0.92, fy: 0.4 };
+  return { fx: (w - 400) / w, fy: 0.78 };
+}
+// 总览视角
 function overviewView() {
-  if (isMobile() && window.innerHeight > window.innerWidth) return [[-1, 17, 20], [-6, 0.5, -4]];
-  return [[4, 24, 30], [-4, 0.5, -4]];
+  if (isMobile() && window.innerHeight > window.innerWidth) return [[7, 6, 4.5], [-9, 0.6, -3.5]];
+  return [[3, 21, 24], [1, 0.5, -3.5]];
+}
+// 导览视角：按设备的大小自动算镜头距离，让设备刚好占满画面
+const _box = new THREE.Box3(), _size = new THREE.Vector3(), _ctr = new THREE.Vector3();
+function viewFor(id) {
+  const g = factory.stations[id].group;
+  _box.makeEmpty();
+  g.traverse((o) => { if (o.isMesh && o.geometry.type !== 'PlaneGeometry') _box.expandByObject(o); });
+  _box.getSize(_size);
+  _box.getCenter(_ctr);
+  const dir = new THREE.Vector3(...(VIEW_DIR[id] || [0.25, 0.42, 1])).normalize();
+  const { fx, fy } = visibleFrac();
+  const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const th = tv * camera.aspect;
+  const wApparent = _size.x * Math.abs(dir.z) + _size.z * Math.abs(dir.x) * 0.6;
+  const hApparent = _size.y * 0.85 + _size.z * Math.abs(dir.y) * 0.45;
+  const dist = Math.max(wApparent / 2 / (th * fx), hApparent / 2 / (tv * fy)) * 1.38 + _size.z * 0.15;
+  const target = new THREE.Vector3(_ctr.x, Math.min(_ctr.y, 1.4), _ctr.z + _size.z * 0.12);
+  const pos = target.clone().add(dir.multiplyScalar(dist));
+  return { pos: pos.toArray(), target: target.toArray(), dist };
+}
+
+// 镜头范围：导览时只能在设备前面小范围转动，不会转丢；总览时放开
+const INF = Infinity;
+let limitPending = null;
+function applyLimits(mode, dist) {
+  if (mode === 'free') {
+    Object.assign(controls, { minAzimuthAngle: -INF, maxAzimuthAngle: INF, minDistance: 1.5, maxDistance: 45, enablePan: true, minPolarAngle: 0, maxPolarAngle: Math.PI * 0.47 });
+    return;
+  }
+  const az = controls.getAzimuthalAngle();
+  Object.assign(controls, {
+    minAzimuthAngle: az - 0.8, maxAzimuthAngle: az + 0.8,
+    minDistance: dist * 0.45, maxDistance: dist * 1.6,
+    minPolarAngle: Math.PI * 0.12, maxPolarAngle: Math.PI * 0.48,
+    enablePan: false,
+  });
 }
 let fly = null;
-function flyTo(pos, target, dur = 1.5) {
+function flyTo(pos, target, dur = 1.5, after = { mode: 'free' }) {
+  applyLimits('free');
+  controls.enabled = false;
+  limitPending = after;
   fly = {
     start: performance.now(), dur,
     p0: camera.position.clone(), p1: new THREE.Vector3(...pos),
     t0: controls.target.clone(), t1: new THREE.Vector3(...target),
   };
 }
-function viewFor(id) {
-  const v = LAYOUT[id].view;
-  // 手机竖屏时视角拉远一点
-  if (isMobile() && window.innerHeight > window.innerWidth) {
-    const p = new THREE.Vector3(...v.pos), t = new THREE.Vector3(...v.target);
-    const d = p.clone().sub(t).multiplyScalar(1.35);
-    return { pos: t.clone().add(d).toArray(), target: v.target };
-  }
-  return v;
+function flyToStation(id, dur = 1.6) {
+  const v = viewFor(id);
+  flyTo(v.pos, v.target, dur, { mode: 'guided', dist: v.dist });
 }
 
 /* ---------- 高亮和标签 ---------- */
 const hl = new THREE.Box3Helper(new THREE.Box3(), 0xB09673);
 hl.visible = false;
+hl.material.transparent = true;
+hl.material.opacity = 0.45;
 scene.add(hl);
 function highlight(obj) {
   if (!obj) { hl.visible = false; return; }
@@ -398,24 +511,23 @@ function focusStation(id) {
 
 function focusMachine(id, showInfo) {
   focusStation(id);
-  highlight(factory.stations[id].group);
-  const v = viewFor(id);
-  flyTo(v.pos, v.target);
+  highlight(null);
   if (showInfo) showMachinePanel(id);
+  flyToStation(id);
 }
 
 /* ---------- 晶圆的旅程 ---------- */
 let currentStep = 0;
 let move = null; // 晶圆移动的路径
 function setWaferAt(stepId) {
-  hero.position.set(...STEP_POS[stepId]);
+  hero.position.copy(ANCH[stepId].pos);
 }
 function moveWafer(fromId, toId) {
-  const a = new THREE.Vector3(...STEP_POS[fromId]);
-  const b = new THREE.Vector3(...STEP_POS[toId]);
+  const a = ANCH[fromId].pos.clone();
+  const b = ANCH[toId].pos.clone();
   const outA = approachOf(fromId).reverse();
   const inB = approachOf(toId);
-  const pts = [a, ...outA, new THREE.Vector3(outA[outA.length - 1].x, RAIL_Y, RAIL_Z), new THREE.Vector3(inB[0].x, RAIL_Y, RAIL_Z), ...inB, b]
+  const pts = [a, ...outA, new THREE.Vector3(outA[outA.length - 1].x, TRAVEL_Y, FRONT_Z), new THREE.Vector3(inB[0].x, TRAVEL_Y, FRONT_Z), ...inB, b]
     .filter((p, i, arr) => i === 0 || p.distanceTo(arr[i - 1]) > 1e-4);
   const lens = [];
   let total = 0;
@@ -437,33 +549,55 @@ function goStep(i, opts = {}) {
   $('btnNext').disabled = i === STEPS.length - 1;
   focusStation(s.station);
   const st = factory.stations[s.station];
-  highlight(s.part ? st.parts[s.part]?.obj : st.group);
-  const v = viewFor(s.station);
-  flyTo(v.pos, v.target, 1.8);
+  highlight(s.part ? st.parts[s.part]?.obj : null);
   if (!opts.noPanel) showStepPanel(i);
+  flyToStation(s.station, 1.8);
+  lastSay = () => STEPS[currentStep].say;
+  if (!opts.silent) speak(s.say, playing ? onStepSpoken : null);
+  if (playing) scheduleNext(s.say);
 }
 
 $('btnPrev').onclick = () => { stopPlay(); goStep(currentStep - 1); };
 $('btnNext').onclick = () => { stopPlay(); goStep(currentStep + 1); };
 
-/* ---------- 自动播放 ---------- */
+/* ---------- 自动播放：开了语音就讲完再走，没开语音就每 7 秒走一步 ---------- */
+let playing = false;
 let playTimer = null;
+function nextAuto() {
+  clearTimeout(playTimer);
+  if (!playing) return;
+  if (currentStep >= STEPS.length - 1) { stopPlay(); return; }
+  goStep(currentStep + 1);
+}
+function onStepSpoken() {
+  if (!playing) return;
+  clearTimeout(playTimer);
+  playTimer = setTimeout(nextAuto, 1200);
+}
+function scheduleNext(text) {
+  clearTimeout(playTimer);
+  // 开了语音时这是保底计时（万一浏览器没有报告“读完了”）
+  const ms = voice.on ? Math.max(12000, (text || '').length * 330 + 4000) : 7000;
+  playTimer = setTimeout(nextAuto, ms);
+}
 function stopPlay() {
-  if (playTimer) { clearInterval(playTimer); playTimer = null; }
+  playing = false;
+  clearTimeout(playTimer);
   $('btnPlay').classList.remove('on');
   $('btnPlay').textContent = '▶ 跟着晶圆走';
 }
 function startPlay() {
+  playing = true;
   $('btnPlay').classList.add('on');
   $('btnPlay').textContent = '❚❚ 暂停';
+  // 跟着晶圆走时默认打开语音讲解（必须在这次点击里开，iPhone 才会出声）
+  if (voice.supported && !voice.on) setVoice(true);
   if (currentStep >= STEPS.length - 1) goStep(0, { instant: true });
   else goStep(currentStep, { instant: true });
-  playTimer = setInterval(() => {
-    if (currentStep >= STEPS.length - 1) { stopPlay(); return; }
-    goStep(currentStep + 1);
-  }, 7000);
 }
-$('btnPlay').onclick = () => (playTimer ? stopPlay() : startPlay());
+$('btnPlay').onclick = () => {
+  if (playing) { stopPlay(); stopSpeak(); } else startPlay();
+};
 
 /* ---------- 点击设备 ---------- */
 const raycaster = new THREE.Raycaster();
@@ -521,9 +655,17 @@ function animate() {
     const k = ease(f);
     camera.position.lerpVectors(fly.p0, fly.p1, k);
     controls.target.lerpVectors(fly.t0, fly.t1, k);
-    if (f >= 1) fly = null;
+    if (f >= 1) {
+      fly = null;
+      controls.enabled = true;
+      controls.update();
+      applyLimits(limitPending?.mode || 'free', limitPending?.dist);
+    }
   }
   controls.update();
+  // 主光跟着镜头看的地方走
+  sun.target.position.copy(controls.target);
+  sun.position.copy(controls.target).add(new THREE.Vector3(5, 11, 7));
 
   const A = factory.anim;
   // 涂胶/显影：晶圆旋转
@@ -534,8 +676,8 @@ function animate() {
   A.track.robot.userData.arm.rotation.y = Math.sin(t * 1.3) * 1.2;
   // 光刻机：两个晶圆台来回移动，掩模台反向扫描，光束闪烁
   const [sa, sb] = A.scanner.waferStage.userData.stages;
-  sa.position.x = -0.55 + Math.sin(t * 2.2) * 0.12;
-  sa.position.z = 0.3 + Math.sin(t * 0.7) * 0.1;
+  sa.position.x = -0.6 + Math.sin(t * 2.2) * 0.12;
+  sa.position.z = 0.35 + Math.sin(t * 0.7) * 0.08;
   sb.position.x = 0.95 + Math.sin(t * 1.1) * 0.1;
   A.scanner.reticleStage.userData.reticle.position.x = -Math.sin(t * 2.2) * 0.25;
   A.scanner.beam.material.opacity = 0.18 + 0.12 * Math.sin(t * 8);
@@ -567,8 +709,8 @@ function animate() {
     if (move.d >= move.total) move = null;
   } else if (STEPS[currentStep].id === 'expose') {
     // 曝光时晶圆跟着晶圆台一起动
-    sa.getWorldPosition(tmp);
-    hero.position.set(tmp.x, tmp.y + 0.14, tmp.z);
+    ANCH.expose.follow.getWorldPosition(tmp);
+    hero.position.set(tmp.x, tmp.y + 0.125, tmp.z);
   }
   hero.userData.ring.material.opacity = 0.5 + 0.4 * Math.sin(t * 4);
   hero.userData.ring.scale.setScalar(1 + 0.1 * Math.sin(t * 4));
@@ -588,11 +730,13 @@ window.addEventListener('resize', () => {
 });
 
 /* ---------- 启动 ---------- */
-goStep(0, { instant: true, noPanel: true });
+goStep(0, { instant: true, noPanel: true, silent: true });
 const [ov0, ov1] = overviewView();
 camera.position.set(...ov0);
 controls.target.set(...ov1);
 fly = null;
+controls.enabled = true;
+applyLimits('free');
 focusStation(null);
 highlight(null);
 if (!isMobile()) showOverview();

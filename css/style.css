@@ -45,6 +45,9 @@ button { font-family: var(--font); }
 .btn.round { width: 40px; height: 40px; padding: 0; border-radius: 50%; font-size: 24px; line-height: 36px; flex: none; }
 .btn.play { white-space: nowrap; }
 .btn.play.on { background: var(--tan); color: #fff; }
+#btnVoice.on { background: var(--tan); color: #fff; }
+#btnVoice.on::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #fff; margin-right: 6px; vertical-align: middle; animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .3; } }
 
 /* 站点菜单 */
 .menu {
@@ -133,7 +136,8 @@ button { font-family: var(--font); }
   box-shadow: 0 2px 8px rgba(0,0,0,.06); user-select: none;
 }
 .label3d .no { color: var(--tan); margin-right: 4px; }
-.label3d.wip { color: #888; border-color: #ccc; border-left-color: #ccc; font-weight: 400; }
+.label3d.wip { color: #777; border-color: #d8d2c8; border-left-color: #d8d2c8; font-weight: 400; }
+.label3d .soon { margin-left: 6px; font-size: 10px; color: #fff; background: #c9b597; padding: 1px 5px; border-radius: 6px; }
 .label3d.active { background: var(--tan); color: #fff; }
 .label3d.active .no { color: #fff; }
 .label3d.zone { background: rgba(246,241,234,.9); font-size: 12px; font-weight: 400; color: #8a7458; border-left-width: 1px; cursor: default; }
@@ -159,7 +163,8 @@ button { font-family: var(--font); }
 @media (max-width: 760px) {
   .brand .title { font-size: 16px; }
   .brand .subtitle { display: none; }
-  .btn { padding: 6px 11px; font-size: 13px; }
+  .btn { padding: 6px 10px; font-size: 13px; }
+  .top-actions { gap: 6px; }
   .panel {
     left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 58vh;
     border-radius: 14px 14px 0 0; border-left: 0; border-right: 0; border-bottom: 0;
