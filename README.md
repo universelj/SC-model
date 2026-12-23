@@ -27,6 +27,6 @@
 
 ## 技术说明（给以后改代码用）
 
-- 纯静态网页，用 [Three.js](https://threejs.org/)（从 jsDelivr CDN 加载），没有构建步骤，GitHub Pages 直接托管
+- 纯静态网页，用 [Three.js](https://threejs.org/) r170（已放在 `vendor/` 目录里，不依赖外部 CDN，国内打开更稳），没有构建步骤，GitHub Pages 直接托管
 - `index.html`：页面骨架；`css/style.css`：样式；`js/data.js`：**所有讲解文字和数字都在这里，改内容只需改这个文件**；`js/factory.js`：3D 设备模型；`js/main.js`：相机、交互、晶圆动画
 - 本地预览：在仓库目录运行 `python3 -m http.server`，然后打开 http://localhost:8000

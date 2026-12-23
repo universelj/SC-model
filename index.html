@@ -9,8 +9,8 @@
 <script type="importmap">
 {
   "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    "three": "./vendor/three.module.min.js",
+    "three/addons/": "./vendor/addons/"
   }
 }
 </script>
@@ -59,15 +59,24 @@
   </div>
 </div>
 
-<script type="module" src="js/main.js"></script>
 <script>
-  // 如果浏览器太旧不支持模块，给出提示
-  setTimeout(function () {
+  // 出错时把原因显示在加载页上，而不是一直转圈
+  window.__showLoadError = function (msg) {
     var l = document.getElementById('loading');
-    if (l && !l.classList.contains('done')) {
-      l.innerHTML = '<div>加载时间有点长。如果一直没出来，请换用新版的 Safari、Chrome 或微信内置浏览器再试，或刷新一下。</div>';
-    }
-  }, 15000);
+    if (!l || l.classList.contains('done')) return;
+    l.innerHTML = '<div style="max-width:320px;line-height:1.7">网页没能加载出来。<br>' + msg +
+      '<br><br>可以刷新一下，或换用新版的 Safari、Chrome 再试。</div>';
+  };
+  window.addEventListener('error', function (e) {
+    window.__showLoadError('原因：' + (e.message || '脚本加载失败'));
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    window.__showLoadError('原因：' + (e.reason && e.reason.message ? e.reason.message : e.reason));
+  });
+  setTimeout(function () {
+    window.__showLoadError('加载时间超过 20 秒。');
+  }, 20000);
 </script>
+<script type="module" src="js/main.js" onerror="window.__showLoadError('脚本文件没有加载成功。')"></script>
 </body>
 </html>

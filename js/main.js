@@ -9,7 +9,13 @@ const isMobile = () => window.innerWidth <= 760;
 
 /* ---------- 渲染器、场景、相机 ---------- */
 const canvas = $('scene');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+} catch (e) {
+  window.__showLoadError?.('这个浏览器没有开启 3D 显示（WebGL）。');
+  throw e;
+}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
