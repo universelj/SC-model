@@ -209,3 +209,11 @@ button { font-family: var(--font); }
 .panel a.chip { text-decoration: none; display: inline-flex; align-items: center; }
 .label3d.gate { border-left-color: var(--red); }
 .crumb { font-size: 11px; color: var(--tan); letter-spacing: 1px; }
+
+/* 返回城市按钮（和封测小区一致） */
+a.btn { text-decoration: none; display: inline-flex; align-items: center; color: var(--dark); }
+@media (max-width: 760px) {
+  .m-hide { display: none; }
+  .crumb { display: none; }
+  .top-actions .btn { padding: 6px 9px; }
+}

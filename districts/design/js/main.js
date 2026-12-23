@@ -76,10 +76,12 @@ for (const id of ORDER) {
   labels[id] = lab;
 }
 // 往东去中游的路牌
-const toFab = makeLabel('中游 · 晶圆制造 ›', 'label3d zone', null);
+const toFab = makeLabel('中游 · 晶圆制造 ›', 'label3d zone', () => { location.href = '../fab/'; });
+toFab.element.style.cursor = 'pointer';
 toFab.position.set(LAYOUT.tapeout.x + 5.3, 2.6, AVENUE.z - 2.1);
 scene.add(toFab);
-const toWest = makeLabel('‹ 半导体城', 'label3d zone', null);
+const toWest = makeLabel('‹ 半导体城', 'label3d zone', () => { location.href = '../../city/'; });
+toWest.element.style.cursor = 'pointer';
 toWest.position.set(AVENUE.x0 + 2, 1.2, AVENUE.z);
 scene.add(toWest);
 
