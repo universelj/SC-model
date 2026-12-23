@@ -1,6 +1,6 @@
 # 下游 · 封装测试小区（districts/packaging）
 
-半导体 3D 城里的“封测厂”小区：沿一条生产线摆 8 个工位，外加一个先进封装车间（2 个展台），每站配一段大白话说明。和中游晶圆厂页面一样，用 Three.js 经典脚本写法，双击 `index.html` 也能打开（需要联网加载 Three.js）。
+半导体 3D 城里的“封测厂”小区：沿一条生产线摆 8 个工位，外加一个先进封装车间（2 个展台），每站配一段大白话说明。和中游晶圆厂页面一样，用 Three.js 经典脚本写法，Three.js r128 和镜头控制 OrbitControls 已放在本文件夹的 `vendor/` 里，不依赖外网，双击 `index.html` 也能打开。
 
 ## 文件
 
@@ -10,6 +10,7 @@
 | `data/stations.js` | **工位数据**：文字说明 + 摆放位置，只有数据，没有 3D 代码 |
 | `js/scene.js` | 3D 场景：地面、道路、厂房、绿化、各工位模型、镜头和点击 |
 | `js/app.js` | 界面：上一站/下一站、站点列表、说明面板、自动漫游、网址 `#工位id` |
+| `vendor/` | Three.js r128（three.min.js、OrbitControls.js，取自 npm 包 three@0.128.0，MIT 许可见 THREE-LICENSE） |
 
 改文字只动 `data/stations.js`；改模型只动 `js/scene.js`。
 
@@ -55,6 +56,8 @@ api.focus("dicing"); api.overview(); api.onPick = function (id) { ... };
 ```
 
 主干道“芯片大道”在小区南侧（z ≈ +30），沿 x 方向贯通，西端写着“← 中游 · 晶圆制造”，方便和中游小区对接。
+
+页面右上角的“返回城市”按钮暂时指向 `../../city/`，城市入口页定下来后改 `index.html` 里 `id="btnCity"` 的链接即可。
 
 ## 配色
 

@@ -22,6 +22,7 @@ header .sp{flex:1}
 .tool{pointer-events:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .chip{height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:rgba(255,253,250,.94);font-size:14px;display:inline-flex;align-items:center;gap:6px;backdrop-filter:blur(6px)}
 .chip:hover{border-color:var(--tan)}
+a.chip{text-decoration:none;color:inherit}
 .chip.on{background:var(--tan);border-color:var(--tan);color:#fff}
 #nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 16px);display:flex;align-items:center;gap:8px;background:rgba(255,253,250,.96);border:1px solid var(--line);border-radius:30px;padding:6px;box-shadow:0 6px 24px rgba(60,50,35,.10);max-width:calc(100vw - 24px)}
 #nav .arrow{width:44px;height:44px;border-radius:22px;border:0;background:var(--tan3);font-size:22px;line-height:1;display:grid;place-items:center}
@@ -88,6 +89,7 @@ header .sp{flex:1}
   </div>
   <div class="sp"></div>
   <div class="tool">
+    <a class="chip" id="btnCity" href="../../city/" title="返回半导体城总地图">‹ 返回城市</a>
     <button class="chip" id="btnOver" title="回到全景">⌖ 全景</button>
     <button class="chip" id="btnList" aria-expanded="false">站点</button>
   </div>
@@ -107,13 +109,13 @@ header .sp{flex:1}
 
 <div id="err">
   <h2>3D 场景没能加载</h2>
-  <p>可能是网络没连上 Three.js 的地址，或浏览器不支持 WebGL。下面是各工位的文字说明：</p>
+  <p>可能是 3D 组件没加载成功，或浏览器不支持 WebGL。下面是各工位的文字说明：</p>
   <div id="errList"></div>
 </div>
 
 <script src="data/stations.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
 <script src="js/scene.js"></script>
 <script src="js/app.js"></script>
 </body>
