@@ -230,7 +230,7 @@ function bodyHTML(d, s) {
   const co = [...rest.filter((r) => !isSrc(r[0]) && !isInv(r[0]) && isCo(r[0])), ...ptech.filter((r) => isCo(r[0])), ...pinv.filter((r) => isCo(r[0]))];
   const fig = rest.filter((r) => !isSrc(r[0]) && !isInv(r[0]) && !isCo(r[0]) && isFig(r[0]));
   const what = rest.filter((r) => !src.includes(r) && !isInv(r[0]) && !isCo(r[0]) && !fig.includes(r));
-  const tech = ptech.filter((r) => r !== ana && !isCo(r[0]));
+  const tech = ptech.filter((r) => r[0] !== "打个比方" && !isCo(r[0]));
   const items = (list) => list.map(([k, v]) => `<div class="item"><div class="k">${esc(k)}</div><div class="v">${hl(v)}</div></div>`).join('');
   const grp = (title, list, cls = '', extra = '') => (list.length || extra ? `<section class="grp ${cls}"><h3>${title}</h3>${extra}${items(list)}</section>` : '');
   const figs = (plus.figures || []).filter((f) => f && f.value);

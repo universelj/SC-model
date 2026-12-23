@@ -70,8 +70,6 @@ body.expanded.in-district .mini { bottom: calc(12px + env(safe-area-inset-bottom
 .pc:hover { background: var(--tan-p); }
 .pc.primary { background: var(--tan); color: #fff; }
 .pc.speak.on, .round.speak.on { background: var(--tan-p); border-color: var(--tan-d); color: var(--tan-d); font-weight: 700; }
-.auto { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #777; margin-top: 7px; cursor: pointer; }
-.auto input { accent-color: var(--tan); }
 .p-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px 18px 28px; }
 .p-body .lead { font-size: 15px; line-height: 1.85; color: var(--black); margin: 0 0 12px; }
 .analogy { border-left: 4px solid var(--tan); background: var(--tan-p); border-radius: 0 10px 10px 0; padding: 9px 13px; margin: 0 0 12px; font-size: 14.5px; line-height: 1.8; color: var(--black); }
@@ -180,8 +178,8 @@ body.in-district .roadsign { opacity: 0; }
 /* ---------- 讲解里的新元素：产品与技术、术语、测验、名词表 ---------- */
 .grp.tech .item { border-left: 3px solid var(--tan); }
 .fig em { display: block; font-style: normal; font-size: 11px; color: #999; margin-top: 2px; }
-.pc.auto { flex: none; padding: 0 10px; font-size: 12.5px; color: #777; border-color: var(--tan-l); }
-.pc.auto.on { color: var(--tan-d); border-color: var(--tan); background: var(--tan-p); font-weight: 700; }
+.pc.autoread { flex: none; padding: 0 10px; font-size: 12.5px; color: #777; border-color: var(--tan-l); }
+.pc.autoread.on { color: var(--tan-d); border-color: var(--tan); background: var(--tan-p); font-weight: 700; }
 .term { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: help; border-bottom: 1px dashed var(--tan); }
 .term:hover { color: var(--tan-d); }
 .tip { position: fixed; z-index: 60; background: #fff; border: 1px solid var(--tan-l); border-top: 3px solid var(--tan); border-radius: 10px; box-shadow: var(--shadow); padding: 9px 12px; font-size: 13.5px; line-height: 1.7; color: var(--black); }
