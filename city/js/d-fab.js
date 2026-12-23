@@ -52,11 +52,17 @@ export function build() {
   const sculpt = new THREE.Group();
   const w = cyl(2.6, 2.6, 0.14, C.wafer, 0, 0, 0, { m: { metalness: 0.65, roughness: 0.2 }, seg: 64 });
   sculpt.add(w);
-  const grid = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 0.03, 0.34), mat(C.tan), 200);
+  const grid = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 0.03, 0.34), mat(0xffffff), 200);
   let n = 0; const m4 = new THREE.Matrix4();
+  const cGood = new THREE.Color(C.tan), cBad = new THREE.Color(C.red);
   for (let i = -6; i <= 6; i++) for (let k = -6; k <= 6; k++) {
-    const x = i * 0.38, z = k * 0.38;
-    if (Math.hypot(x, z) < 2.3) { m4.setPosition(x, 0.15, z); grid.setMatrixAt(n++, m4); }
+    const x = i * 0.38, z = k * 0.38, r = Math.hypot(x, z);
+    if (r < 2.3) {
+      m4.setPosition(x, 0.15, z); grid.setMatrixAt(n, m4);
+      // 良率地图示意：边缘坏芯片（红格）多一些，中间少
+      const bad = (r > 1.9 && (i * 7 + k * 3) % 3 === 0) || (i === 2 && k === -1);
+      grid.setColorAt(n++, bad ? cBad : cGood);
+    }
   }
   grid.count = n; sculpt.add(grid);
   sculpt.rotation.x = -0.5; sculpt.position.set(0, 2.2, 0);
@@ -94,7 +100,7 @@ export function build() {
       focus: [0, 0, 1], dist: 60, dir: [0, 0.95, 0.8] },
     { id: 'adv', no: '01', name: '先进逻辑晶圆厂', tag: '产品线 · 7nm 及以下', lead: '做手机 SoC、电脑 CPU、GPU 和 AI 芯片的地方，全是 12 英寸晶圆。屋顶那台带红边的白色机器代表 EUV 光刻机，先进工艺离不开它。',
       rows: [...(litho.blocks || []).filter((b) => ['制程节点', '真实数据'].includes(b[0])),
-        ['晶体管结构', '早年是平面晶体管；从 16/14nm 起改用鳍式（FinFET），晶体管像竖起来的鱼鳍；2nm 一代开始换成环绕栅极（GAA），控制电流更精准。'],
+        ['晶体管结构', '早年是平面晶体管；英特尔从 22nm、台积电从 16nm 起改用鳍式（FinFET），晶体管像竖起来的鱼鳍；三星从 3nm、台积电从 2nm 起换成环绕栅极（GAA），控制电流更精准。'],
         ['谁在做', '全球能量产最先进工艺的只有台积电、三星、英特尔几家。国内中芯国际在追赶，但先进光刻设备受出口管制限制。'],
         ['投资人看什么', litho.investor]].filter((r) => r[1]),
       focus: [-16.5, 3, -12], dist: 30, dir: [0.2, 0.7, 1] },
@@ -111,7 +117,7 @@ export function build() {
         ['投资人看什么', '存储是典型的强周期行业：缺货时价格猛涨，过剩时大跌。看扩产节奏和价格周期所处位置。']],
       focus: [-23.5, 2.8, 13], dist: 24, dir: [-0.1, 0.75, 1] },
     { id: 'nand', no: '04', name: '3D NAND 闪存晶圆厂', tag: '产品线 · 存储', lead: 'NAND 闪存是“仓库”：固态硬盘、手机存储都是它，断电数据也不丢。屋顶那一摞薄片，代表它把存储单元一层层往上叠。',
-      rows: [['怎么做', '平面做不下了就往上盖楼：把存储单元一层层竖着叠起来，所以叫 3D NAND。叠的层数是各家比拼的重点，已经叠到两百多层以上。'],
+      rows: [['怎么做', '平面做不下了就往上盖楼：把存储单元一层层竖着叠起来，所以叫 3D NAND。叠的层数是各家比拼的重点，最新一代已经叠到 300 层上下。'],
         ['工艺特点', '要在很厚的叠层里打又深又直的孔，刻蚀和薄膜沉积设备用得特别多。'],
         ['谁在做', '三星、SK 海力士、铠侠、美光、闪迪等；国内是长江存储。'],
         ['投资人看什么', '和 DRAM 一样周期性强；层数和单位成本决定竞争力。']],
@@ -119,7 +125,7 @@ export function build() {
     { id: 'special', no: '05', name: '特色工艺晶圆厂', tag: '产品线 · 8 英寸为主', lead: '功率、模拟、传感器这些芯片比的不是“线有多细”，而是耐高压、低噪声、能感光等特殊本领，所以叫特色工艺，很多用 8 英寸晶圆。',
       rows: [['做什么', '功率器件（IGBT、MOSFET）、电源管理与模拟（BCD 工艺）、MEMS 传感器、图像传感器、射频等。'],
         ...(stock.blocks || []).filter((b) => ['正式名称', '现状'].includes(b[0])).map(([k, v]) => [k === '正式名称' ? '晶圆尺寸' : '8 英寸还在用吗', v]),
-        ['谁在做', '海外：世界先进、高塔半导体，以及英飞凌、意法这类自己有厂的 IDM；国内：华虹、华润微、士兰微、中芯集成、粤芯等。'],
+        ['谁在做', '海外：世界先进、高塔半导体，以及英飞凌、意法这类自己有厂的 IDM；国内：华虹、华润微、士兰微、芯联集成（原中芯集成）、粤芯等。'],
         ['投资人看什么', stock.investor]].filter((r) => r[1]),
       focus: [10.5, 2, 13], dist: 24, dir: [0, 0.75, 1] },
     { id: 'compound', no: '06', name: '化合物半导体产线', tag: '产品线 · 碳化硅 / 氮化镓', lead: '不用硅，改用碳化硅（SiC）、氮化镓（GaN）这类“化合物”材料做芯片，更耐高压、高温，开关更快。晶圆小一些，主流是 6 英寸，正往 8 英寸走。',

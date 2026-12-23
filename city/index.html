@@ -38,7 +38,11 @@
 <script>
   window.addEventListener('error', function (e) {
     var el = document.getElementById('err');
-    if (el) el.textContent = '加载出错：' + (e.message || '脚本没有加载成功') + '。请换个浏览器或刷新再试。';
+    if (!el) return;
+    var gl = /WebGL/i.test(e.message || '');
+    el.innerHTML = (gl ? '这台设备或浏览器显示不了 3D 画面。' : '加载出错：' + String(e.message || '脚本没有加载成功').replace(/[<>&]/g, '') + '。')
+      + '<br>可以换个浏览器或刷新再试，也可以 <a href="cards.html" style="color:#8a7354">点这里看不用 3D 的小区目录</a>。';
+    var sp = document.querySelector('.loading .spin'); if (sp) sp.style.display = 'none';
   });
 </script>
 <script type="module" src="js/main.js"></script>
