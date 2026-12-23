@@ -122,13 +122,6 @@ function buildHall(scene) {
   for (let x = -44; x <= 48; x += 11.5) {
     scene.add(box(0.6, 6, 0.6, new THREE.MeshStandardMaterial({ color: 0xe9e6e0 }), x, 3, -9.6));
   }
-  // 屋顶桁架上的洁净室过滤器（FFU），只做后半边，不挡视线
-  const ffuMat = new THREE.MeshStandardMaterial({ color: 0xfbfaf7, emissive: 0xffffff, emissiveIntensity: 0.25 });
-  for (let x = -44; x <= 48; x += 2.4) {
-    for (let z = -9; z <= -5.5; z += 1.8) {
-      scene.add(box(2.2, 0.06, 1.6, ffuMat, x, 5.6, z));
-    }
-  }
 }
 
 /* ---------- 天车轨道（AMHS） ---------- */
@@ -498,7 +491,7 @@ export const LAYOUT = {
   depo:    { x: -29, wafer: [-29, 1.25, -2.4], view: { pos: [-26, 4, 6.5], target: [-29, 1.2, -3] } },
   track:   { x: -17, wafer: [-18.5, 1.2, -3.35], view: { pos: [-15.5, 3.6, 4.2], target: [-17, 1.3, -3.8] } },
   scanner: { x: -8.5, wafer: [-9.05, 0.97, -3.6], view: { pos: [-6, 3.3, 3.6], target: [-8.8, 1.4, -4.2] } },
-  etch:    { x: 4, wafer: [4, 1.3, -5.2], view: { pos: [8.5, 5.8, 4.2], target: [4, 1.0, -4.3] } },
+  etch:    { x: 4, wafer: [4, 1.3, -5.2], view: { pos: [8.2, 4.6, 3.6], target: [3.6, 1.0, -4.0] } },
   strip:   { x: 15, wafer: [15, 1.25, -2.4], view: { pos: [18, 4, 6.5], target: [15, 1.2, -3] } },
   metro:   { x: 24, wafer: [24, 1.25, -2.4], view: { pos: [27, 4, 6.5], target: [24, 1.2, -3] } },
   implant: { x: 33, view: { pos: [36, 4, 6.5], target: [33, 1.2, -3] } },

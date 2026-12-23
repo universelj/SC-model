@@ -222,6 +222,8 @@ let panelOpen = false;
 function applyViewOffset() {
   const w = window.innerWidth, h = window.innerHeight;
   if (isMobile() && panelOpen) camera.setViewOffset(w, h, 0, h * 0.24, w, h);
+  // 电脑上讲解卡片在右边，把画面往左挪半个卡片宽
+  else if (!isMobile() && panelOpen) camera.setViewOffset(w, h, (panel.offsetWidth + 14) / 2, 0, w, h);
   else camera.clearViewOffset();
   camera.updateProjectionMatrix();
 }
@@ -321,7 +323,7 @@ function showOverview() {
   body.querySelector('[data-go-start]').onclick = () => goStep(0);
   body.scrollTop = 0;
   openPanel();
-  flyTo([4, 24, 30], [-4, 0.5, -4]);
+  flyTo(...overviewView());
   focusStation(null);
 }
 
@@ -341,10 +343,15 @@ $('btnOverview').onclick = () => { stopPlay(); menu.classList.add('hidden'); sho
 document.addEventListener('click', (e) => { if (!menu.contains(e.target) && e.target !== $('btnStations')) menu.classList.add('hidden'); });
 
 /* ---------- 相机飞行 ---------- */
+// 总览视角：手机竖屏时拉近到光刻区和刻蚀区
+function overviewView() {
+  if (isMobile() && window.innerHeight > window.innerWidth) return [[-1, 17, 20], [-6, 0.5, -4]];
+  return [[4, 24, 30], [-4, 0.5, -4]];
+}
 let fly = null;
 function flyTo(pos, target, dur = 1.5) {
   fly = {
-    t: 0, dur,
+    start: performance.now(), dur,
     p0: camera.position.clone(), p1: new THREE.Vector3(...pos),
     t0: controls.target.clone(), t1: new THREE.Vector3(...target),
   };
@@ -503,11 +510,12 @@ function animate() {
 
   // 相机飞行
   if (fly) {
-    fly.t += dt / fly.dur;
-    const k = ease(Math.min(fly.t, 1));
+    // 按真实时间计算，手机卡顿时也能准时到位
+    const f = Math.min((performance.now() - fly.start) / 1000 / fly.dur, 1);
+    const k = ease(f);
     camera.position.lerpVectors(fly.p0, fly.p1, k);
     controls.target.lerpVectors(fly.t0, fly.t1, k);
-    if (fly.t >= 1) fly = null;
+    if (f >= 1) fly = null;
   }
   controls.update();
 
@@ -575,8 +583,9 @@ window.addEventListener('resize', () => {
 
 /* ---------- 启动 ---------- */
 goStep(0, { instant: true, noPanel: true });
-camera.position.set(4, 24, 30);
-controls.target.set(-4, 0.5, -4);
+const [ov0, ov1] = overviewView();
+camera.position.set(...ov0);
+controls.target.set(...ov1);
 fly = null;
 focusStation(null);
 highlight(null);

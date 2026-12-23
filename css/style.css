@@ -88,7 +88,7 @@ button { font-family: var(--font); }
 .panel canvas.section { width: 100%; height: auto; display: block; margin-top: 10px; background: #fff; border-radius: 6px; border: 1px solid #eee; }
 .panel table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .panel td { border-bottom: 1px solid var(--gray); padding: 8px 4px; vertical-align: top; line-height: 1.65; }
-.panel td.k { width: 92px; color: var(--tan); font-weight: 700; white-space: nowrap; }
+.panel td.k { width: 86px; color: var(--tan); font-weight: 700; }
 .panel tr.invest td { background: #fbf8f3; }
 .panel tr.invest td.k { color: var(--red); }
 .panel .chips { display: flex; flex-wrap: wrap; gap: 8px; }
