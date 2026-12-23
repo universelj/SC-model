@@ -1,4 +1,4 @@
-// 搭建工厂场景：洁净室参观通道、天车轨道、涂胶显影机、光刻机、刻蚀机，以及待建站点
+// 搭建工厂场景：洁净室参观通道、天车轨道，以及九台设备（清洗、沉积、涂胶显影、光刻、刻蚀、去胶、量检测、离子注入、CMP）
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -30,7 +30,6 @@ const M = {
   silicon: new THREE.MeshStandardMaterial({ color: 0x9da2a8, roughness: 0.15, metalness: 0.8 }),
   resist: new THREE.MeshStandardMaterial({ color: 0xd9b77e, roughness: 0.25, metalness: 0.2 }),
   foup: new THREE.MeshPhysicalMaterial({ color: 0xece7de, roughness: 0.3, transparent: true, opacity: 0.94 }),
-  ghost: new THREE.MeshStandardMaterial({ color: 0xf1ebe1, roughness: 0.5, transparent: true, opacity: 0.55 }),
   glassPanel: new THREE.MeshPhysicalMaterial({ color: 0xeef2f3, roughness: 0.1, transparent: true, opacity: 0.32, depthWrite: false }),
 };
 
@@ -404,7 +403,7 @@ function buildScanner() {
   g.add(box(W - 0.2, H - 1.25, 0.02, M.glass, 0, 1.12 + (H - 1.12) / 2, D / 2 - 0.02));
   g.add(box(W + 0.08, 0.12, D + 0.08, M.tan, 0, H - 0.18, 0));
   g.add(box(W - 0.15, 0.03, 0.04, M.tan, 0, 1.13, D / 2 + 0.01));
-  // 顶部“帽子”：掩模装载区
+  // 顶部“帽子”：掩膜装载区
   g.add(rbox(2.0, 0.55, 1.6, M.panel, -0.6, H + 0.45, -0.3, 0.08));
   const hv = vents(1.6, 0.3, 5); hv.position.set(-0.6, H + 0.45, 0.51); g.add(hv);
   // 侧面电控柜和操作台
@@ -455,7 +454,7 @@ function buildScanner() {
   lens.position.set(-0.6, 0, 0.35);
   g.add(lens);
 
-  // 掩模台
+  // 掩膜台
   const reticleStage = new THREE.Group();
   tag(reticleStage, { partId: 'reticleStage' });
   reticleStage.add(rbox(1.6, 0.1, 1.0, M.granite, 0, 2.28, 0, 0.03));
@@ -1003,52 +1002,383 @@ function buildMetro() {
   return { group: g, parts, anim: { xy: stage.userData.xy, beam } };
 }
 
-/* ---------- 待建站点：半透明的“预告”设备 ---------- */
-function buildGhostTool(kind) {
-  const g = new THREE.Group();
-  const add = (m) => { g.add(m); return m; };
-  const gm = M.ghost;
-  if (kind === 'cluster') {
-    add(rbox(2.6, 1.9, 1.0, gm, 0, 0.95, 0.9));
-    const hex = add(cyl(0.9, 0.9, 0.9, gm, 6, 0, 0.45, -0.6)); hex.rotation.y = Math.PI / 6;
-    for (const a of [0.9, 1.5, 2.1].map((t) => t * Math.PI)) add(cyl(0.45, 0.45, 1.3, gm, 32, Math.cos(a) * 1.5, 0.65, -0.6 + Math.sin(a) * 1.2));
-  } else if (kind === 'bench') {
-    add(rbox(3.4, 1.0, 1.6, gm, 0, 0.5, 0));
-    add(rbox(3.4, 1.0, 0.9, gm, 0, 1.5, -0.35));
-    for (let i = 0; i < 4; i++) add(cyl(0.25, 0.25, 0.1, gm, 24, -1.2 + i * 0.8, 1.05, 0.35));
-  } else if (kind === 'tall') {
-    add(rbox(2.4, 2.3, 1.8, gm, 0, 1.15, 0));
-    add(rbox(1.0, 1.4, 1.2, gm, 1.8, 0.7, 0.2));
-  } else if (kind === 'implant') {
-    add(rbox(1.6, 2.0, 1.6, gm, -1.6, 1.0, -0.2));
-    const beam = add(cyl(0.25, 0.25, 1.8, gm, 24, 0.1, 1.2, -0.2)); beam.rotation.z = Math.PI / 2;
-    add(rbox(1.4, 1.8, 1.6, gm, 1.8, 0.9, -0.2));
-  } else {
-    add(rbox(2.8, 1.8, 1.8, gm, 0, 0.9, 0));
-    for (const x of [-0.7, 0.7]) add(cyl(0.45, 0.45, 0.06, gm, 32, x, 1.84, 0));
+/* ---------- 离子注入机：离子源 → 质量分析磁铁 → 加速管 → 扫描束流线 → 靶室 ---------- */
+// 束流的发光材质（淡金色，小面积）
+function beamMat(opacity = 0.7) {
+  return new THREE.MeshBasicMaterial({ color: 0xe0b45e, transparent: true, opacity, depthWrite: false });
+}
+// 水平面里的一段圆弧（圆心 cx,cz，半径 r，角度 a0→a1，按 x=cx+r·cos a、z=cz+r·sin a）
+function arcPoints(cx, y, cz, r, a0, a1, n = 12) {
+  const pts = [];
+  for (let i = 0; i <= n; i++) {
+    const a = a0 + (a1 - a0) * (i / n);
+    pts.push([cx + r * Math.cos(a), y, cz + r * Math.sin(a)]);
   }
-  g.add(rbox(4.2, 0.06, 3.0, M.tanMatte, 0, 0.03, 0, 0.02)); // 金色底座
-  return g;
+  return pts;
+}
+// 扇环形的实心块（质量分析磁铁的铁轭），在水平面里，从 yTop 往下厚 h
+function sectorSlab(cx, yTop, cz, r0, r1, a0, a1, h, mat) {
+  const s = new THREE.Shape();
+  s.absarc(0, 0, r1, a0, a1, false);
+  s.lineTo(r0 * Math.cos(a1), r0 * Math.sin(a1));
+  s.absarc(0, 0, r0, a1, a0, true);
+  s.closePath();
+  const geo = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2, curveSegments: 24 });
+  const m = new THREE.Mesh(geo, mat);
+  m.rotation.x = Math.PI / 2; // 形状的 (x, y) → 世界的 (x, z)，向下挤出
+  m.position.set(cx, yTop, cz);
+  return m;
+}
+
+function buildImplanter() {
+  const g = new THREE.Group();
+  tag(g, { machineId: 'implant' });
+  const BY = 1.3; // 束流高度
+  const beamM = beamMat(0.75);
+  const glassPipe = new THREE.MeshPhysicalMaterial({ color: 0xe6eef2, roughness: 0.05, transparent: true, opacity: 0.28, depthWrite: false });
+  // 磁铁弧线：圆心 (-2.1, -1.1)，半径 0.9，从朝 +z 拐成朝 +x
+  const MC = [-2.1, -1.1], MR = 0.9;
+
+  // 整条束流线下面的机架
+  g.add(rbox(4.6, 0.75, 1.0, M.body, -0.2, 0.375, -0.2, 0.05));
+  g.add(box(4.62, 0.05, 1.02, M.tan, -0.2, 0.77, -0.2));
+  for (const x of [-1.5, -0.6, 0.3]) g.add(cyl(0.05, 0.07, BY - 0.8, M.steel, 12, x, 0.8 + (BY - 0.8) / 2, -0.2));
+
+  // 1 离子源：高压终端柜 + 伸出来的源头（里面电弧发光）
+  const src = new THREE.Group();
+  tag(src, { partId: 'ionSource' });
+  src.add(rbox(1.3, 2.1, 1.1, M.body, -3.0, 1.05, -2.75, 0.05));
+  src.add(box(1.32, 0.06, 1.12, M.tan, -3.0, 1.95, -2.75));
+  src.add(doorPanel(0.5, 1.3, -3.28, 0.95, -2.19));
+  const sv = vents(0.4, 0.5, 6); sv.position.set(-2.72, 1.3, -2.18); src.add(sv);
+  // 掺杂气瓶（硼、磷、砷的气源）
+  for (let i = 0; i < 3; i++) src.add(cyl(0.09, 0.09, 0.42, M.chrome, 16, -3.4 + i * 0.25, 2.31, -2.95));
+  src.add(box(0.06, 0.06, 0.02, M.red, -2.48, 1.75, -2.19));
+  // 源头：绝缘套管（棕金色环）+ 不锈钢源腔
+  src.add(cyl(0.26, 0.26, 0.12, M.steel, 32, -3.0, BY, -2.14).rotateX(Math.PI / 2));
+  for (let k = 0; k < 3; k++) src.add(cyl(0.2, 0.2, 0.05, M.tanMatte, 32, -3.0, BY, -2.02 + k * 0.07).rotateX(Math.PI / 2));
+  src.add(cyl(0.17, 0.17, 0.24, M.chrome, 32, -3.0, BY, -1.72).rotateX(Math.PI / 2));
+  const arc = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), beamMat(0.9));
+  arc.position.set(-3.0, BY, -1.62);
+  src.add(arc);
+  g.add(src);
+  // 源和磁铁之间的引出段
+  g.add(tube([[-3.0, BY, -1.6], [-3.0, BY, -1.1]], 0.1, glassPipe));
+
+  // 2 质量分析磁铁：上下两块扇形铁轭 + 铜色线圈，夹着弯管
+  const mag = new THREE.Group();
+  tag(mag, { partId: 'analyzerMagnet' });
+  mag.add(sectorSlab(MC[0], BY + 0.42, MC[1], 0.55, 1.25, Math.PI / 2, Math.PI, 0.26, M.panel));
+  mag.add(sectorSlab(MC[0], BY - 0.16, MC[1], 0.55, 1.25, Math.PI / 2, Math.PI, 0.26, M.panel));
+  for (const yy of [BY + 0.12, BY - 0.12]) {
+    for (const r of [0.6, 1.2]) {
+      const coil = new THREE.Mesh(new THREE.TorusGeometry(r, 0.035, 8, 24, Math.PI / 2), M.tan);
+      coil.rotation.z = Math.PI / 2;
+      const wrap = new THREE.Group(); wrap.add(coil); wrap.rotation.x = Math.PI / 2; wrap.position.set(MC[0], yy, MC[1]);
+      mag.add(wrap);
+    }
+  }
+  const arcPts = arcPoints(MC[0], BY, MC[1], MR, Math.PI, Math.PI / 2);
+  mag.add(tube(arcPts, 0.1, glassPipe));
+  mag.add(rbox(0.9, BY - 0.42, 0.9, M.midGray, -2.55, (BY - 0.42) / 2, -0.65, 0.04)); // 磁铁底座
+  const np2 = nameplate('质量分析', 0.36, 0.09); np2.position.set(-2.0, BY + 0.31, 0.18); mag.add(np2);
+  g.add(mag);
+
+  // 3 加速管：一节节绝缘环和电极交替叠起来
+  const acc = new THREE.Group();
+  tag(acc, { partId: 'accelTube' });
+  for (let i = 0; i < 9; i++) {
+    const x = -1.72 + i * 0.16;
+    acc.add(cyl(i % 2 ? 0.3 : 0.27, i % 2 ? 0.3 : 0.27, 0.1, i % 2 ? M.steel : M.tanMatte, 32, x, BY, -0.2).rotateZ(Math.PI / 2));
+  }
+  acc.add(cyl(0.34, 0.34, 0.06, M.tan, 32, -1.8, BY, -0.2).rotateZ(Math.PI / 2));
+  acc.add(cyl(0.34, 0.34, 0.06, M.tan, 32, -0.34, BY, -0.2).rotateZ(Math.PI / 2));
+  acc.add(tube([[-2.1, BY, -0.2], [-1.76, BY, -0.2]], 0.1, glassPipe));
+  acc.add(rbox(0.7, 0.45, 0.5, M.body, -1.05, BY + 0.6, -0.65, 0.04)); // 高压电源
+  acc.add(cyl(0.05, 0.05, BY - 0.4, M.steel, 12, -1.05, 0.77 + (BY - 0.4) / 2, -0.8));
+  acc.add(tube([[-1.05, BY + 0.4, -0.65], [-1.05, BY + 0.38, -0.35], [-1.05, BY + 0.3, -0.25]], 0.025, M.dark));
+  g.add(acc);
+
+  // 4 扫描与束流线：静电扫描板把细束来回扫开，平行磁铁再把它理成一条“带子”
+  const line = new THREE.Group();
+  tag(line, { partId: 'beamline' });
+  line.add(tube([[-0.3, BY, -0.2], [0.05, BY, -0.2]], 0.09, glassPipe));
+  line.add(rbox(0.45, 0.42, 0.55, M.glassPanel, 0.25, BY, -0.2, 0.03)); // 扫描盒（透明）
+  for (const dz of [-0.17, 0.17]) line.add(box(0.32, 0.26, 0.02, M.chrome, 0.25, BY, -0.2 + dz)); // 扫描板
+  line.add(box(0.47, 0.03, 0.57, M.tan, 0.25, BY + 0.22, -0.2));
+  // 平行（准直）磁铁
+  line.add(rbox(0.3, 0.6, 0.9, M.panel, 0.78, BY, -0.2, 0.04));
+  line.add(box(0.32, 0.08, 0.92, M.tan, 0.78, BY + 0.2, -0.2));
+  line.add(box(0.32, 0.08, 0.92, M.tan, 0.78, BY - 0.2, -0.2));
+  // 扇形束：从扫描点散开，过了平行磁铁变成平行的带子
+  const fanShape = new THREE.Shape();
+  fanShape.moveTo(0, 0); fanShape.lineTo(0.55, -0.32); fanShape.lineTo(0.55, 0.32); fanShape.closePath();
+  const fanMat = beamMat(0.18); fanMat.side = THREE.DoubleSide;
+  const fan = new THREE.Mesh(new THREE.ShapeGeometry(fanShape), fanMat);
+  fan.rotation.x = -Math.PI / 2; fan.position.set(0.25, BY, -0.2);
+  line.add(fan);
+  const ribbon = new THREE.Mesh(new THREE.PlaneGeometry(1.08, 0.64), fanMat);
+  ribbon.rotation.x = -Math.PI / 2; ribbon.position.set(1.34, BY, -0.2);
+  line.add(ribbon);
+  // 扫动的细束（动画）
+  const sweep = new THREE.Group(); sweep.position.set(0.25, BY, -0.2);
+  const sw = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.6, 8), beamM);
+  sw.rotation.z = Math.PI / 2; sw.position.x = 0.3; sweep.add(sw);
+  line.add(sweep);
+  const par = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.08, 8), beamM);
+  par.rotation.z = Math.PI / 2; par.position.set(1.34, BY, -0.2);
+  line.add(par);
+  g.add(line);
+
+  // 整条细束（离子源 → 磁铁 → 加速管 → 扫描点）
+  const beamPath = [[-3.0, BY, -1.6], [-3.0, BY, -1.1], ...arcPts.slice(1), [0.25, BY, -0.2]];
+  const mainBeam = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(beamPath.map((p) => new THREE.Vector3(...p)), false, 'catmullrom', 0.05), 60, 0.022, 8, false), beamM);
+  g.add(mainBeam);
+
+  // 5 靶室：真空腔 + 晶圆竖着夹在台子上，上下移动穿过束流带
+  const end = new THREE.Group();
+  tag(end, { partId: 'endStation' });
+  const EX = 2.15;
+  end.add(rbox(1.5, 0.45, 1.9, M.body, EX, 0.225, -0.2, 0.04));
+  end.add(rbox(0.12, 1.7, 1.9, M.body, EX + 0.69, 1.3, -0.2, 0.04)); // 后壁
+  end.add(rbox(1.5, 1.7, 0.12, M.body, EX, 1.3, -1.09, 0.04));
+  end.add(rbox(1.56, 0.16, 1.96, M.panel, EX, 2.2, -0.2, 0.05));
+  end.add(box(1.58, 0.05, 1.98, M.tan, EX, 2.09, -0.2));
+  end.add(box(0.02, 1.4, 1.6, glassPipe, EX - 0.74, 1.3, -0.2)); // 迎束一侧（透明）
+  end.add(box(1.36, 1.4, 0.02, M.glass, EX, 1.3, 0.73)); // 前窗
+  for (const x of [EX - 0.74, EX + 0.74]) end.add(box(0.05, 1.7, 0.05, M.steel, x, 1.3, 0.73));
+  const platen = new THREE.Group();
+  platen.add(rbox(0.1, 0.5, 0.5, M.dark, 0.06, 0, 0, 0.03));
+  platen.add(cyl(0.16, 0.16, 0.012, M.silicon, 48, -0.005, 0, 0).rotateZ(Math.PI / 2));
+  platen.add(cyl(0.17, 0.17, 0.02, M.tan, 48, 0.012, 0, 0).rotateZ(Math.PI / 2));
+  platen.add(box(0.04, 0.9, 0.04, M.steel, 0.12, -0.45, 0));
+  platen.position.set(EX - 0.25, BY, -0.2);
+  end.add(platen);
+  end.add(box(0.2, 0.1, 0.6, M.steel, EX - 0.13, 0.5, -0.2)); // 升降导轨底座
+  const tower = lightTower(0.42); tower.position.set(EX + 0.55, 2.28, -0.95); end.add(tower);
+  g.add(end);
+
+  // 6 装载口 + 过渡舱
+  const front = loadFront(2, 1.7, 'implantLoad');
+  front.position.set(EX - 0.05, 0, 1.55);
+  g.add(front);
+  g.add(rbox(1.0, 1.0, 0.5, M.panel, EX - 0.05, 0.9, 0.95, 0.04));
+  g.add(box(0.5, 0.3, 0.02, M.glass, EX - 0.05, 1.0, 1.21));
+
+  g.add(cyl(0.025, 0.025, 0.4, M.steel, 10, 0.6, 0.97, 0.22));
+  const scr = screen(0.42, 0.28); scr.position.set(0.6, 1.25, 0.26); scr.rotation.x = -0.25; g.add(scr);
+  const np = nameplate('离子注入', 0.5, 0.12); np.position.set(-2.1, 0.55, 0.31); g.add(np);
+
+  const parts = {
+    ionSource: { obj: src, label: new THREE.Vector3(-3.0, 2.75, -2.6) },
+    analyzerMagnet: { obj: mag, label: new THREE.Vector3(-2.5, 2.1, -0.9) },
+    accelTube: { obj: acc, label: new THREE.Vector3(-1.05, 2.25, -0.4) },
+    beamline: { obj: line, label: new THREE.Vector3(0.5, 1.85, 0.25) },
+    endStation: { obj: end, label: new THREE.Vector3(EX, 2.75, -0.4) },
+    implantLoad: { obj: front, label: new THREE.Vector3(EX + 0.4, 2.2, 1.75) },
+  };
+  return { group: g, parts, anim: { beamMat: beamM, fanMat, arc, sweep, par, platen } };
+}
+
+/* ---------- CMP 化学机械抛光机 ---------- */
+let padTex = null;
+function padTexture() {
+  if (padTex) return padTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#e9dfc6'; g.fillRect(0, 0, 256, 256);
+  // 同心沟槽：让抛光液均匀铺开
+  g.strokeStyle = 'rgba(150,128,96,0.45)'; g.lineWidth = 1.5;
+  for (let r = 10; r < 128; r += 9) { g.beginPath(); g.arc(128, 128, r, 0, Math.PI * 2); g.stroke(); }
+  // 一块抛光液湿痕
+  const grd = g.createRadialGradient(150, 110, 4, 150, 110, 60);
+  grd.addColorStop(0, 'rgba(255,255,255,0.6)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = 'rgba(176,150,115,0.9)'; g.fillRect(124, 4, 8, 20); // 一道记号，转动时看得出来
+  padTex = new THREE.CanvasTexture(c);
+  padTex.colorSpace = THREE.SRGBColorSpace;
+  return padTex;
+}
+
+function buildCMP() {
+  const g = new THREE.Group();
+  tag(g, { machineId: 'cmp' });
+  const PX = -1.15, PZ = -0.95, TY = 0.95; // 抛光台中心、台面高度
+
+  // 抛光主机：下柜 + 玻璃罩 + 顶棚
+  g.add(rbox(3.0, TY, 2.5, M.body, -1.05, TY / 2, -1.0, 0.05));
+  g.add(box(3.02, 0.05, 2.52, M.tan, -1.05, TY - 0.02, -1.0));
+  for (let i = 0; i < 3; i++) g.add(doorPanel(0.8, 0.6, -2.0 + i * 0.95, 0.45, 0.26));
+  g.add(rbox(3.0, 1.55, 0.1, M.body, -1.05, TY + 0.78, -2.2, 0.03)); // 后壁
+  g.add(box(0.02, 1.4, 2.3, M.glass, -2.54, TY + 0.72, -1.0));
+  g.add(box(2.8, 1.4, 0.02, M.glass, -1.05, TY + 0.72, 0.24));
+  for (const [x, z] of [[-2.52, 0.22], [0.42, 0.22], [-2.52, -2.2], [0.42, -2.2]]) g.add(box(0.06, 1.55, 0.06, M.steel, x, TY + 0.78, z));
+  g.add(rbox(3.06, 0.18, 2.56, M.panel, -1.05, TY + 1.62, -1.0, 0.05));
+  g.add(box(3.08, 0.05, 2.58, M.tan, -1.05, TY + 1.52, -1.0));
+
+  // 1 抛光台 + 抛光垫（转动）
+  const platen = new THREE.Group();
+  tag(platen, { partId: 'cmpPlaten' });
+  const turn = new THREE.Group();
+  turn.add(cyl(0.86, 0.86, 0.1, M.steel, 64, 0, 0.05, 0));
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.84, 0.02, 64), [M.tanMatte, new THREE.MeshStandardMaterial({ map: padTexture(), roughness: 0.85 }), M.tanMatte]);
+  pad.position.y = 0.11;
+  turn.add(pad);
+  turn.position.set(PX, TY, PZ);
+  platen.add(turn);
+  platen.add(cyl(0.95, 0.95, 0.03, M.midGray, 64, PX, TY + 0.005, PZ)); // 接液槽
+  g.add(platen);
+
+  // 2 抛光头：从后方立柱伸出的摆臂，头压着晶圆自转，同时来回摆
+  const headG = new THREE.Group();
+  tag(headG, { partId: 'cmpHead' });
+  headG.add(cyl(0.16, 0.2, TY + 0.95, M.body, 24, -2.2, (TY + 0.95) / 2, -1.95));
+  headG.add(cyl(0.22, 0.22, 0.06, M.tan, 24, -2.2, TY + 0.95, -1.95));
+  const swing = new THREE.Group();
+  swing.position.set(-2.2, TY + 0.85, -1.95);
+  const armLen = Math.hypot(PX + 0.25 - -2.2, PZ + 0.15 - -1.95);
+  const armDir = Math.atan2(-(PZ + 0.15 - -1.95), PX + 0.25 - -2.2);
+  const arm = new THREE.Group();
+  arm.rotation.y = armDir;
+  arm.add(rbox(armLen + 0.2, 0.14, 0.2, M.body, armLen / 2, 0, 0, 0.04));
+  arm.add(box(armLen, 0.03, 0.21, M.tan, armLen / 2, 0.075, 0));
+  const head = new THREE.Group();
+  head.position.set(armLen, 0, 0);
+  head.add(cyl(0.06, 0.06, 0.62, M.chrome, 16, 0, -0.33, 0));
+  const spin = new THREE.Group();
+  spin.position.y = -0.7; // 晶圆刚好压在抛光垫上
+  spin.add(cyl(0.2, 0.2, 0.1, M.chrome, 40, 0, 0.05, 0));
+  spin.add(cyl(0.205, 0.205, 0.03, M.tan, 40, 0, -0.005, 0)); // 保持环
+  spin.add(box(0.03, 0.02, 0.36, M.dark, 0, 0.11, 0)); // 看得出在转的记号
+  spin.add(cyl(0.15, 0.15, 0.008, M.silicon, 40, 0, -0.024, 0)); // 被压着的晶圆
+  head.add(spin);
+  head.add(rbox(0.26, 0.2, 0.26, M.panel, 0, 0.12, 0, 0.04)); // 主轴电机
+  arm.add(head);
+  swing.add(arm);
+  headG.add(swing);
+  g.add(headG);
+
+  // 3 研磨液滴管：细管弯到抛光垫上方，一滴滴落下
+  const slurry = new THREE.Group();
+  tag(slurry, { partId: 'slurryArm' });
+  slurry.add(cyl(0.05, 0.05, 0.75, M.steel, 12, 0.15, TY + 0.38, -1.75));
+  const nozzle = [PX + 0.05, TY + 0.42, PZ - 0.3];
+  slurry.add(tube([[0.15, TY + 0.75, -1.75], [-0.2, TY + 0.62, -1.6], [-0.7, TY + 0.5, -1.4], [nozzle[0] + 0.08, nozzle[1] + 0.02, nozzle[2]], nozzle], 0.018, M.chrome));
+  slurry.add(cyl(0.025, 0.012, 0.06, M.tan, 12, nozzle[0], nozzle[1] - 0.03, nozzle[2]));
+  const slurryMat = new THREE.MeshStandardMaterial({ color: 0xf6f3ec, roughness: 0.15, transparent: true, opacity: 0.92 });
+  const drops = [];
+  for (let i = 0; i < 3; i++) {
+    const d = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), slurryMat);
+    d.position.set(nozzle[0], nozzle[1] - 0.06, nozzle[2]);
+    d.userData = { phase: i / 3, top: nozzle[1] - 0.06, bottom: TY + 0.13 };
+    slurry.add(d); drops.push(d);
+  }
+  const puddle = new THREE.Mesh(new THREE.CircleGeometry(0.12, 24), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.1, transparent: true, opacity: 0.5, depthWrite: false }));
+  puddle.rotation.x = -Math.PI / 2; puddle.position.set(nozzle[0], TY + 0.123, nozzle[2]);
+  slurry.add(puddle);
+  // 研磨液供应柜（在机器后面）
+  slurry.add(rbox(0.9, 1.5, 0.7, M.panel, -0.1, 0.75, -2.75, 0.04));
+  slurry.add(box(0.92, 0.05, 0.72, M.tan, -0.1, 1.35, -2.75));
+  slurry.add(box(0.6, 0.7, 0.02, M.glass, -0.1, 0.85, -2.39));
+  for (let k = 0; k < 2; k++) slurry.add(cyl(0.12, 0.12, 0.5, slurryMat, 20, -0.25 + k * 0.3, 0.75, -2.7));
+  slurry.add(tube([[-0.1, 1.5, -2.75], [0.05, 1.9, -2.5], [0.15, TY + 0.78, -1.9]], 0.025, M.chrome));
+  g.add(slurry);
+
+  // 4 修整器：金刚石盘的小臂，在抛光垫上来回扫，把垫子“打毛”保持粗糙
+  const cond = new THREE.Group();
+  tag(cond, { partId: 'conditioner' });
+  const CP = [-2.25, TY, 0.0];
+  cond.add(cyl(0.09, 0.11, 0.55, M.body, 20, CP[0], TY + 0.27, CP[2]));
+  const cArm = new THREE.Group();
+  cArm.position.set(CP[0], TY + 0.5, CP[2]);
+  const CT = [PX - 0.35, PZ + 0.5]; // 修整盘落在抛光垫前侧，和抛光头错开
+  const cLen = Math.hypot(CT[0] - CP[0], CT[1] - CP[2]);
+  cArm.rotation.y = Math.atan2(-(CT[1] - CP[2]), CT[0] - CP[0]);
+  cArm.add(rbox(cLen, 0.08, 0.1, M.panel, cLen / 2, 0, 0, 0.03));
+  const disk = new THREE.Group();
+  disk.position.set(cLen, -0.37, 0);
+  disk.add(cyl(0.025, 0.025, 0.34, M.chrome, 10, 0, 0.19, 0));
+  disk.add(cyl(0.1, 0.1, 0.04, M.tan, 32, 0, 0.02, 0));
+  disk.add(cyl(0.095, 0.095, 0.012, M.granite, 32, 0, -0.005, 0)); // 金刚石面
+  disk.add(box(0.02, 0.012, 0.17, M.chrome, 0, 0.045, 0));
+  cArm.add(disk);
+  cond.add(cArm);
+  g.add(cond);
+
+  // 5 清洗干燥模块：刷洗滚刷 + 兆声槽 + 甩干
+  const cleaner = new THREE.Group();
+  tag(cleaner, { partId: 'cmpClean' });
+  const CX = 1.95;
+  cleaner.add(rbox(2.0, 0.7, 2.0, M.body, CX, 0.35, -1.0, 0.05));
+  cleaner.add(rbox(0.1, 1.5, 2.0, M.body, CX + 0.95, 1.45, -1.0, 0.03));
+  cleaner.add(rbox(2.0, 1.5, 0.1, M.body, CX, 1.45, -1.95, 0.03));
+  cleaner.add(rbox(2.04, 0.18, 2.04, M.panel, CX, 2.28, -1.0, 0.05));
+  cleaner.add(box(2.06, 0.05, 2.06, M.tan, CX, 2.17, -1.0));
+  cleaner.add(box(1.8, 1.3, 0.02, M.glass, CX, 1.42, -0.01));
+  cleaner.add(box(0.02, 1.3, 1.8, M.glass, CX - 0.99, 1.42, -1.0));
+  const rollers = [];
+  // 兆声清洗槽
+  cleaner.add(rbox(0.5, 0.35, 0.6, M.glassPanel, CX - 0.6, 0.9, -0.6, 0.03));
+  cleaner.add(box(0.46, 0.2, 0.56, new THREE.MeshStandardMaterial({ color: 0xcfe0ea, transparent: true, opacity: 0.55, depthWrite: false }), CX - 0.6, 0.85, -0.6));
+  // 刷洗：两根海绵滚刷夹着竖起来的晶圆
+  for (const dz of [-0.09, 0.09]) {
+    const r = cyl(0.07, 0.07, 0.45, new THREE.MeshStandardMaterial({ color: 0xf1e9d8, roughness: 0.95 }), 16, 0, 0, 0);
+    const holder = new THREE.Group(); holder.add(r); r.rotation.z = Math.PI / 2;
+    holder.position.set(CX, 1.05, -0.6 + dz);
+    cleaner.add(holder); rollers.push(holder);
+  }
+  cleaner.add(cyl(0.15, 0.15, 0.008, M.silicon, 40, CX, 1.05, -0.6).rotateX(Math.PI / 2));
+  // 甩干
+  cleaner.add(cyl(0.24, 0.24, 0.16, M.steel, 32, CX + 0.6, 0.78, -0.6));
+  const dryer = new THREE.Group();
+  dryer.add(cyl(0.15, 0.15, 0.01, M.silicon, 40, 0, 0, 0));
+  dryer.add(box(0.28, 0.012, 0.03, M.dark, 0, 0.008, 0));
+  dryer.position.set(CX + 0.6, 0.88, -0.6);
+  cleaner.add(dryer);
+  const np2 = nameplate('清洗 · 甩干', 0.42, 0.1); np2.position.set(CX - 0.45, 2.0, 0.0); cleaner.add(np2);
+  g.add(cleaner);
+
+  // 6 装载口
+  const front = loadFront(3, 2.4, 'cmpLoad');
+  front.position.set(0.95, 0, 1.55);
+  g.add(front);
+  g.add(rbox(2.2, 0.9, 0.85, M.panel, 0.95, 0.45, 0.67, 0.03)); // 和主机之间的过渡段
+
+  const tower = lightTower(0.45); tower.position.set(CX + 0.75, 2.37, -1.7); g.add(tower);
+  const scr = screen(0.42, 0.28); scr.position.set(-0.25, 0.62, 0.3); scr.rotation.x = -0.2; g.add(scr);
+  const np = nameplate('CMP 抛光', 0.5, 0.12); np.position.set(-1.8, 2.47, 0.24); g.add(np);
+
+  const parts = {
+    cmpPlaten: { obj: platen, label: new THREE.Vector3(PX - 0.55, TY + 0.5, PZ + 0.85) },
+    cmpHead: { obj: headG, label: new THREE.Vector3(-2.2, TY + 1.25, -1.6) },
+    slurryArm: { obj: slurry, label: new THREE.Vector3(-0.1, 1.9, -2.6) },
+    conditioner: { obj: cond, label: new THREE.Vector3(-2.2, TY + 0.85, 0.25) },
+    cmpClean: { obj: cleaner, label: new THREE.Vector3(CX, 2.6, -0.8) },
+    cmpLoad: { obj: front, label: new THREE.Vector3(1.5, 2.2, 1.75) },
+  };
+  return { group: g, parts, anim: { turn, swing, spin, cArm, disk, drops, rollers, dryer } };
 }
 
 /* ---------- 布局 ---------- */
 export const BAYS = {
   entry:   { x0: -36, x1: -28.5 },
-  clean:   { x0: -28.5, x1: -22.5, num: '01', name: '清洗', ghost: 'bench' },
-  depo:    { x0: -22.5, x1: -16, num: '02', name: '薄膜沉积', ghost: 'cluster' },
+  clean:   { x0: -28.5, x1: -22.5, num: '01', name: '清洗' },
+  depo:    { x0: -22.5, x1: -16, num: '02', name: '薄膜沉积' },
   track:   { x0: -16, x1: -5.5, num: '03', name: '涂胶显影' },
   scanner: { x0: -5.5, x1: 4.5, num: '04', name: '光刻' },
   etch:    { x0: 4.5, x1: 13.5, num: '05', name: '刻蚀' },
-  strip:   { x0: 13.5, x1: 19.5, num: '06', name: '去胶', ghost: 'bench' },
-  metro:   { x0: 19.5, x1: 26, num: '07', name: '量检测', ghost: 'tall' },
-  implant: { x0: 26, x1: 34, num: '08', name: '离子注入', ghost: 'implant' },
-  cmp:     { x0: 34, x1: 42, num: '09', name: 'CMP 抛光', ghost: 'box' },
+  strip:   { x0: 13.5, x1: 19.5, num: '06', name: '去胶' },
+  metro:   { x0: 19.5, x1: 26, num: '07', name: '量检测' },
+  implant: { x0: 26, x1: 34, num: '08', name: '离子注入' },
+  cmp:     { x0: 34, x1: 42, num: '09', name: 'CMP 抛光' },
 };
 export const STATION_ORDER = ['clean', 'depo', 'track', 'scanner', 'etch', 'strip', 'metro', 'implant', 'cmp'];
 // 镜头从哪个方向看每台设备（x 向右、y 向上、z 朝参观通道）
 export const VIEW_DIR = {
   entry: [0.3, 0.45, 1], track: [0.18, 0.34, 1], scanner: [0.4, 0.34, 1], etch: [0.45, 0.6, 1],
   clean: [0.4, 0.8, 1], depo: [0.4, 0.66, 1], strip: [0.3, 0.85, 1], metro: [0.3, 0.55, 1],
+  implant: [0.2, 0.55, 1], cmp: [-0.25, 0.8, 1],
 };
 const NUMS = { clean: '01', depo: '02', track: '03', scanner: '04', etch: '05', strip: '06', metro: '07', implant: '08', cmp: '09' };
 
@@ -1086,6 +1416,10 @@ export function buildFactory(scene, { machines, onPickMachine, onPickPart }) {
   strip.group.position.set(16.5, 0, -2.9);
   const metro = buildMetro();
   metro.group.position.set(22.3, 0, -2.6);
+  const implant = buildImplanter();
+  implant.group.position.set(30.3, 0, -3.3);
+  const cmp = buildCMP();
+  cmp.group.position.set(37.7, 0, -3.3);
 
   for (const [id, st, labelPos] of [
     ['clean', clean, [0, 3.1, 1.6]],
@@ -1095,6 +1429,8 @@ export function buildFactory(scene, { machines, onPickMachine, onPickPart }) {
     ['etch', etch, [-0.8, 2.85, 2.2]],
     ['strip', strip, [0, 2.75, 1.3]],
     ['metro', metro, [0, 3.0, 0.8]],
+    ['implant', implant, [-0.4, 3.0, 1.2]],
+    ['cmp', cmp, [0.2, 3.05, 1.2]],
   ]) {
     scene.add(st.group);
     pickables.push(st.group);
@@ -1125,18 +1461,6 @@ export function buildFactory(scene, { machines, onPickMachine, onPickPart }) {
   const zl = makeLabel('黄光区', 'label3d zone');
   zl.position.set(-5.5, 4.95, HALL.back + 0.3);
   scene.add(zl);
-
-  // 待建站点
-  for (const id of ['implant', 'cmp']) {
-    const b = BAYS[id];
-    const g = buildGhostTool(b.ghost);
-    g.position.set((b.x0 + b.x1) / 2, 0, -3.6);
-    tag(g, { machineId: id });
-    scene.add(g);
-    pickables.push(g);
-    const lbl = addStationLabel(id, new THREE.Vector3((b.x0 + b.x1) / 2, 2.9, -2.2), true);
-    stations[id] = { group: g, label: lbl, partLabels: [], parts: {} };
-  }
 
   // 入口：晶圆盒停靠台
   const dock = new THREE.Group();
@@ -1204,17 +1528,19 @@ export function buildFactory(scene, { machines, onPickMachine, onPickPart }) {
     },
   };
 
-  return { stations, pickables, carts, anchors, anim: { track: track.anim, scanner: scanner.anim, etch: etch.anim, clean: clean.anim, depo: depo.anim, strip: strip.anim, metro: metro.anim } };
+  return { stations, pickables, carts, anchors, anim: { track: track.anim, scanner: scanner.anim, etch: etch.anim, clean: clean.anim, depo: depo.anim, strip: strip.anim, metro: metro.anim, implant: implant.anim, cmp: cmp.anim } };
 }
 
 const PART_NAMES = {
   coater: '涂胶单元', developer: '显影单元', hotplate: '热盘', trackRobot: '机械手',
-  lightSource: '光源', reticleStage: '掩模台', lens: '投影物镜', waferStage: '晶圆台',
+  lightSource: '光源', reticleStage: '掩膜台', lens: '投影物镜', waferStage: '晶圆台',
   etchChamber: '反应腔', transferRobot: '真空传输腔', efem: '装载口', rfGen: '射频电源',
   cleanChamber: '清洗腔', cleanRobot: '机械手', chemSupply: '药液供应柜', cleanLoad: '装载口',
   cvdChamber: '化学气相沉积腔', pvdChamber: '溅射腔', depoTransfer: '真空传输腔', gasBox: '特气柜',
   ashChamber: '灰化腔', plasmaSource: '等离子体源', stripLoad: '装载口',
   inspStage: '精密载台', inspColumn: '镜筒', inspConsole: '分析终端',
+  ionSource: '离子源', analyzerMagnet: '质量分析磁铁', accelTube: '加速管', beamline: '扫描与束流线', endStation: '靶室（晶圆台）', implantLoad: '装载口',
+  cmpPlaten: '抛光台和抛光垫', cmpHead: '抛光头', slurryArm: '研磨液滴管', conditioner: '修整器', cmpClean: '清洗干燥模块', cmpLoad: '装载口',
 };
 
 /* ---------- 主角晶圆 ---------- */
