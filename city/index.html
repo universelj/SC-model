@@ -17,31 +17,53 @@
 </head>
 <body>
 <canvas id="scene"></canvas>
+
+<!-- 顶部：品牌 + 五个小区导航，一点就飞过去 -->
 <header class="top">
-  <div class="brand"><span class="dot"></span><div><div class="title">半导体城</div><div class="crumb" id="crumb">全城俯瞰</div></div></div>
-  <div class="acts">
-    <button class="btn" id="home">全城</button>
-    <button class="btn" id="list">站点</button>
-  </div>
+  <div class="brand"><span class="dot"></span><span class="title">半导体城</span></div>
+  <nav class="dnav" id="dnav" aria-label="小区导航"></nav>
 </header>
-<nav class="menu" id="menu" hidden></nav>
-<div class="chips" id="chips"></div>
-<aside class="sheet" id="sheet" aria-live="polite"></aside>
+
+<!-- 角落小地图：标出现在在哪，点哪去哪 -->
+<div class="mini" id="mini" aria-label="小地图"></div>
+
+<!-- 分屏讲解栏：电脑在左边约三分之一，手机在下半屏 -->
+<aside class="panel" id="panel" aria-live="polite">
+  <div class="p-head">
+    <div class="p-crumb"><span class="tierchip" id="pTier"></span><span class="p-dist" id="pDistrict"></span>
+      <button class="p-link" id="pList">站点目录</button>
+      <button class="p-link" id="pClose">收起</button>
+    </div>
+    <div class="p-title"><span class="no" id="pNo"></span><h2 id="pName"></h2></div>
+    <div class="progress"><i id="pBar"></i></div>
+    <div class="p-ctrl">
+      <button class="pc" id="pPrev">‹ 上一站</button>
+      <button class="pc speak" id="pSpeak" hidden>▶ 朗读</button>
+      <button class="pc primary" id="pNext">下一站 ›</button>
+    </div>
+    <label class="auto" id="autoWrap" hidden><input type="checkbox" id="autoRead"> 切站时自动朗读</label>
+  </div>
+  <div class="p-body" id="pBody"></div>
+</aside>
+
+<!-- 收起时：底部一小条 -->
 <footer class="dock" id="dock">
   <button class="round" id="prev" aria-label="上一站">‹</button>
   <div class="card" id="card" role="button" tabindex="0"></div>
+  <button class="round speak" id="speak" aria-label="朗读" hidden>▶</button>
   <button class="round primary" id="next" aria-label="下一站">›</button>
   <button class="expand" id="expand" hidden>展开讲解</button>
 </footer>
-<div class="hint" id="hint">拖动旋转 · 双指或滚轮缩放 · 点名牌或建筑进去看</div>
+
+<nav class="menu" id="menu" hidden></nav>
+<div class="hint" id="hint">拖动旋转 · 滚轮或双指缩放 · 点建筑、名牌或小地图进去看 · 键盘 ← → 切站</div>
 <div class="loading" id="loading"><div class="spin"></div><div>正在搭建半导体城……</div><div class="err" id="err"></div></div>
 <script>
   window.addEventListener('error', function (e) {
     var el = document.getElementById('err');
     if (!el) return;
-    var gl = /WebGL/i.test(e.message || '');
-    el.innerHTML = (gl ? '这台设备或浏览器显示不了 3D 画面。' : '加载出错：' + String(e.message || '脚本没有加载成功').replace(/[<>&]/g, '') + '。')
-      + '<br>可以换个浏览器或刷新再试，也可以 <a href="cards.html" style="color:#8a7354">点这里看不用 3D 的小区目录</a>。';
+    el.innerHTML = '加载出错：' + String(e.message || '脚本没有加载成功').replace(/[<>&]/g, '') + '。'
+      + '<br>可以换个浏览器或刷新再试，也可以 <a href="cards.html" style="color:#8a7354">点这里看小区目录</a>。';
     var sp = document.querySelector('.loading .spin'); if (sp) sp.style.display = 'none';
   });
 </script>

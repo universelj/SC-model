@@ -6,7 +6,7 @@ import { C, box, cyl, mat, textPlane, tagAll } from './kit.js';
 
 export const info = {
   id: 'design', tier: '上游', name: '芯片设计小区', tagline: '从一个想法到一份图纸',
-  plot: { x: -98, z: 0, w: 66, d: 46 },
+  plot: { x: -82, z: 0, w: 66, d: 46 },
   gaps: [{ side: 'w', at: 0, w: 8 }, { side: 'e', at: 0, w: 8 }],
   oldPage: '../districts/design/',
 };

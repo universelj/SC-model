@@ -7,7 +7,7 @@ import { C, box, cyl, mat, textPlane, tagAll, tree } from './kit.js';
 
 export const info = {
   id: 'packaging', tier: '下游', name: '封装测试小区', tagline: '出厂前的最后一站',
-  plot: { x: 98, z: 0, w: 66, d: 46 },
+  plot: { x: 82, z: 0, w: 66, d: 46 },
   gaps: [{ side: 'w', at: 0, w: 8 }, { side: 'e', at: 0, w: 8 }],
   oldPage: '../districts/packaging/',
 };
