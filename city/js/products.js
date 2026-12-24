@@ -5,12 +5,12 @@ import { box, cyl, mat, textPlane } from './kit.js';
 
 const PCB = 0x4f6b4d, PCB2 = 0x37424a, GOLD = 0xd8ae52, EPOXY = 0x2c2e31, SILVER = 0xc9ced2, DIE = 0x59626e;
 const metal = { roughness: 0.3, metalness: 0.7 }, shiny = { roughness: 0.12, metalness: 0.75 };
-const b = (w, h, d, c, x = 0, y = 0, z = 0, m, r) => box(w, h, d, c, x, y, z, { m, r, cast: h > 0.1 });
-const inst = (geo, m, list) => { const o = new THREE.InstancedMesh(geo, m, list.length), M = new THREE.Matrix4(); list.forEach((p, i) => o.setMatrixAt(i, M.makeTranslation(...p))); return o; };
-const text = (s, w, h, x, y, z, color = '#d9d9d6') => { const t = textPlane(s, w, h, { color, size: 0.7 }); t.rotation.x = -Math.PI / 2; t.position.set(x, y, z); return t; };
+export const b = (w, h, d, c, x = 0, y = 0, z = 0, m, r) => box(w, h, d, c, x, y, z, { m, r, cast: h > 0.1 });
+export const inst = (geo, m, list) => { const o = new THREE.InstancedMesh(geo, m, list.length), M = new THREE.Matrix4(); list.forEach((p, i) => o.setMatrixAt(i, M.makeTranslation(...p))); return o; };
+export const text = (s, w, h, x, y, z, color = '#d9d9d6') => { const t = textPlane(s, w, h, { color, size: 0.7 }); t.rotation.x = -Math.PI / 2; t.position.set(x, y, z); return t; };
 let seed = 11; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
 // 裸芯片表面：能看出一块块功能区（核心、缓存、接口）
-function dieTex(blocks) {
+export function dieTex(blocks) {
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
   g.fillStyle = '#6b7480'; g.fillRect(0, 0, 256, 256);
   const pal = ['#8a93a0', '#a58d6a', '#77828f', '#8f7f9a', '#6f8a86'];
@@ -22,9 +22,9 @@ function dieTex(blocks) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return new THREE.MeshStandardMaterial({ map: t, roughness: 0.22, metalness: 0.45 });
 }
-const grid = (n, m, x0, y0, w, h, k) => Array.from({ length: n * m }, (_, i) => [x0 + (i % n) * w, y0 + Math.floor(i / n) * h, w - 4, h - 4, k + (i % 2) * 0]);
-const die = (w, d, x, y, z, m) => { const o = box(w, 0.09, d, DIE, x, y, z, { m: shiny }), p = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.98, d * 0.98), m); p.rotation.x = -Math.PI / 2; p.position.set(x, y + 0.093, z); const g = new THREE.Group(); g.add(o, p); return g; };
-const caps = (list) => inst(new THREE.BoxGeometry(0.1, 0.06, 0.06), mat(0xb59a74, { roughness: 0.4 }), list);
+export const grid = (n, m, x0, y0, w, h, k) => Array.from({ length: n * m }, (_, i) => [x0 + (i % n) * w, y0 + Math.floor(i / n) * h, w - 4, h - 4, k + (i % 2) * 0]);
+export const die = (w, d, x, y, z, m) => { const o = box(w, 0.09, d, DIE, x, y, z, { m: shiny }), p = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.98, d * 0.98), m); p.rotation.x = -Math.PI / 2; p.position.set(x, y + 0.093, z); const g = new THREE.Group(); g.add(o, p); return g; };
+export const caps = (list) => inst(new THREE.BoxGeometry(0.1, 0.06, 0.06), mat(0xb59a74, { roughness: 0.4 }), list);
 
 const MAKE = {
   // CPU：绿色基板、金属顶盖掀起来，露出里面的芯片；边上一颗翻面看触点

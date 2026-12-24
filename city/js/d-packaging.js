@@ -3,7 +3,8 @@
 // 页面上出现的数字都在下面 SOURCES 里有出处。
 import * as THREE from 'three';
 import '../../districts/packaging/data/stations.js';
-import { C, box, cyl, mat, textPlane, tagAll, tree, person } from './kit.js';
+import { C, box, cyl, textPlane, tagAll, tree, person } from './kit.js';
+import { hero } from './heroes.js';
 import { machine } from './pack-machines.js';
 
 export const info = {
@@ -58,77 +59,6 @@ const EXTRA = {
   },
 };
 
-// 先进封装展台上的放大模型
-function hero(kind) {
-  const g = new THREE.Group();
-  const balls = (w, d, step, y, r, color = C.metal, parent = g) => {
-    const nx = Math.floor(w / step), nz = Math.floor(d / step);
-    const im = new THREE.InstancedMesh(new THREE.SphereGeometry(r, 10, 8), mat(color, { metalness: 0.7, roughness: 0.3 }), nx * nz);
-    const m4 = new THREE.Matrix4(); let n = 0;
-    for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { m4.setPosition(-w / 2 + step / 2 + i * step, y, -d / 2 + step / 2 + k * step); im.setMatrixAt(n++, m4); }
-    im.castShadow = true; parent.add(im); return im;
-  };
-  if (kind === 'fc') {
-    balls(4.4, 4.4, 0.45, 0.16, 0.13);
-    g.add(box(4.6, 0.3, 4.6, C.substrate, 0, 0.3, 0, { r: 0.04 }));
-    g.add(box(2.4, 0.06, 2.4, C.tanLight, 0, 0.6, 0, { cast: false }));
-    const die = new THREE.Group();
-    balls(2.2, 2.2, 0.22, 0.0, 0.07, C.metal, die);
-    die.add(box(2.4, 0.4, 2.4, C.silicon, 0, 0.07, 0, { r: 0.03 }));
-    die.position.y = 1.25; g.add(die);
-    return { g, float: die, baseY: 1.25 };
-  }
-  if (kind === 'wlp') {
-    const w = cyl(2.8, 2.8, 0.12, C.wafer, 0, 0.3, 0, { m: { metalness: 0.6, roughness: 0.25 }, seg: 64 }); g.add(w);
-    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.46, 0.05, 0.46), mat(C.die), 120);
-    const m4 = new THREE.Matrix4(); let n = 0;
-    for (let i = -6; i <= 6; i++) for (let k = -6; k <= 6; k++) { const x = i * 0.5, z = k * 0.5; if (Math.hypot(x, z) < 2.5 && n < 120) { m4.setPosition(x, 0.45, z); im.setMatrixAt(n++, m4); } }
-    im.count = n; g.add(im);
-    // 一颗放大拎出来：芯片 + 扇出的铜线 + 焊球
-    const one = new THREE.Group();
-    one.add(box(1.0, 0.2, 1.0, C.silicon, 0, 0, 0));
-    one.add(box(2.0, 0.08, 2.0, C.tanLight, 0, 0.2, 0, { cast: false }));
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; const l = box(0.9, 0.02, 0.06, C.copper, Math.cos(a) * 0.55, 0.29, Math.sin(a) * 0.55, { cast: false }); l.rotation.y = -a; one.add(l); }
-    balls(1.8, 1.8, 0.36, 0.38, 0.09, C.metal, one);
-    one.position.set(1.4, 2.0, 1.2); g.add(one);
-    return { g, float: one, baseY: 2.0 };
-  }
-  if (kind === 'cowos') {
-    g.add(box(5.6, 0.3, 4.6, C.substrate, 0, 0.15, 0, { r: 0.04 }));
-    const up = new THREE.Group();
-    up.add(box(4.6, 0.16, 3.4, C.wafer, 0, 0, 0, { m: { metalness: 0.4, roughness: 0.35 } }));
-    up.add(box(1.9, 0.45, 2.6, C.silicon, 0, 0.16, 0, { r: 0.03 }));
-    up.add(box(1.5, 0.02, 2.2, C.tan, 0, 0.62, 0, { cast: false }));
-    for (const x of [-1.55, 1.55]) for (const z of [-0.95, 0, 0.95]) for (let i = 0; i < 8; i++) up.add(box(0.75, 0.055, 0.8, i % 2 ? C.tanLight : C.silicon, x, 0.16 + i * 0.058, z, { cast: i === 7 }));
-    up.position.y = 0.95; g.add(up);
-    return { g, float: up, baseY: 0.95 };
-  }
-  if (kind === 'hbm') {
-    g.add(box(3.6, 0.3, 3.0, C.substrate, 0, 0.15, 0, { r: 0.04 }));
-    g.add(box(3.0, 0.3, 2.5, C.silicon, 0, 0.45, 0));
-    const stack = new THREE.Group();
-    for (let i = 0; i < 12; i++) {
-      stack.add(box(2.4, 0.14, 2.0, i % 2 ? C.silicon : C.wafer, 0, i * 0.24, 0, { cast: i === 11 }));
-      stack.add(box(2.36, 0.1, 1.96, C.tanLight, 0, i * 0.24 + 0.14, 0, { cast: false }));
-    }
-    for (const x of [-0.7, -0.35, 0, 0.35, 0.7]) stack.add(cyl(0.04, 0.04, 12 * 0.24, C.copper, x, 0, 1.02, { seg: 8, cast: false, m: { metalness: 0.7, roughness: 0.3 } }));
-    stack.position.y = 0.75; g.add(stack);
-    const top = box(2.4, 0.14, 2.0, C.wafer, 0, 0, 0); top.position.y = 4.4; g.add(top);
-    for (let i = -3; i <= 3; i++) for (let k = -2; k <= 2; k++) g.add(cyl(0.06, 0.06, 0.04, C.copper, i * 0.3, 4.36, k * 0.3, { seg: 8, cast: false }));
-    return { g, float: top, baseY: 4.4 };
-  }
-  if (kind === 'sip') {
-    g.add(box(5, 0.22, 4, C.substrate, 0, 0.2, 0, { r: 0.04 }));
-    const parts = [[1.4, 0.3, 1.4, C.silicon, -1.2, -0.6], [1.0, 0.25, 0.8, C.wafer, 0.6, -0.9], [0.8, 0.2, 0.8, C.mold, 1.6, 0.6], [0.5, 0.3, 0.3, C.tan, 0.1, 0.8], [0.5, 0.3, 0.3, C.tan, 0.7, 0.8], [0.3, 0.2, 0.2, C.metal, -0.4, 1.2], [0.3, 0.2, 0.2, C.metal, -0.8, 1.2], [1.2, 0.08, 0.3, C.copper, -1.3, 1.4]];
-    for (const [w, h, d, c, x, z] of parts) g.add(box(w, h, d, c, x, 0.42, z));
-    const shield = box(2.6, 0.6, 2.0, C.metal, 1.0, 0, 0, { m: { metalness: 0.7, roughness: 0.35, transparent: true, opacity: 0.55 } });
-    shield.position.set(-1.0, 2.0, 0.2);
-    g.add(shield);
-    return { g, float: shield, baseY: 2.0 };
-  }
-  return { g };
-}
-
 export function build() {
   const group = new THREE.Group();
   const add = (o) => (group.add(o), o);
@@ -170,7 +100,6 @@ export function build() {
 
   // 南边：先进封装展区，一座展台一种产品线
   const adv = [['fc', '倒装 FC'], ['wlp', '晶圆级 / 扇出'], ['cowos', '2.5D · CoWoS'], ['hbm', '3D 堆叠 · HBM'], ['sip', '系统级 SiP']];
-  const floats = [];
   adv.forEach(([id, label], i) => {
     const x = -24 + i * 12, z = 13.5;
     const st = new THREE.Group(); st.position.set(x, 0.16, z); add(st);
@@ -182,7 +111,7 @@ export function build() {
     st.add(cyl(3.6, 3.8, 0.5, C.white, 0, 0.12, 0, { seg: 48 }));
     st.add(cyl(3.62, 3.62, 0.06, C.tan, 0, 0.62, 0, { seg: 48, cast: false }));
     const h = hero(id); h.g.position.y = 0.68; st.add(h.g);
-    if (h.float) floats.push(h);
+    AT[id] = Object.fromEntries(Object.entries(h.at).map(([k, v]) => [k, [v[0], v[1] + 0.68, v[2]]]));
     tagAll(st, id);
     P[id] = [x, 2.2, z]; BASE[id] = [x, 0.84, z];
   });
@@ -212,14 +141,13 @@ export function build() {
     stations.push({
       id, no: String(i + 1).padStart(2, '0'), name: s.name, tag: isAdv ? '先进封装 · 产品线' : id === 'shipping' ? '出厂' : '传统封装产线',
       lead: s.oneLine, rows: rowsOf(s),
-      base: BASE[id], at: AT[id] && Object.fromEntries(Object.entries(AT[id]).map(([k, v]) => [k, v.map((n, j) => n + BASE[id][j])])), focus: p, dist: isAdv ? 14 : id === 'shipping' ? 16 : 10, dir: isAdv ? [0.3, 0.6, -1] : [0.2, 0.75, 1],
+      base: BASE[id], at: AT[id] && Object.fromEntries(Object.entries(AT[id]).map(([k, v]) => [k, v.map((n, j) => n + BASE[id][j])])), focus: p, dist: isAdv ? 11.5 : id === 'shipping' ? 16 : 10, dir: isAdv ? [0.3, 0.6, -1] : [0.2, 0.75, 1],
     });
   });
   let active = '*'; // '*' 只在加载时用来找出哪些零件会动；之后只有正在看的那台机器会动，其余静止，免得满屏乱晃
   function update(t) {
     trays.forEach((tr, i) => { tr.position.x = -23.5 + ((t * 0.8 + i * 4.8) % 48); });
     for (const [id, u] of anims) if (active === '*' || id === active) u(t);
-    for (const f of floats) f.float.position.y = f.baseY + 0;
   }
   return { group, stations, sources: SOURCES, update, setActive: (id) => { active = id; } };
 }
