@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { bWafer, bMask, bResist, bGas, bWet, bCmp, bTarget, bPack } from './plants.js';
 
 export const DISTRICT_INFO = {
   id: 'materials',
@@ -95,40 +96,6 @@ function sign(text, w, h, opts = {}) {
   return m;
 }
 
-// 掩膜版上的电路图案
-function circuitTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d');
-  g.fillStyle = '#e9eef0'; g.fillRect(0, 0, 256, 256);
-  g.fillStyle = '#8f969c';
-  let s = 7;
-  const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-    const x0 = 14 + i * 60, y0 = 14 + j * 60;
-    g.strokeStyle = '#B09673'; g.lineWidth = 2; g.strokeRect(x0, y0, 52, 52);
-    for (let k = 0; k < 7; k++) {
-      g.fillRect(x0 + 4 + rnd() * 36, y0 + 4 + k * 7, 6 + rnd() * 12, 2.5);
-    }
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-// 抛光垫上的沟槽
-function padTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d');
-  g.fillStyle = '#6d6a66'; g.fillRect(0, 0, 256, 256);
-  g.strokeStyle = '#8a8681'; g.lineWidth = 2;
-  for (let r = 12; r < 128; r += 10) { g.beginPath(); g.arc(128, 128, r, 0, Math.PI * 2); g.stroke(); }
-  g.fillStyle = '#B09673'; g.beginPath(); g.arc(128, 128, 10, 0, 7); g.fill();
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
 function tree(x, z, s = 1, M) {
   const g = new THREE.Group();
   g.add(cyl(0.12 * s, 0.16 * s, 1.2 * s, M.trunk, 0, 0.6 * s, 0, 8));
@@ -170,194 +137,6 @@ function buildFab(M) {
   g.add(s);
   const s2 = s.clone(); s2.rotation.y = Math.PI; s2.position.set(0, 4.55, -8.05);
   g.add(s2);
-  return g;
-}
-
-/* ---------- 八个材料园区 ---------- */
-// 每个园区在本地坐标里建，正面朝 +z（朝向晶圆厂），宽约 12、深约 10
-function bWafer(M, pick) {
-  const g = new THREE.Group();
-  g.add(plaza(13, 11, M));
-  g.add(rbox(9, 3.4, 6, M.body, 0, 1.86, -1.2));
-  g.add(box(9.05, 0.16, 6.05, M.tan, 0, 0.9, -1.2));
-  // 屋顶三台单晶炉（拉硅棒的炉子）
-  for (let i = -1; i <= 1; i++) {
-    g.add(cyl(0.7, 0.7, 2.6, M.steel, i * 2.6, 4.8, -1.6));
-    g.add(sphere(0.7, M.chrome, i * 2.6, 6.1, -1.6));
-    g.add(cyl(0.78, 0.78, 0.22, M.tan, i * 2.6, 3.65, -1.6));
-  }
-  // 门前：一根硅棒 + 一片放大的硅片
-  const ingot = cyl(0.55, 0.55, 3.2, M.silicon, -3.2, 0.75, 3.2);
-  ingot.rotation.z = Math.PI / 2;
-  g.add(ingot);
-  g.add(box(3.6, 0.2, 0.8, M.tanMatte, -3.2, 0.1, 3.2));
-  const wafer = cyl(1.5, 1.5, 0.08, M.silicon, 2.6, 1.9, 3.3, 48);
-  wafer.rotation.x = Math.PI / 2;
-  g.add(wafer);
-  g.add(cyl(0.08, 0.1, 1.9, M.dark, 2.6, 0.95, 3.25, 10));
-  const notch = box(0.18, 0.18, 0.1, M.tan, 2.6, 0.45, 3.32);
-  g.add(notch);
-  const s = sign('01 硅片厂', 4.2, 0.8); s.position.set(0, 2.9, 1.81); g.add(s);
-  pick.wafer = { spin: wafer };
-  return g;
-}
-
-function bMask(M, pick) {
-  const g = new THREE.Group();
-  g.add(plaza(13, 11, M));
-  g.add(rbox(8.5, 3.2, 6, M.body, 0, 1.76, -1.2));
-  g.add(box(8.3, 1.0, 0.05, M.glass, 0, 2.1, 1.82));
-  g.add(box(8.55, 0.16, 6.05, M.tan, 0, 0.9, -1.2));
-  // 门前竖立的一块放大掩膜版（石英玻璃 + 电路图案）
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(3.0, 3.0, 0.12), [M.glass, M.glass, M.glass, M.glass,
-    new THREE.MeshStandardMaterial({ map: circuitTexture(), roughness: 0.15, metalness: 0.4 }), M.glass]);
-  plate.position.set(0, 2.3, 3.4); plate.rotation.x = -0.12; plate.castShadow = true;
-  g.add(plate);
-  g.add(box(3.3, 0.18, 0.3, M.tan, 0, 0.74, 3.5));
-  g.add(box(0.14, 0.7, 0.14, M.dark, -1.2, 0.45, 3.5));
-  g.add(box(0.14, 0.7, 0.14, M.dark, 1.2, 0.45, 3.5));
-  // 屋顶：一排防尘的洁净风机
-  for (let i = -2; i <= 2; i++) g.add(rbox(1.2, 0.4, 1.2, M.panel, i * 1.6, 3.55, -1.6, 0.06));
-  const s = sign('02 掩膜版厂', 4.2, 0.8); s.position.set(0, 2.95, 1.83); g.add(s);
-  return g;
-}
-
-function bResist(M, pick) {
-  const g = new THREE.Group();
-  g.add(plaza(13, 11, M));
-  g.add(rbox(8, 3.2, 6, M.body, -1, 1.76, -1.2));
-  // 黄光车间的琥珀色窗带（光刻胶怕普通光，车间用黄光照明）
-  g.add(box(7.6, 0.9, 0.05, M.amberGlass, -1, 1.9, 1.82));
-  g.add(box(8.05, 0.16, 6.05, M.tan, -1, 0.9, -1.2));
-  // 右侧：四个琥珀色原料罐
-  for (let i = 0; i < 4; i++) {
-    const x = 4.3, z = -3 + i * 1.7;
-    g.add(cyl(0.6, 0.6, 2.4, M.amber, x, 1.36, z));
-    g.add(sphere(0.6, M.amber, x, 2.56, z));
-  }
-  // 门前：冷链小货柜 + 一排胶瓶
-  g.add(rbox(1.8, 1.3, 1.2, M.tankWhite, -4, 0.81, 3.2, 0.1));
-  g.add(box(1.85, 0.12, 1.25, M.tan, -4, 1.2, 3.2));
-  for (let i = 0; i < 5; i++) {
-    g.add(cyl(0.18, 0.18, 0.55, M.amber, -1.2 + i * 0.55, 0.44, 3.4, 12));
-    g.add(cyl(0.1, 0.1, 0.12, M.dark, -1.2 + i * 0.55, 0.77, 3.4, 10));
-  }
-  const s = sign('03 光刻胶工厂', 4.4, 0.8); s.position.set(-1, 2.95, 1.83); g.add(s);
-  return g;
-}
-
-function bGas(M, pick) {
-  const g = new THREE.Group();
-  g.add(plaza(13, 11, M));
-  // 三个球罐
-  for (let i = -1; i <= 1; i++) {
-    g.add(sphere(1.35, M.tankWhite, i * 3.2, 2.2, -2.2));
-    const belt = new THREE.Mesh(new THREE.TorusGeometry(1.36, 0.07, 8, 40), M.tan);
-    belt.rotation.x = Math.PI / 2; belt.position.set(i * 3.2, 2.2, -2.2);
-    g.add(belt);
-    for (const [dx, dz] of [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]]) g.add(cyl(0.07, 0.07, 1.6, M.dark, i * 3.2 + dx, 0.8, -2.2 + dz, 8));
-  }
-  // 两个卧式储罐
-  for (let i = 0; i < 2; i++) {
-    const t = cyl(0.55, 0.55, 3.6, M.steel, -2.4 + i * 4.8, 0.85, 1.6);
-    t.rotation.z = Math.PI / 2;
-    g.add(t);
-    g.add(sphere(0.55, M.steel, -4.2 + i * 4.8, 0.85, 1.6));
-    g.add(sphere(0.55, M.steel, -0.6 + i * 4.8, 0.85, 1.6));
-  }
-  // 管廊起点的控制小楼
-  g.add(rbox(2.6, 2.2, 2.0, M.body, 4.4, 1.26, 3.4));
-  g.add(box(2.65, 0.14, 2.05, M.tan, 4.4, 0.6, 3.4));
-  // 一排钢瓶
-  for (let i = 0; i < 6; i++) g.add(cyl(0.16, 0.16, 1.0, i % 2 ? M.tan : M.midGray, -4.8 + i * 0.45, 0.66, 3.8, 10));
-  const s = sign('04 特气储罐区', 3.6, 0.65); s.position.set(-2.4, 0.4, 4.9); s.rotation.x = -0.5; g.add(s);
-  return g;
-}
-
-function bWet(M, pick) {
-  const g = new THREE.Group();
-  g.add(plaza(13, 11, M));
-  g.add(rbox(8, 3, 4.4, M.body, -1.5, 1.66, -2.6));
-  g.add(box(8.05, 0.16, 4.45, M.tan, -1.5, 0.9, -2.6));
-  // 围堰里的六个立式储罐
-  g.add(box(9.2, 0.35, 0.15, M.panel, 0, 0.33, 3.9));
-  g.add(box(9.2, 0.35, 0.15, M.panel, 0, 0.33, 0.2));
-  for (let i = 0; i < 6; i++) {
-    const x = -3.8 + (i % 3) * 3.8 * 0.66 + (i > 2 ? 1.25 : 0), z = i > 2 ? 2.9 : 1.2;
-    g.add(cyl(0.65, 0.65, 2.6, M.tankWhite, x, 1.46, z));
-    g.add(cyl(0.68, 0.68, 0.14, M.tan, x, 1.9, z));
-    g.add(sphere(0.65, M.tankWhite, x, 2.76, z));
-  }
-  // 吨桶
-  for (let i = 0; i < 3; i++) g.add(rbox(0.9, 0.9, 0.9, M.panel, 3.4, 0.61, -0.6 + i * 1.1, 0.05));
-  const s = sign('05 化学品库', 4.0, 0.8); s.position.set(-1.5, 2.6, -0.38); g.add(s);
-  return g;
-}
-
-function bCmp(M, pick) {
-  const g = new THREE.Group();
-  g.add(plaza(13, 11, M));
-  g.add(rbox(8.5, 3.0, 6, M.body, 0, 1.66, -1.2));
-  g.add(box(8.55, 0.16, 6.05, M.tan, 0, 0.9, -1.2));
-  // 屋顶一块会转的大抛光垫
-  g.add(cyl(2.1, 2.1, 0.4, M.panel, 0, 3.4, -1.2));
-  const pad = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 0.12, 48),
-    [M.pad, new THREE.MeshStandardMaterial({ map: padTexture(), roughness: 0.85 }), M.pad]);
-  pad.position.set(0, 3.66, -1.2); pad.castShadow = true;
-  g.add(pad);
-  // 抛光头
-  const head = cyl(0.6, 0.6, 0.4, M.steel, 1.1, 3.95, -1.2);
-  g.add(head);
-  // 门前的抛光液桶
-  for (let i = 0; i < 6; i++) {
-    const x = -3.8 + (i % 3) * 0.9, z = 2.8 + Math.floor(i / 3) * 0.9;
-    g.add(cyl(0.36, 0.36, 0.95, M.tankWhite, x, 0.63, z, 16));
-    g.add(cyl(0.37, 0.37, 0.08, M.tan, x, 1.1, z, 16));
-  }
-  const s = sign('06 抛光材料厂', 4.4, 0.8); s.position.set(0, 2.7, 1.83); g.add(s);
-  pick.cmp = { spin: pad, head };
-  return g;
-}
-
-function bTarget(M, pick) {
-  const g = new THREE.Group();
-  g.add(plaza(13, 11, M));
-  g.add(rbox(8.5, 3.4, 6, M.body, 0, 1.86, -1.2));
-  g.add(box(8.55, 0.16, 6.05, M.tan, 0, 0.9, -1.2));
-  // 熔炼提纯车间的烟囱
-  g.add(cyl(0.45, 0.6, 4.5, M.panel, 3.2, 5.6, -3.0));
-  g.add(cyl(0.5, 0.5, 0.25, M.tan, 3.2, 7.8, -3.0));
-  // 门前三块金属靶：铝、铜、钽
-  const mats = [M.chrome, M.copper, M.midGray];
-  for (let i = 0; i < 3; i++) {
-    const d = cyl(0.95, 0.95, 0.22, mats[i], -2.4 + i * 2.4, 1.45, 3.2, 40);
-    d.rotation.x = Math.PI / 2;
-    g.add(d);
-    g.add(box(1.4, 0.3, 0.5, M.tanMatte, -2.4 + i * 2.4, 0.3, 3.2));
-  }
-  const s = sign('07 靶材厂', 3.6, 0.8); s.position.set(-0.6, 3.0, 1.83); g.add(s);
-  return g;
-}
-
-function bPack(M, pick) {
-  const g = new THREE.Group();
-  g.add(plaza(13, 11, M));
-  g.add(rbox(8.5, 2.8, 6, M.body, 0, 1.56, -1.2));
-  g.add(box(8.55, 0.16, 6.05, M.tan, 0, 0.9, -1.2));
-  // 键合丝金线卷
-  const spool = new THREE.Group();
-  spool.add(cyl(0.7, 0.7, 1.1, M.gold, 0, 0, 0, 32));
-  spool.add(cyl(1.0, 1.0, 0.12, M.dark, 0, 0.6, 0, 32));
-  spool.add(cyl(1.0, 1.0, 0.12, M.dark, 0, -0.6, 0, 32));
-  spool.rotation.z = Math.PI / 2;
-  spool.position.set(-2.6, 1.3, 3.2);
-  g.add(spool);
-  g.add(box(1.8, 0.3, 1.0, M.tanMatte, -2.6, 0.3, 3.2));
-  // 一摞封装基板
-  for (let i = 0; i < 6; i++) g.add(box(2.0, 0.1, 1.4, i % 2 ? M.tan : M.panel, 2.4, 0.35 + i * 0.13, 3.2));
-  // 小芯片
-  for (let i = 0; i < 3; i++) g.add(rbox(0.5, 0.18, 0.5, M.dark, 1.8 + i * 0.6, 1.2, 3.2, 0.03));
-  const s = sign('08 封装材料园', 4.4, 0.8); s.position.set(0, 2.5, 1.83); g.add(s);
   return g;
 }
 
@@ -412,7 +191,7 @@ export function createMaterialsDistrict(opts = {}) {
   const group = new THREE.Group();
   group.name = 'district-materials';
   const pickables = [];
-  const anim = { trucks: [], flows: [], spins: {} };
+  const anim = { trucks: [], flows: [], plants: {} };
   const routeParts = {};   // 每个站点的路线部件，用来高亮
   const labelEls = {};
 
@@ -468,8 +247,9 @@ export function createMaterialsDistrict(opts = {}) {
     b.rotation.y = Math.atan2(-x, -z);   // 正面朝向晶圆厂
     markPick(b, L.id);
     group.add(b);
-    if (pick.wafer) anim.spins.wafer = pick.wafer.spin;
-    if (pick.cmp) { anim.spins.pad = pick.cmp.spin; anim.spins.head = pick.cmp.head; }
+    if (pick.update) anim.plants[L.id] = pick.update;
+    b.updateMatrixWorld(true);
+    const at = Object.fromEntries(Object.entries(pick.at || {}).map(([k, v]) => [k, b.localToWorld(new THREE.Vector3(...v))]));
 
     // 园区内的几棵树
     const sideways = new THREE.Vector3(Math.cos(b.rotation.y), 0, -Math.sin(b.rotation.y));
@@ -513,7 +293,7 @@ export function createMaterialsDistrict(opts = {}) {
         const tk = truck(M);
         tk.scale.setScalar(1.1);
         group.add(tk);
-        anim.trucks.push({ mesh: tk, curve, offset: k * 0.5, speed: 0.07, dir });
+        anim.trucks.push({ mesh: tk, curve, offset: k * 0.5, speed: 0.03, dir });
         parts.flowMeshes.push(tk);
       }
       // 门口小门框
@@ -552,7 +332,7 @@ export function createMaterialsDistrict(opts = {}) {
         const dot = sphere(0.2, M.flow);
         dot.castShadow = false;
         group.add(dot);
-        anim.flows.push({ mesh: dot, curve, offset: k / 10, speed: 0.09 });
+        anim.flows.push({ mesh: dot, curve, offset: k / 10, speed: 0.04 });
         parts.flowMeshes.push(dot);
       }
     }
@@ -568,7 +348,7 @@ export function createMaterialsDistrict(opts = {}) {
     const out = new THREE.Vector3(x, 0, z).normalize();
     const rot = out.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.6);
     const target = new THREE.Vector3(x, 1.5, z).lerp(new THREE.Vector3(port.x, 1.5, port.z), 0.28);
-    stations.push({ pos: new THREE.Vector3(x, 0, z), port: port.clone(), pipe: L.kind === 'pipe', id: L.id, no: noOf(L.id), name: nameOf(L.id), target, view: rot.multiplyScalar(17).add(new THREE.Vector3(0, 13, 0)) });
+    stations.push({ at, pos: new THREE.Vector3(x, 0, z), port: port.clone(), pipe: L.kind === 'pipe', id: L.id, no: noOf(L.id), name: nameOf(L.id), target, view: rot.multiplyScalar(17).add(new THREE.Vector3(0, 13, 0)) });
   }
   stations.unshift({ id: 'overview', no: '00', name: '材料小区总览', target: new THREE.Vector3(0, 0, 3), view: new THREE.Vector3(0, 60, 62) });
 
@@ -582,7 +362,7 @@ export function createMaterialsDistrict(opts = {}) {
     group.add(tree(x, z, 0.85, M));
   }
 
-  let activeId = null;
+  let activeId = '*'; // '*'：谁都没点时不挑，单独页面里全部慢慢动
   function setActive(id) {
     activeId = id;
     for (const [sid, parts] of Object.entries(routeParts)) {
@@ -608,9 +388,7 @@ export function createMaterialsDistrict(opts = {}) {
       const u = (t * f.speed + f.offset) % 1;
       f.mesh.position.copy(f.curve.getPointAt(u));
     }
-    if (anim.spins.pad) anim.spins.pad.rotation.y = t * 0.8;
-    if (anim.spins.head) { anim.spins.head.position.x = 1.1 * Math.cos(t * 0.5); anim.spins.head.position.z = -1.2 + 1.1 * Math.sin(t * 0.5); anim.spins.head.rotation.y = -t * 2; }
-    if (anim.spins.wafer) anim.spins.wafer.rotation.z = Math.sin(t * 0.6) * 0.25;
+    for (const [id, run] of Object.entries(anim.plants)) if (activeId === '*' || activeId === id) run(t);
   }
 
   return { group, stations, pickables, update, setActive, info: DISTRICT_INFO, get activeId() { return activeId; } };

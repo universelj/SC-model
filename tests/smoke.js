@@ -63,10 +63,25 @@ const check = (name, ok, more = '') => { if (!ok) bad++; console.log(`${ok ? '�
     check(name + '：退出参观', (await st()).tour === null);
     await p.click('#call [data-a="next"]');
     check(name + '：下一处看点', (await st()).beat === 1);
-    await p.click('#call [data-a="book"]');
+    await p.click('#call [data-tab="inv"]');
     check(name + '：打开资料册', await p.isVisible('#panel') && !(await p.isVisible('#call')) && (await p.textContent('#pBody')).length > 80);
+    check(name + '：直接翻到“投资”那页', (await p.textContent('#pTabs .on')) === '投资');
     await p.click('#pClose');
     check(name + '：合上资料册', await p.isVisible('#call'));
+    // 返回：看点 → 本站 → 小区总览 → 全城，按钮、Esc、点空白、浏览器后退都行
+    await p.evaluate(() => { window.__city.go('equip', 3); window.__city.showBeat(1); window.__city.snap(); });
+    await p.click('#back'); check(name + '：返回到本站', (await st()).beat === 0 && (await st()).idx === 3);
+    await p.click('#back'); check(name + '：返回到小区总览', (await st()).idx === 0 && (await st()).cur === 'equip');
+    await p.click('#back'); check(name + '：返回到全城', (await st()).cur === null && await p.isVisible('.brand'));
+    await p.evaluate(() => { window.__city.go('packaging', 4); window.__city.snap(); });
+    await p.evaluate(() => { const c = document.querySelector('canvas'), r = c.getBoundingClientRect(), o = { clientX: r.left + 3, clientY: r.top + r.height * 0.4, bubbles: true, button: 0, pointerId: 1, pointerType: 'mouse' }; c.dispatchEvent(new PointerEvent('pointerdown', o)); c.dispatchEvent(new PointerEvent('pointerup', o)); });
+    check(name + '：点空白退一层', (await st()).idx === 0 && (await st()).cur === 'packaging', JSON.stringify(await st()));
+    await p.evaluate(() => window.__city.go('packaging', 5)); await p.goBack(); await p.waitForTimeout(300);
+    check(name + '：浏览器后退也退一层', (await st()).idx === 0 && (await st()).cur === 'packaging', JSON.stringify(await st()));
+    // 镜头不绕圈：换看点时朝向不变
+    const turn = await p.evaluate(async () => { const c = window.__city, f = () => c.cam().slice(3); c.go('equip', 2); c.snap(); await new Promise((r) => setTimeout(r, 400)); const a = f(); let m = 0; c.showBeat(1); for (let i = 0; i < 6; i++) { await new Promise((r) => setTimeout(r, 150)); const b = f(); m = Math.max(m, Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])) * 57.3); } return m; });
+    check(name + '：换看点时镜头不转圈', turn < 9, turn.toFixed(1) + '度');
+    await p.click('#zMotion'); check(name + '：能关掉动画', await p.textContent('#zMotion') === '静'); await p.click('#zMotion');
     // 每一站的讲解牌都在屏幕里、不压底部导轨
     const out = await p.evaluate(async () => {
       const bad = [], c = document.querySelector('#call'), wait = () => new Promise((r) => requestAnimationFrame(r));

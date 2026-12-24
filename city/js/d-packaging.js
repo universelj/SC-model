@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import '../../districts/packaging/data/stations.js';
 import { C, box, cyl, mat, textPlane, tagAll, tree, person } from './kit.js';
+import { machine } from './pack-machines.js';
 
 export const info = {
   id: 'packaging', tier: '下游', name: '封装测试小区', tagline: '出厂前的最后一站',
@@ -56,90 +57,6 @@ const EXTRA = {
     players: '日月光（含环旭电子）、安靠、长电科技、立讯精密',
   },
 };
-
-// 传统产线上每台机器的样子
-function machine(kind) {
-  const g = new THREE.Group();
-  const body = (w, h, d, x = 0, z = 0) => g.add(box(w, h, d, C.white, x, 0, z, { r: 0.1 }));
-  const band = (w, d, y, x = 0, z = 0) => g.add(box(w + 0.04, 0.12, d + 0.04, C.tan, x, y, z, { cast: false }));
-  const screen = (x, y, z) => { const s = box(0.7, 0.45, 0.05, 0x2f3338, x, y, z, { cast: false }); s.rotation.x = -0.2; g.add(s); };
-  const waferAt = (x, y, z, r = 0.75) => g.add(cyl(r, r, 0.05, C.wafer, x, y, z, { m: { metalness: 0.6, roughness: 0.25 }, seg: 32 }));
-  const anim = {};
-  if (kind === 'prober') {
-    body(3.2, 1.1, 2.2); band(3.2, 2.2, 1.1); waferAt(-0.4, 1.22, 0.1);
-    g.add(box(2.2, 0.5, 0.6, C.white, -0.4, 1.9, -0.8, { r: 0.08 }));
-    const card = cyl(0.9, 0.9, 0.1, C.tan, -0.4, 1.7, 0.1, { seg: 32 }); g.add(card);
-    g.add(box(0.12, 0.5, 0.12, C.steel, -0.4, 1.8, 0.1));
-    g.add(box(1, 1.8, 1.8, C.wallDark, 1.6, 0, 0, { r: 0.08 })); screen(1.0, 1.4, 1.0);
-    anim.head = card;
-  } else if (kind === 'grinder') {
-    body(3, 1.1, 2.2); band(3, 2.2, 1.1); waferAt(-0.3, 1.22, 0.2, 0.8);
-    const wheel = cyl(0.55, 0.55, 0.25, C.steel, -0.3, 1.32, 0.2, { seg: 24 }); g.add(wheel);
-    g.add(box(0.4, 1.4, 0.4, C.white, -0.3, 1.5, -0.7, { r: 0.06 }));
-    g.add(box(1.2, 0.3, 0.4, C.white, -0.3, 2.6, -0.4, { r: 0.06 }));
-    screen(1.0, 1.4, 1.1); anim.spin = wheel;
-  } else if (kind === 'dicer') {
-    body(3, 1.1, 2.2); band(3, 2.2, 1.1);
-    g.add(cyl(0.95, 0.95, 0.04, C.tanLight, -0.3, 1.12, 0.2, { seg: 32 })); waferAt(-0.3, 1.16, 0.2, 0.75);
-    for (let i = -3; i <= 3; i++) { g.add(box(1.4, 0.012, 0.02, 0x6b7076, -0.3, 1.215, 0.2 + i * 0.2, { cast: false })); g.add(box(0.02, 0.012, 1.4, 0x6b7076, -0.3 + i * 0.2, 1.215, 0.2, { cast: false })); }
-    const blade = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.04, 24), mat(C.steel, { metalness: 0.7, roughness: 0.3 }));
-    blade.rotation.x = Math.PI / 2; blade.position.set(-0.3, 1.55, 0.2); g.add(blade);
-    g.add(box(1.6, 0.3, 0.4, C.white, -0.3, 1.9, 0.2, { r: 0.06 }));
-    screen(1.0, 1.4, 1.1); anim.blade = blade;
-  } else if (kind === 'attacher') {
-    body(3.2, 1.1, 2.2); band(3.2, 2.2, 1.1);
-    g.add(box(2.6, 0.06, 0.7, C.substrate, 0, 1.12, 0.3, { cast: false }));
-    for (let i = 0; i < 5; i++) g.add(box(0.32, 0.07, 0.32, C.die, -1 + i * 0.5, 1.18, 0.3));
-    g.add(box(0.12, 1.3, 0.12, C.steel, -1.4, 1.1, -0.6)); g.add(box(0.12, 1.3, 0.12, C.steel, 1.4, 1.1, -0.6));
-    g.add(box(3, 0.18, 0.25, C.white, 0, 2.3, -0.6, { r: 0.04 }));
-    const head = box(0.3, 0.6, 0.3, C.tan, 0, 1.7, -0.2); g.add(head);
-    screen(1.2, 1.4, 1.1); anim.slide = head;
-  } else if (kind === 'bonder') {
-    body(3, 1.1, 2.2); band(3, 2.2, 1.1);
-    g.add(box(2.4, 0.05, 0.8, C.copper, 0, 1.12, 0.3, { cast: false, m: { metalness: 0.5, roughness: 0.4 } }));
-    g.add(box(0.5, 0.08, 0.5, C.die, 0, 1.17, 0.3));
-    // 金线：芯片边缘到引脚的一根根小弧线
-    for (let i = -3; i <= 3; i++) for (const s of [-1, 1]) {
-      const a = new THREE.Vector3(i * 0.06, 1.25, 0.3 + s * 0.22), b = new THREE.Vector3(i * 0.12, 1.17, 0.3 + s * 0.42);
-      const mid = a.clone().lerp(b, 0.5); mid.y += 0.18;
-      const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
-      g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 8, 0.008, 4), mat(C.gold, { metalness: 0.8, roughness: 0.3 })));
-    }
-    const head = new THREE.Group();
-    head.add(box(0.5, 0.8, 0.5, C.white, 0, 0, 0, { r: 0.06 })); head.add(box(0.06, 0.4, 0.06, C.steel, 0, -0.4, 0));
-    head.position.set(0, 1.75, 0.3); g.add(head);
-    g.add(box(0.5, 1.4, 0.5, C.white, 0, 1.1, -0.6, { r: 0.06 }));
-    screen(1.0, 1.4, 1.1); anim.bob = head;
-  } else if (kind === 'molder') {
-    body(3.2, 1.0, 2.2); band(3.2, 2.2, 1.0);
-    for (const x of [-1.2, 1.2]) for (const z of [-0.7, 0.7]) g.add(cyl(0.1, 0.1, 1.6, C.steel, x, 1.0, z, { seg: 10 }));
-    g.add(box(2.8, 0.35, 1.8, C.wallDark, 0, 1.05, 0, { r: 0.05 }));
-    const top = box(2.8, 0.4, 1.8, C.wallDark, 0, 1.9, 0, { r: 0.05 }); g.add(top);
-    g.add(box(2.4, 0.08, 0.6, C.mold, 0, 1.4, 0, { cast: false }));
-    g.add(box(3.2, 0.3, 2.2, C.white, 0, 2.6, 0, { r: 0.08 })); band(3.2, 2.2, 2.9);
-    anim.press = top;
-  } else if (kind === 'tester') {
-    g.add(box(1.4, 2.6, 1.6, C.wallDark, -1.1, 0, 0, { r: 0.08 }));
-    for (let i = 0; i < 5; i++) g.add(box(1.2, 0.08, 0.02, C.tan, -1.1, 0.5 + i * 0.4, 0.81, { cast: false }));
-    body(2.2, 1.2, 2, 0.8); band(2.2, 2, 1.2, 0.8);
-    for (let i = 0; i < 4; i++) g.add(box(0.36, 0.1, 0.36, C.mold, 0.2 + (i % 2) * 0.5, 1.25, -0.3 + Math.floor(i / 2) * 0.5));
-    g.add(box(0.8, 0.6, 0.8, C.white, 1.3, 1.2, 0.3, { r: 0.06 }));
-    screen(0.6, 1.5, 1.05);
-  } else if (kind === 'shipping') {
-    g.add(box(5, 3.2, 4, C.white, 0, 0, 0, { r: 0.12 }));
-    g.add(box(5.04, 0.3, 4.04, C.tan, 0, 3.2, 0, { cast: false }));
-    g.add(box(2.2, 2.2, 0.05, C.wallDark, -1, 0, 2.02, { cast: false }));
-    // 卷盘、托盘和一辆货车
-    for (let i = 0; i < 3; i++) { const r = cyl(0.45, 0.45, 0.1, C.mold, 1.2, 0.1 + i * 0.12, 2.8, { seg: 24 }); g.add(r); }
-    const truck = new THREE.Group();
-    truck.add(box(2.6, 1.6, 1.4, C.white, -0.4, 0.3, 0, { r: 0.08 }));
-    truck.add(box(1, 1.2, 1.4, C.tan, 1.4, 0.3, 0, { r: 0.1 }));
-    for (const x of [-1.3, 0.4, 1.4]) for (const z of [-0.7, 0.7]) { const w = cyl(0.3, 0.3, 0.2, C.dark, x, 0, z, { seg: 14 }); w.rotation.x = Math.PI / 2; w.position.y = 0.3; truck.add(w); }
-    truck.position.set(0.5, 0, 5.2); g.add(truck);
-    anim.truck = truck;
-  }
-  return { g, anim };
-}
 
 // 先进封装展台上的放大模型
 function hero(kind) {
@@ -236,19 +153,19 @@ export function build() {
   const sign = textPlane('传统封装产线：晶圆进 → 芯片出', 16, 1.2, { bg: '#ffffff', color: '#8a7354' });
   sign.position.set(0, 2.3, -6.35); hall.add(sign);
   const lineIds = [['incoming', 'prober'], ['thinning', 'grinder'], ['dicing', 'dicer'], ['attach', 'attacher'], ['bonding', 'bonder'], ['molding', 'molder'], ['final-test', 'tester']];
-  const P = {}, BASE = {};
+  const P = {}, BASE = {}, AT = {};
   lineIds.forEach(([id, kind], i) => {
     const x = -21 + i * 7;
-    const { g, anim } = machine(kind);
+    const { g, update, at } = machine(kind);
     g.position.set(x, 0.08, -1.2);
-    tagAll(g, id); hall.add(g); anims.push(anim);
+    tagAll(g, id); hall.add(g); anims.push([id, update]); AT[id] = at;
     const n = textPlane(String(i + 1).padStart(2, '0') + ' ' + S[id].name.replace('来料晶圆 · ', '').replace(' 成品测试', ''), 5, 0.75, { color: '#313131', size: 0.55 });
     n.rotation.x = -Math.PI / 2; n.position.set(x, 0.1, 4.6); hall.add(n);
     P[id] = [x - 4, 1.4, -13.7]; BASE[id] = [x - 4, 0.24, -13.7];
-    if (i % 2 === 0) hall.add(person(x + 2.7, 0.6, 1, 2.6, 0.08));
+    if (i % 2 === 0) hall.add(person(x + 3.3, 0.5, 1, 2.6, 0.08));
   });
   // 出货楼（东北角）
-  const ship = machine('shipping'); ship.g.position.set(28, 0.16, -13); tagAll(ship.g, 'shipping'); add(ship.g); anims.push(ship.anim);
+  const ship = machine('shipping'); ship.g.position.set(28, 0.16, -13); tagAll(ship.g, 'shipping'); add(ship.g); anims.push(['shipping', ship.update]); AT.shipping = ship.at;
   P.shipping = [28, 1.6, -11]; BASE.shipping = [28, 0.16, -13];
 
   // 南边：先进封装展区，一座展台一种产品线
@@ -295,21 +212,14 @@ export function build() {
     stations.push({
       id, no: String(i + 1).padStart(2, '0'), name: s.name, tag: isAdv ? '先进封装 · 产品线' : id === 'shipping' ? '出厂' : '传统封装产线',
       lead: s.oneLine, rows: rowsOf(s),
-      base: BASE[id], focus: p, dist: isAdv ? 14 : id === 'shipping' ? 16 : 10, dir: isAdv ? [0.3, 0.6, -1] : [0.2, 0.75, 1],
+      base: BASE[id], at: AT[id] && Object.fromEntries(Object.entries(AT[id]).map(([k, v]) => [k, v.map((n, j) => n + BASE[id][j])])), focus: p, dist: isAdv ? 14 : id === 'shipping' ? 16 : 10, dir: isAdv ? [0.3, 0.6, -1] : [0.2, 0.75, 1],
     });
   });
+  let active = '*'; // '*' 只在加载时用来找出哪些零件会动；之后只有正在看的那台机器会动，其余静止，免得满屏乱晃
   function update(t) {
-    trays.forEach((tr, i) => { tr.position.x = -23.5 + ((t * 1.6 + i * 4.8) % 48); });
-    for (const a of anims) {
-      if (a.spin) a.spin.rotation.y = t * 6;
-      if (a.blade) a.blade.rotation.y = t * 10;
-      if (a.bob) a.bob.position.y = 1.75 + Math.abs(Math.sin(t * 5)) * 0.18;
-      if (a.slide) a.slide.position.x = Math.sin(t * 1.4) * 1.1;
-      if (a.press) a.press.position.y = 1.9 + 0.2 + Math.sin(t * 1.2) * 0.15;
-      if (a.head) a.head.position.y = 1.65 + Math.abs(Math.sin(t * 1.5)) * 0.15;
-      if (a.truck) a.truck.position.x = 0.5 + Math.sin(t * 0.4) * 2.5;
-    }
-    for (const f of floats) f.float.position.y = f.baseY + Math.sin(t * 1.3) * 0.12;
+    trays.forEach((tr, i) => { tr.position.x = -23.5 + ((t * 0.8 + i * 4.8) % 48); });
+    for (const [id, u] of anims) if (active === '*' || id === active) u(t);
+    for (const f of floats) f.float.position.y = f.baseY + 0;
   }
-  return { group, stations, sources: SOURCES, update };
+  return { group, stations, sources: SOURCES, update, setActive: (id) => { active = id; } };
 }

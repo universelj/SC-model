@@ -184,7 +184,7 @@ export function build() {
     setActive(id) { open = FABS[id] ? id : null; },
     moving: () => Object.entries(FABS).some(([id, F]) => F.k !== (id === open ? 1 : 0)),
     update(t) {
-      sculpt.rotation.y = t * 0.25;
+      sculpt.rotation.y = 0;
       const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
       for (const [id, F] of Object.entries(FABS)) {
         const want = id === open ? 1 : 0;

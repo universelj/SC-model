@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { buildPark, LAYOUT } from '../../districts/design/js/park.js';
 import { BUILDINGS, SOURCES } from '../../districts/design/js/data.js';
-import { C, box, cyl, mat, textPlane, tagAll } from './kit.js';
+import { C, box, textPlane, tagAll } from './kit.js';
+import { product } from './products.js';
 
 export const info = {
   id: 'design', tier: '上游', name: '芯片设计小区', tagline: '从一个想法到一份图纸',
@@ -11,7 +12,7 @@ export const info = {
   oldPage: '../districts/design/',
 };
 
-// 芯片品类街：一栋小楼一类芯片（产品线）。只写公认的用途和代表公司，不写没核实的数字。
+// 芯片品类街：一个展台一类芯片（产品线）。只写公认的用途和代表公司，不写没核实的数字。
 const LINES = [
   { id: 'cpu', label: 'CPU', name: 'CPU 处理器', color: C.tan },
   { id: 'gpu', label: 'GPU/AI', name: 'GPU 与 AI 芯片', color: C.tan },
@@ -27,7 +28,7 @@ const LINES = [
 const LINE_STATIONS = [
   {
     id: 'digital', name: '芯片品类街 · 数字芯片', tag: '产品线 ①',
-    lead: '设计公司按“做哪类芯片”分成很多条产品线。第一类是数字芯片：负责计算和控制，晶体管越多越强，最吃先进制程。街上楼放不下，FPGA、车载智驾芯片、网络芯片也在这一站讲。',
+    lead: '设计公司按“做哪类芯片”分成很多条产品线。第一类是数字芯片：负责计算和控制，晶体管越多越强，最吃先进制程。街上展台放不下，FPGA、车载智驾芯片、网络芯片也在这一站讲。',
     rows: [
       ['CPU 处理器', '电脑和服务器的“大脑”，什么活都能干。全球主要是英特尔、AMD；Arm 架构的服务器芯片在增多。国内：海光信息、龙芯中科、华为海思（鲲鹏）。'],
       ['GPU 与 AI 芯片', '擅长同时做大量简单计算，是训练和运行大模型的主力。英伟达是绝对龙头，AMD 追赶；谷歌、亚马逊等大厂自研。国内：寒武纪、海光（DCU）、华为（昇腾）、摩尔线程等。'],
@@ -78,7 +79,7 @@ export function build() {
   inner.traverse((o) => { if (o.isMesh && o.geometry?.type === 'PlaneGeometry' && o.geometry.parameters.width >= 100) drop.push(o); });
   drop.forEach((o) => o.parent.remove(o));
 
-  // 芯片品类街：沿地块南侧一排小楼
+  // 芯片品类街：沿地块南侧一排产品展台
   const street = new THREE.Group();
   street.position.set(0, 0.16, 17.2);
   group.add(street);
@@ -91,26 +92,17 @@ export function build() {
     const x = -26 + i * 6.5;
     const b = new THREE.Group();
     b.position.set(x, 0, 0.6);
-    b.add(box(5, 2.6, 3.4, C.white, 0, 0, 0, { r: 0.12 }));
-    b.add(box(5.04, 0.35, 3.44, L.color, 0, 2.6, 0, { r: 0.05 }));
-    b.add(box(3.6, 1.5, 0.06, C.glass, 0, 0.4, -1.72, { m: { roughness: 0.2, metalness: 0.2 } }));
-    // 屋顶上放一颗“芯片”：深色方块 + 一圈引脚
-    const chip = new THREE.Group();
-    chip.add(box(1.8, 0.22, 1.8, C.die, 0, 0, 0, { r: 0.04 }));
-    chip.add(box(1.5, 0.03, 1.5, C.tan, 0, 0.22, 0, { cast: false }));
-    for (let k = -3; k <= 3; k++) for (const s of [-1, 1]) {
-      chip.add(box(0.12, 0.06, 0.35, C.metal, k * 0.24, 0.02, s * 1.05, { cast: false }));
-      chip.add(box(0.35, 0.06, 0.12, C.metal, s * 1.05, 0.02, k * 0.24, { cast: false }));
-    }
-    chip.position.set(0, 2.95, 0);
-    b.add(chip);
-    const t = textPlane(L.label, 4.4, 0.9, { bg: '#ffffff', color: '#313131' });
-    t.position.set(0, 1.95, -1.73); t.rotation.y = Math.PI;
+    // 展台：斜面朝南（朝参观者），上面放一件按真实样子做的产品
+    b.add(box(5.6, 1.1, 4, C.white, 0, 0, 0, { r: 0.1 }), box(5.66, 0.14, 4.06, L.color, 0, 1.0, 0, { r: 0.03 }), box(5.7, 0.1, 4.1, C.dark, 0, 0, 0));
+    const item = product(L.id); item.scale.setScalar(1.22); item.rotation.x = 0.3; item.position.set(0, 1.85, -0.1);
+    b.add(item, box(4.6, 0.6, 0.5, C.wallDark, 0, 1.14, -1.2, { r: 0.05 }));
+    const t = textPlane(L.label, 3.4, 0.62, { color: '#313131' });
+    t.position.set(0, 0.56, 2.02);
     b.add(t);
     const lineId = L.id === 'mem' ? 'memchip' : ['analog', 'power', 'rf', 'cis'].includes(L.id) ? 'analogline' : 'digital';
     tagAll(b, lineId);
     street.add(b);
-    pos[L.id] = [x, 1.6, 17.8];
+    pos[L.id] = [x, 1.7, 17.8];
   });
 
   // 讲解：先走园区原来的 7 站，再走品类街

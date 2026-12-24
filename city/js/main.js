@@ -13,7 +13,8 @@ import * as Packaging from './d-packaging.js';
 import { getPlus, GLOSSARY, QUIZ } from './content/index.js';
 import { BEATS } from './content/beats.js';
 import { TOUR, CHAPTERS } from './content/tour-data.js';
-import { esc, bodyHTML, glossLinker } from './detail.js';
+import { esc, bookTabs, sourcesHTML, glossLinker, splitLead } from './detail.js';
+import { photosOf } from './content/photos.js';
 import { TTS, hasVoice, speak, stopSpeak, isSpeaking, onSpeakState, stationText } from './speech.js';
 import { createMinimap } from './minimap.js';
 import { findDynamic, mergeStatic } from './optimize.js';
@@ -68,15 +69,15 @@ fill.position.set(-60, 40, -40);
 scene.add(fill);
 
 const camera = new THREE.PerspectiveCamera(isMobile() ? 50 : 40, 1, 0.3, 1600);
-// 操作像看地图：按住左键（或单指）拖动 = 平移；右键（或双指）= 转向；滚轮（或双指捏合）= 缩放，朝鼠标所指的地方放大
+// 操作像看地图：按住左键（或单指）拖动 = 平移；右键 = 转向（手机用右侧按钮，双指不转，免得头晕）；滚轮（或双指捏合）= 缩放，朝鼠标所指的地方放大
 const controls = GL ? new OrbitControls(camera, renderer.domElement) : null;
 if (controls) {
   Object.assign(controls, {
-    enableDamping: true, dampingFactor: 0.12, rotateSpeed: 0.5, zoomSpeed: 1.1, panSpeed: 1,
+    enableDamping: true, dampingFactor: 0.22, rotateSpeed: 0.32, zoomSpeed: 1.1, panSpeed: 1,
     minDistance: 4, maxDistance: isMobile() ? 760 : 420, maxPolarAngle: Math.PI * 0.46, screenSpacePanning: false, zoomToCursor: true,
   });
   controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
-  controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+  controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
 }
 const target = controls ? controls.target : new THREE.Vector3();
 // 平移范围：镜头看的点不跑出城外
@@ -127,11 +128,12 @@ for (const [x0, z0, x1, z1] of ROADS) {
 function beatsOf(did, s, g) {
   const list = s.parts?.length ? s.parts.map((p) => ({ ...p, d: 6.2 })) : BEATS[did]?.[s.id] || [];
   const local = (b) => b.at || (b.o && s.base ? b.o.map((v, i) => v + s.base[i]) : null) || (b.a && s.at?.[b.a]) || null;
+  const vdirOf = (b) => { const v = b.dir || (b.f && s.front) || (/^(road|door)$/.test(b.a) && s.routeDir); return v ? new THREE.Vector3(...v).normalize() : s.dir; };
   const out = [{ t: s.name, x: s.lead, world: s.world, intro: true }];
   for (const b of list) {
     const p = local(b);
     if (!p) { console.warn('看点缺位置', did, s.id, b.t); continue; }
-    out.push({ ...b, world: new THREE.Vector3(...p).applyMatrix4(g.matrixWorld), vdir: b.dir || (b.f && s.front) ? new THREE.Vector3(...(b.dir || s.front)).normalize() : s.dir });
+    out.push({ ...b, world: new THREE.Vector3(...p).applyMatrix4(g.matrixWorld), vdir: vdirOf(b) });
   }
   return out;
 }
@@ -139,7 +141,7 @@ function beatsOf(did, s, g) {
 /* ---------- 搭五个小区 ---------- */
 const D = {};
 const pickables = [];
-const edgeMat = new THREE.LineBasicMaterial({ color: 0x9a8262, transparent: true, opacity: 0.45 });
+const edgeMat = new THREE.LineBasicMaterial({ color: 0x9a8262, transparent: true, opacity: 0.22 });
 const edgeMin = isMobile() ? 2.6 : 1.6;
 for (const mod of MODS) {
   const info = mod.info;
@@ -235,15 +237,34 @@ const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return f
 const refreshShadow = () => { if (GL) renderer.shadowMap.needsUpdate = true; };
 
 /* ---------- 镜头 ---------- */
+let busy = 0; // 最近一次操作的时间：操作时满帧，静止时降帧省电
+const poke = () => { busy = performance.now(); };
 let cur = null, idx = 0, beat = 0;      // 哪个小区、哪一站、哪处看点
 let tour = null;                        // 参观到第几步；null = 自己逛
 let expanded = !GL, auto = false;       // 资料册是否打开；是否自动讲解
+let lastDraw = 0;
 let fly = null, areaAspect = innerWidth / innerHeight;
 const UP = new THREE.Vector3(0, 1, 0);
+// 镜头怎么走：离得近、朝向差不多，就平稳推过去；离得远或要转向，就淡入淡出直接切换。
+// 不做长距离飞行和绕圈，那样容易头晕。
+const veil = document.createElement('canvas'); veil.className = 'veil'; veil.setAttribute('aria-hidden', 'true');
+if (GL) labels.domElement.after(veil);
+function dissolve() {
+  if (!GL || !lastDraw) return;
+  renderer.render(scene, camera); // 同一帧里截下旧画面，盖在上面再慢慢变透明
+  const src = renderer.domElement, k = Math.min(1, 1100 / src.width);
+  veil.width = src.width * k; veil.height = src.height * k; veil.getContext('2d').drawImage(src, 0, 0, veil.width, veil.height);
+  Object.assign(veil.style, { left: src.style.left, top: src.style.top, width: src.style.width, height: src.style.height, transition: 'none', opacity: 1 });
+  void veil.offsetWidth; veil.style.transition = 'opacity .45s ease'; veil.style.opacity = 0;
+}
+const _a = new THREE.Vector3(), _b = new THREE.Vector3();
 function flyTo(pos, tgt, dur = 1.1) {
-  const p0 = camera.position.clone(), far = target.distanceTo(tgt);
-  // 跨小区时先升高再降落，像坐直升机；近处平移，像沿着走廊走
-  fly = { p0, t0: target.clone(), p1: pos.clone(), t1: tgt.clone(), lift: far > 45 ? Math.min(34, far * 0.28) : 0, start: performance.now(), dur: (far > 45 ? Math.max(dur, 1.9) : dur) * 1000 };
+  const turn = _a.copy(camera.position).sub(target).angleTo(_b.copy(pos).sub(tgt)), far = target.distanceTo(tgt), size = _b.length();
+  if (turn > 0.14 || far > Math.max(6, size * 0.9)) {
+    dissolve(); fly = null; camera.position.copy(pos); target.copy(tgt); off.x = off.tx; off.y = off.ty; applyOffset(camera, off.x, off.y); cx = cy = null; poke();
+    return;
+  }
+  fly = { p0: camera.position.clone(), t0: target.clone(), p1: pos.clone(), t1: tgt.clone(), start: performance.now(), dur: dur * 1000 };
 }
 function viewOf(s, b) {
   const asp = Math.max(0.4, areaAspect), dir = b.vdir || s.dir;
@@ -310,7 +331,8 @@ function setDots(s) {
 const station = () => (cur ? D[cur].stations[idx] : null);
 const stepOf = (d, s) => TOUR.findIndex((T) => T.d === d && T.s === s);
 const drawing = (i) => (i < 0 ? '' : xsec(TOUR[i].from === undefined ? TOUR[i - 1]?.st : TOUR[i].from, TOUR[i].st));
-let xsKey = '';
+let media = 'pic'; // 讲解牌里看“变化图”还是“实物照片”
+const TAB_ASK = { learn: '怎么工作', num: '关键数字', co: '谁在做', inv: '投资怎么看', quiz: '小测验' };
 function renderCard() {
   const s = station();
   card.hidden = !s || !GL; lead.style.display = card.hidden ? 'none' : '';
@@ -321,19 +343,27 @@ function renderCard() {
   anchorW = inTour ? beatFor(T, s).world : b.world;
   const k = T ? tour : beat === 0 ? stepOf(cur, s.id) : -1;
   const pic = inTour || (!T && beat === 0 && (cur === 'equip' || cur === 'packaging')) ? drawing(k) : '';
-  const figs = !T && beat === 0 && !pic ? (getPlus(cur, s.id)?.figures || []).slice(0, 2) : [];
-  const where = T ? `${CHAPTERS[T.ch]} · 第 ${tour + 1} / ${TOUR.length} 步` : `${D[cur].info.name}`;
-  const nextName = nextStation();
+  const shots = photosOf(cur, s.id, inTour ? s.beats.indexOf(beatFor(T, s)) : beat);
+  const showPhoto = shots.length && (!pic || media === 'photo');
+  const ph = shots[0];
+  const photo = showPhoto ? `<button class="c-photo" data-a="photo" aria-label="放大照片：${esc(ph.cap)}"><img src="${esc(ph.src)}" alt="${esc(ph.cap)}" loading="eager"><span>${esc(ph.cap)}</span></button>` : '';
+  const sw = pic && shots.length ? `<div class="c-sw" role="group" aria-label="切换图片"><button data-m="pic" class="${showPhoto ? '' : 'on'}">晶圆变化</button><button data-m="photo" class="${showPhoto ? 'on' : ''}">实物照片</button></div>` : '';
+  const figs = !T && beat === 0 && !pic && !shots.length ? (getPlus(cur, s.id)?.figures || []).slice(0, 2) : [];
+  const where = T ? `${CHAPTERS[T.ch]} ${tour + 1}/${TOUR.length}` : n ? (beat ? `看点 ${beat}/${n}` : `${n} 处看点`) : '';
+  const nextName = nextStation(), [first, rest] = splitLead(main.x);
+  const same = card.dataset.key === `${cur}/${s.id}/${beat}/${tour}`; card.dataset.key = `${cur}/${s.id}/${beat}/${tour}`;
+  const tabs = bookTabs(D[cur], s).map((t) => t.id);
   card.innerHTML = `
-    <div class="c-top"><span class="c-no">${T ? esc(s.name) : beat ? esc(s.no) + ' ' + esc(s.name) : esc(s.no) + ' · ' + esc(s.tag || '')}</span><span class="c-where">${esc(where)}</span>
-      <button class="c-ico" data-a="fold" aria-label="收起讲解牌" title="收起 / 展开">–</button></div>
-    <div class="c-body">
+    <div class="c-top"><span class="c-no">${beat || T ? esc(s.name) : esc(s.tag || D[cur].info.name)}</span><span class="c-where">${esc(where)}</span>
+      ${TTS ? '<button class="c-ico say" data-a="say" aria-label="朗读" title="朗读"></button>' : ''}<button class="c-ico" data-a="fold" aria-label="收起或展开讲解牌" title="收起 / 展开">–</button></div>
+    <div class="c-body${same ? '' : ' in'}">
       <h2>${beat && !inTour ? `<i>${beat}</i>` : ''}${esc(main.t)}</h2>
-      ${pic}
-      <p>${hl(main.x)}</p>
+      ${sw}${showPhoto ? photo : pic}
+      <p class="key">${hl(first)}</p>
+      ${rest ? `<p>${hl(rest)}</p>` : ''}
       ${main.more ? `<p class="more">${hl(main.more)}</p>` : ''}
       ${figs.length ? `<div class="c-figs">${figs.map((f) => `<div><b>${esc(f.value)}</b><span>${esc(f.label)} · ${esc(f.year)}</span></div>`).join('')}</div>` : ''}
-      <div class="c-links">${TTS ? '<button class="p-link" data-a="say">▶ 听</button>' : ''}<button class="p-link" data-a="book">资料册：厂商、数字、投资 ›</button></div>
+      <div class="c-ask"><span>想深入</span>${tabs.map((t) => `<button data-tab="${t}">${TAB_ASK[t]}</button>`).join('')}</div>
     </div>
     <div class="c-foot">
       <button class="c-btn" data-a="prev" aria-label="上一处">‹</button>
@@ -341,7 +371,7 @@ function renderCard() {
       <button class="c-btn primary" data-a="next">${T ? (tour + 1 < TOUR.length ? '下一步 ›' : '走完了 ›') : beat < n ? '下一处 ›' : esc(nextName) + ' ›'}</button>
     </div>`;
   for (const d of dots) d.el.classList.toggle('on', inTour ? s.beats[d.i] === beatFor(T, s) : d.i === beat);
-  if (isSpeaking()) paintSay(true);
+  paintSay(isSpeaking());
 }
 function nextStation() {
   const d = D[cur];
@@ -351,9 +381,11 @@ function nextStation() {
 card.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.b) return showBeat(+b.dataset.b);
+  if (b.dataset.m) { media = b.dataset.m; renderCard(); return; }
+  if (b.dataset.tab) { tab = b.dataset.tab; renderBook(); return setExpanded(true); }
   const a = b.dataset.a;
   if (a === 'next') advance(1); else if (a === 'prev') advance(-1);
-  else if (a === 'book') setExpanded(true);
+  else if (a === 'photo') openPhoto(photosOf(cur, station().id, tour != null && !beat ? station().beats.indexOf(beatFor(TOUR[tour], station())) : beat));
   else if (a === 'fold') { b.textContent = card.classList.toggle('fold') ? '+' : '–'; wantOffset(); }
   else if (a === 'say') { if (isSpeaking()) { setAuto(false); stopSpeak(); } else sayCard(); }
 });
@@ -364,9 +396,34 @@ function cardText() {
 }
 const sayCard = (done) => speak(cardText(), done);
 function paintSay(v) {
-  const b = card.querySelector('[data-a="say"]'); if (b) b.textContent = v ? '■ 停' : '▶ 听';
-  $('#pSpeak').textContent = v ? '■ 停止' : '▶ 朗读'; $('#pSpeak').classList.toggle('on', v);
+  for (const b of [card.querySelector('[data-a="say"]'), $('#pSpeak')]) if (b) { b.textContent = v ? '■' : '▶'; b.classList.toggle('on', v); b.title = v ? '停止朗读' : '朗读'; b.setAttribute('aria-label', b.title); }
 }
+/* ---------- 照片放大看 ---------- */
+function openPhoto(list, i = 0) {
+  if (!list?.length) return;
+  const box = $('#photo'), p = list[i];
+  box.innerHTML = `<figure><img src="${esc(p.src)}" alt="${esc(p.cap)}"><figcaption><b>${esc(p.cap)}</b>${p.note ? `<p>${esc(p.note)}</p>` : ''}<small>摄影：${esc(p.by)} · ${esc(p.lic)} · <a href="${esc(p.page)}" target="_blank" rel="noopener">维基共享资源原图</a></small></figcaption>
+    ${list.length > 1 ? `<div class="ph-nav">${list.map((q, k) => `<button data-k="${k}" class="${k === i ? 'on' : ''}" aria-label="${esc(q.cap)}"><img src="${esc(q.src)}" alt=""></button>`).join('')}</div>` : ''}<button class="ph-x" aria-label="关闭">×</button></figure>`;
+  box.hidden = false; box.onclick = (e) => { const k = e.target.closest('[data-k]'); if (k) openPhoto(list, +k.dataset.k); else if (!e.target.closest('figure') || e.target.closest('.ph-x')) box.hidden = true; };
+}
+/* ---------- 资料册：分页看，不用一口气读完 ---------- */
+let tab = 'learn';
+function renderBook() {
+  const s = station(); if (!s) return;
+  const d = D[cur], tabs = bookTabs(d, s), on = tabs.find((t) => t.id === tab) || tabs[0];
+  $('#pDistrict').textContent = d.info.name; $('#pNo').textContent = s.no; $('#pName').textContent = s.name;
+  $('#pTabs').innerHTML = GL ? tabs.map((t) => `<button role="tab" data-tab="${t.id}" aria-selected="${t === on}" class="${t === on ? 'on' : ''}">${t.name}</button>`).join('') : '';
+  const ph = photosOf(cur, s.id);
+  const pics = ph.length ? `<div class="b-ph">${ph.map((p, i) => `<button data-p="${i}"><img src="${esc(p.src)}" alt="${esc(p.cap)}" loading="lazy"><span>${esc(p.cap)}</span></button>`).join('')}</div>` : '';
+  $('#pBody').innerHTML = GL ? (on?.id === 'learn' ? pics : '') + (on?.html || '') + sourcesHTML(d, s)
+    : `<div class="nogl-note">这台设备显示不了 3D 画面，这里是文字版，内容一样。也可以看 <a href="cards.html">小区目录</a>。</div>${pics}${tabs.map((t) => `<h3 class="b-h">${t.name}</h3>${t.html}`).join('')}${sourcesHTML(d, s)}`;
+  $('#pBody').scrollTop = 0;
+}
+$('#pTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; renderBook(); } });
+$('#pBody').addEventListener('click', (e) => {
+  const p = e.target.closest('[data-p]'); if (p) return openPhoto(photosOf(cur, station().id), +p.dataset.p);
+  const m = e.target.closest('.b-more'); if (m) m.closest('.it').classList.add('open');
+});
 onSpeakState(paintSay);
 
 // 引线和讲解牌的位置：电脑上牌子浮在部件旁边，跟着模型走；手机上牌子在下方，引线往上指
@@ -452,7 +509,7 @@ $('#dnav').addEventListener('click', (e) => { const b = e.target.closest('[data-
 function render() {
   document.body.classList.toggle('in-district', !!cur);
   document.body.classList.toggle('in-tour', tour != null);
-  renderNav(); mini.render(); renderRail(); renderCard();
+  renderNav(); renderBack(); mini.render(); renderRail(); renderCard();
   const s = station();
   for (const id of ORDER) {
     const d = D[id];
@@ -463,25 +520,46 @@ function render() {
     d.showWafer?.(cur === id && tour != null ? TOUR[tour].st : null, true);
   }
   if (!s) { if (!GL) renderCityText(); wantOffset(); return; }
-  const d = D[cur], total = d.stations.length - 1;
-  $('#pTier').textContent = d.info.tier; $('#pDistrict').textContent = d.info.name;
-  $('#pNo').textContent = s.no; $('#pName').textContent = s.name;
-  $('#pBar').style.width = `${(idx / Math.max(total, 1)) * 100}%`;
-  $('#pBody').innerHTML = bodyHTML(d, s, GL); $('#pBody').scrollTop = 0;
+  renderBook();
   wantOffset();
 }
 function renderCityText() {
   // 文字版首页：五个小区的入口
-  $('#pTier').textContent = '全城'; $('#pDistrict').textContent = '半导体城';
-  $('#pNo').textContent = ''; $('#pName').textContent = '五个小区，一条主路';
-  $('#pBar').style.width = '0';
+  $('#pDistrict').textContent = '全城'; $('#pNo').textContent = ''; $('#pName').textContent = '半导体城';
   $('#pPrev').textContent = '‹'; $('#pNext').textContent = '从芯片设计开始 ›';
   $('#pBody').innerHTML = `<div class="nogl-note">这台设备显示不了 3D 画面，这里是文字版，内容一样。</div><p class="lead">半导体产业链从西往东：芯片设计（上游）→ 晶圆制造（中游）→ 封装测试（下游）；设备园区和材料园区在晶圆厂两侧，给它供机器和原料。点上面的五个按钮进入各小区。</p>`
     + ORDER.map((id) => { const i = D[id].info; return `<div class="item" style="cursor:pointer" data-go="${id}"><div class="k">${esc(i.tier)} · ${esc(i.name)}</div><div class="v">${esc(i.tagline)}（${D[id].stations.length - 1} 站）</div></div>`; }).join('');
 }
 $('#pBody').addEventListener('click', (e) => { const t = e.target.closest('[data-go]'); if (t) go(t.dataset.go, 0); });
 
-const setHash = (h) => { if (location.hash.slice(1) !== h) history.replaceState(null, '', '#' + h); };
+/* ---------- 返回：看点 → 本站 → 小区总览 → 全城 ---------- */
+// 往里走会记一条浏览记录，所以浏览器后退、手机侧滑也能退回上一层
+const levelOf = (h) => (!h ? 0 : /^tour/.test(h) || !/\//.test(h) || /\/(overview|gate)$/.test(h) ? 1 : 2);
+function setHash(h) {
+  const old = location.hash.slice(1); if (old === h) return;
+  const deeper = levelOf(h) > levelOf(old);
+  history[deeper ? 'pushState' : 'replaceState'](deeper ? { from: old } : null, '', h ? '#' + h : location.pathname + location.search);
+}
+function backTo() { // 返回按钮上写的是“回哪里”
+  if (!cur) return null;
+  if (expanded && GL) return '关闭资料';
+  if (tour != null) return beat ? '回到这一步' : '回到全城';
+  if (beat) return station().index ? station().name : '小区总览';
+  return idx ? `${D[cur].info.name}` : '回到全城';
+}
+function goBack() {
+  if (!cur) return;
+  if (expanded && GL) return setExpanded(false);
+  if (beat) return showBeat(0);
+  setAuto(false);
+  if (tour != null || !idx) return go(null);
+  go(cur, 0);
+}
+function renderBack() {
+  const t = backTo(), b = $('#back'); b.hidden = !t; $('.brand').hidden = !!t;
+  if (t) { b.querySelector('span').textContent = t; b.setAttribute('aria-label', '返回：' + t); }
+}
+$('#back').addEventListener('click', () => goBack());
 function frameNow(dur) {
   const s = station(); resize(); wantOffset();
   if (!GL) return;
@@ -516,7 +594,7 @@ function goTour(n) {
 function showBeat(i) {
   if (!cur) return;
   stopSpeak(); clearTimeout(autoTimer);
-  beat = i; card.classList.remove('fold'); renderCard(); frameNow(1); runAuto();
+  beat = i; card.classList.remove('fold'); renderCard(); renderBack(); frameNow(1); runAuto();
 }
 function advance(k) {
   if (!cur) { if (k > 0) goTour(savedStep()); return; }
@@ -535,6 +613,7 @@ function advance(k) {
 function setExpanded(v) {
   expanded = v || !GL; document.body.classList.toggle('expanded', expanded);
   if (v) setAuto(false);
+  renderBack();
   if (GL) frameNow(0.6);
 }
 $('#pClose').addEventListener('click', () => setExpanded(false)); $('#pClose').hidden = !GL;
@@ -547,7 +626,7 @@ addEventListener('keydown', (e) => {
   if (e.target.closest?.('input,textarea')) return;
   if (e.key === 'ArrowRight') advance(1);
   else if (e.key === 'ArrowLeft') advance(-1);
-  else if (e.key === 'Escape') { if (!gloss.hidden) gloss.hidden = true; else if (!menu.hidden) menu.hidden = true; else if (expanded && GL) setExpanded(false); else go(null); }
+  else if (e.key === 'Escape') { if (!$('#photo').hidden) $('#photo').hidden = true; else if (!gloss.hidden) gloss.hidden = true; else if (!menu.hidden) menu.hidden = true; else goBack(); }
   else if (e.key === '+' || e.key === '=') zoomBy(0.7);
   else if (e.key === '-' || e.key === '_') zoomBy(1 / 0.7);
 });
@@ -608,8 +687,6 @@ menu.addEventListener('click', (e) => { const b = e.target.closest('[data-d]'); 
 document.addEventListener('click', (e) => { if (!menu.hidden && !e.target.closest('#menu,#pList')) menu.hidden = true; });
 
 /* ---------- 点模型 ---------- */
-let busy = 0; // 最近一次操作的时间：操作时满帧，静止时降帧省电
-const poke = () => { busy = performance.now(); };
 if (GL) {
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), el = renderer.domElement;
   let down = null;
@@ -624,9 +701,8 @@ if (GL) {
     ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ptr, camera);
     const hit = ray.intersectObjects(pickables, false).find((h) => shown(h.object));
-    if (!hit) return;
-    const { cityDistrict: did, cityStation: sid } = hit.object.userData;
-    if (!did) return;
+    const { cityDistrict: did, cityStation: sid } = hit?.object.userData || {};
+    if (!did) return goBack(); // 点空白 = 退回上一层
     const i = D[did].stations.findIndex((x) => x.id === sid);
     // 从全城点进去先看总览；已经在小区里就直接到那一站；点到当前站的机器，跳到最近的看点
     if (!cur) return go(did, 0);
@@ -635,8 +711,8 @@ if (GL) {
       if (near && near[0] < 2.5) showBeat(near[1]);
       return;
     }
+    if (i < 0) return goBack(); // 点到地面、围墙，也算空白
     if (tour != null) return; // 参观途中误点别的楼，不打断路线
-    if (cur === did && i < 0) return;
     go(did, Math.max(0, i));
   });
 }
@@ -650,20 +726,24 @@ function zoomBy(f) {
 function orbitBy(a) {
   if (!GL) return;
   const o = camera.position.clone().sub(target);
-  fly = { orbit: true, off0: o, a, t: target.clone(), p1: target.clone().add(o.clone().applyAxisAngle(UP, a)), t1: target.clone(), start: performance.now(), dur: 450 };
+  fly = { orbit: true, off0: o, a, t: target.clone(), p1: target.clone().add(o.clone().applyAxisAngle(UP, a)), t1: target.clone(), start: performance.now(), dur: 900 };
 }
 $('#zIn').addEventListener('click', () => zoomBy(0.7));
 $('#zOut').addEventListener('click', () => zoomBy(1 / 0.7));
-$('#zL').addEventListener('click', () => orbitBy(-Math.PI / 6));
-$('#zR').addEventListener('click', () => orbitBy(Math.PI / 6));
+$('#zL').addEventListener('click', () => orbitBy(-Math.PI / 9));
+$('#zR').addEventListener('click', () => orbitBy(Math.PI / 9));
 $('#zHome').addEventListener('click', () => frameNow(0.7));
+let motion = (localStorage.getItem('sc-motion') ?? (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? '0' : '1')) === '1';
+const paintMotion = () => { const b = $('#zMotion'); b.textContent = motion ? '动' : '静'; b.setAttribute('aria-pressed', motion); b.title = motion ? '机器在动，点一下停住' : '机器已停住，点一下恢复'; };
+$('#zMotion').addEventListener('click', () => { motion = !motion; localStorage.setItem('sc-motion', motion ? '1' : '0'); paintMotion(); });
+paintMotion();
 
-/* ---------- 讲解栏宽度：拖动右边的分隔线调整，双击恢复默认 ---------- */
+/* ---------- 讲解栏宽度：拖动左边的分隔线调整，双击恢复默认 ---------- */
 {
   const handle = $('#pResize'), root = document.documentElement;
-  const clampW = (w) => Math.round(Math.max(260, Math.min(w, Math.min(560, innerWidth * 0.5))));
-  const saved = +localStorage.getItem('sc-pw');
-  if (saved) root.style.setProperty('--pw', clampW(saved) + 'px');
+  const clampW = (w) => Math.round(Math.max(320, Math.min(innerWidth - w, Math.min(620, innerWidth * 0.55))));
+  const saved = +localStorage.getItem('sc-pw2');
+  if (saved) root.style.setProperty('--pw', clampW(innerWidth - saved) + 'px');
   let dragging = false, raf = 0, lastX = 0;
   handle.addEventListener('pointerdown', (e) => {
     if (isMobile()) return;
@@ -681,11 +761,11 @@ $('#zHome').addEventListener('click', () => frameNow(0.7));
     if (!dragging) return;
     dragging = false;
     handle.classList.remove('drag'); document.body.classList.remove('resizing');
-    localStorage.setItem('sc-pw', String(clampW(lastX)));
+    localStorage.setItem('sc-pw2', String(clampW(lastX)));
   };
   handle.addEventListener('pointerup', end);
   handle.addEventListener('pointercancel', end);
-  handle.addEventListener('dblclick', () => { root.style.removeProperty('--pw'); localStorage.removeItem('sc-pw'); resize(); });
+  handle.addEventListener('dblclick', () => { root.style.removeProperty('--pw'); localStorage.removeItem('sc-pw2'); resize(); });
 }
 
 /* ---------- 名牌防重叠：重叠时先试着往上挪一格，还挤就暂时藏起来 ---------- */
@@ -703,7 +783,7 @@ function declutter(now) {
   const placed = [];
   if (!card.hidden && !expanded) placed.push(card.getBoundingClientRect()); // 不压讲解牌
   if (cur) for (const x of dots) placed.push(x.el.getBoundingClientRect());
-  for (const el of [rail, $('#mini'), $('#zoomer'), $('#dnav')]) { const r = el?.getBoundingClientRect(); if (r?.width) placed.push(r); } // 不压固定按钮
+  for (const el of [rail, $('#mini'), $('#zoomer'), $('#dnav'), $('#back')]) { const r = el?.getBoundingClientRect(); if (r?.width) placed.push(r); } // 不压固定按钮
   const hit = (r) => placed.some((q) => r.left < q.right + 4 && r.right > q.left - 4 && r.top < q.bottom + 3 && r.bottom > q.top - 3);
   for (const el of list) {
     if (el.style.display === 'none') continue;
@@ -725,7 +805,7 @@ function resize() {
   let x = 0, w = innerWidth, h = innerHeight;
   if (expanded && cur) {
     const panel = $('#panel');
-    if (isMobile()) h = Math.round(h - (panel.offsetHeight || h * 0.5)); else { x = panel.offsetWidth || 420; w -= x; }
+    if (isMobile()) h = Math.round(h - (panel.offsetHeight || h * 0.5)); else w -= panel.offsetWidth || 420;
   }
   if (x === ox && w === W && h === H && renderer.domElement.style.width) return;
   ox = x; W = w; H = h;
@@ -733,16 +813,16 @@ function resize() {
   renderer.setSize(w, h, false); labels.setSize(w, h);
   camera.aspect = areaAspect = w / h;
   applyOffset(camera, off.x, off.y);
-  document.documentElement.style.setProperty('--ax', x + 'px');
+  document.documentElement.style.setProperty('--ar', innerWidth - w + 'px');
   poke();
 }
 let rz = 0;
 addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { cx = cy = null; frameNow(0.4); }, 120); });
 
 /* ---------- 循环 ---------- */
-const clock = new THREE.Clock();
-const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-let lastDraw = 0, wasMoving = false, lastRaf = 0, slow = 0;
+let animT = 0;
+const ease = (t) => t * t * (3 - 2 * t);
+let wasMoving = false, lastRaf = 0, slow = 0;
 function loop(now) {
   requestAnimationFrame(loop);
   // 显卡吃力时自动降清晰度，保证点得动、转得顺
@@ -756,14 +836,15 @@ function loop(now) {
   const gap = fly || sliding || now - busy < 1500 ? 0 : cur ? 30 : 62;
   if (now - lastDraw < gap) return;
   const dt = Math.min(0.1, (now - lastDraw) / 1000); lastDraw = now;
-  const t = clock.getElapsedTime();
+  if (motion) animT += dt; // 关掉动画时停在原地
+  const t = animT;
   if (fly) {
     const k = Math.min(1, (performance.now() - fly.start) / fly.dur), e = ease(k);
     if (fly.orbit) {
       target.copy(fly.t);
       camera.position.copy(fly.t).add(fly.off0.clone().applyAxisAngle(UP, fly.a * e));
     } else {
-      camera.position.lerpVectors(fly.p0, fly.p1, e); camera.position.y += Math.sin(Math.PI * e) * fly.lift;
+      camera.position.lerpVectors(fly.p0, fly.p1, e);
       target.lerpVectors(fly.t0, fly.t1, e);
     }
     if (k >= 1) { fly = null; poke(); }
@@ -804,7 +885,7 @@ refreshShadow();
 route();
 addEventListener('hashchange', route);
 $('#loading').remove();
-if (isMobile() || window.matchMedia?.('(pointer: coarse)')?.matches) $('#hint').textContent = '单指拖动 = 平移 · 双指 = 转向和缩放';
+if (isMobile() || window.matchMedia?.('(pointer: coarse)')?.matches) $('#hint').textContent = '单指拖动 = 平移 · 双指捏合 = 缩放 · 点空白 = 返回';
 setTimeout(() => $('#hint')?.classList.add('gone'), 7000);
-window.__city = { D, TOUR, go, goTour, showBeat, snap() { if (fly) fly.start = -1e9; off.x = off.tx; off.y = off.ty; applyOffset(camera, off.x, off.y); cx = cy = null; }, get state() { return { cur, idx, beat, tour, fly: !!fly, calls: renderer?.info.render.calls, tris: renderer?.info.render.triangles }; } }; // 给 tests/ 用
+window.__city = { D, TOUR, go, goTour, showBeat, cam: () => [...camera.position.toArray(), ...camera.getWorldDirection(new THREE.Vector3()).toArray()], snap() { if (fly) fly.start = -1e9; off.x = off.tx; off.y = off.ty; applyOffset(camera, off.x, off.y); cx = cy = null; }, get state() { return { cur, idx, beat, tour, fly: !!fly, calls: renderer?.info.render.calls, tris: renderer?.info.render.triangles }; } }; // 给 tests/ 用
 if (GL) requestAnimationFrame(loop);

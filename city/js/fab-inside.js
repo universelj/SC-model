@@ -71,7 +71,7 @@ export function fabInside({ w, d, bays, yellow = true }) {
       const c = new THREE.Group(); c.userData.dynamic = true;
       c.add(box(0.4, 0.16, 0.3, C.white, 0, -0.18, 0)); c.add(box(0.28, 0.26, 0.28, C.tan, 0, -0.48, 0));
       c.position.set(0, FLOOR + 2.35, z); g.add(c);
-      carts.push({ c, off: k * 6.5 + i * 3, v: i ? -1.5 : 1.5, L: w - 1.4 });
+      carts.push({ c, off: k * 6.5 + i * 3, v: i ? -0.7 : 0.7, L: w - 1.4 });
     }
   }
   // 吊顶送风格栅：只留后半边，免得挡住看设备

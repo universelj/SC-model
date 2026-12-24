@@ -8,46 +8,66 @@ export function machineUpdater(factory) {
   const cBase = A.cmp.cArm.rotation.y;
   const cart0 = factory.carts.map((c) => c.position.x);
   const wrap = (x, a, b) => { const L = b - a; return a + ((((x - a) % L) + L) % L); };
-  return (t) => {
-    A.track.coater.userData.spinner.rotation.y = t * 18;
-    A.track.developer.userData.spinner.rotation.y = t * 6;
-    A.track.robot.position.x = Math.sin(t * 0.6) * 2.2;
-    A.track.robot.userData.arm.rotation.y = Math.sin(t * 1.3) * 1.2;
-    const [sa, sb] = A.scanner.waferStage.userData.stages;
-    sa.position.x = -0.6 + Math.sin(t * 2.2) * 0.12; sa.position.z = 0.35 + Math.sin(t * 0.7) * 0.08;
-    sb.position.x = 0.95 + Math.sin(t * 1.1) * 0.1;
-    A.scanner.reticleStage.userData.reticle.position.x = -Math.sin(t * 2.2) * 0.25;
-    A.scanner.beam.material.opacity = 0.18 + 0.12 * Math.sin(t * 8);
-    A.etch.robotArm.rotation.y = t * 0.8;
-    for (const p of A.etch.plasmas) {
-      p.material.opacity = 0.3 + 0.22 * (0.5 + 0.5 * Math.sin(t * 3 + p.userData.phase));
-      p.scale.y = 0.9 + 0.15 * Math.sin(t * 5 + p.userData.phase);
+  // active：只有正在看的那台机器会动（'*' = 全部，只在加载时用来找出会动的零件）
+  return (t, active) => {
+    const on = (id) => active === '*' || active === id;
+    if (on('track')) {
+      A.track.coater.userData.spinner.rotation.y = t * 1.8;
+      A.track.developer.userData.spinner.rotation.y = t * 1.2;
+      A.track.robot.position.x = Math.sin(t * 0.6) * 2.2;
+      A.track.robot.userData.arm.rotation.y = Math.sin(t * 1.3) * 1.2;
     }
-    for (const sp of A.clean.spinners) sp.rotation.y = t * 14;
-    const bot = A.clean.robot.userData.bot;
-    bot.position.z = -0.6 + Math.sin(t * 0.7) * 0.9; bot.userData.arm.rotation.y = Math.sin(t * 1.4) * 1.5;
-    A.depo.robotArm.rotation.y = -t * 0.6;
-    for (const h of A.depo.heaters) h.material.emissiveIntensity = 0.7 + 0.3 * Math.sin(t * 2);
-    A.strip.glows.forEach((g, i) => { g.material.opacity = 0.28 + 0.2 * (0.5 + 0.5 * Math.sin(t * 3.2 + i)); });
-    A.metro.xy.position.x = Math.sin(t * 0.9) * 0.35; A.metro.xy.position.z = Math.cos(t * 0.6) * 0.25;
-    A.metro.beam.material.opacity = 0.35 + 0.3 * Math.sin(t * 9);
-    const I = A.implant;
-    I.beamMat.opacity = 0.6 + 0.2 * Math.sin(t * 7);
-    I.arc.scale.setScalar(0.85 + 0.25 * (0.5 + 0.5 * Math.sin(t * 11)));
-    const sw = Math.sin(t * 5);
-    I.sweep.rotation.y = sw * 0.5; I.par.position.z = -0.2 - sw * 0.3;
-    I.fanMat.opacity = 0.14 + 0.06 * Math.sin(t * 3);
-    I.platen.position.y = 1.3 + Math.sin(t * 0.9) * 0.22;
-    const M = A.cmp;
-    M.turn.rotation.y = t * 2.4; M.spin.rotation.y = t * 3.2;
-    M.swing.rotation.y = Math.sin(t * 0.8) * 0.13; M.cArm.rotation.y = cBase + Math.sin(t * 0.55) * 0.3;
-    M.disk.rotation.y = t * 4; M.dryer.rotation.y = t * 16;
-    for (const d of M.drops) {
-      const f = (t * 0.9 + d.userData.phase) % 1;
-      d.position.y = d.userData.top - (d.userData.top - d.userData.bottom) * f * f; d.visible = f < 0.96;
+    if (on('scanner')) {
+      const [sa, sb] = A.scanner.waferStage.userData.stages;
+      sa.position.x = -0.6 + Math.sin(t * 0.8) * 0.12; sa.position.z = 0.35 + Math.sin(t * 0.7) * 0.08;
+      sb.position.x = 0.95 + Math.sin(t * 1.1) * 0.1;
+      A.scanner.reticleStage.userData.reticle.position.x = -Math.sin(t * 0.8) * 0.25;
+      A.scanner.beam.material.opacity = 0.18 + 0.12 * Math.sin(t * 1.2);
     }
-    for (const r of M.rollers) r.rotation.x = t * 6;
-    factory.carts.forEach((c, i) => { c.position.x = wrap(cart0[i] + c.userData.speed * t, -34, 40); });
+    if (on('etch')) {
+      A.etch.robotArm.rotation.y = t * 0.3;
+      for (const p of A.etch.plasmas) {
+        p.material.opacity = 0.3 + 0.22 * (0.5 + 0.5 * Math.sin(t * 1.2 + p.userData.phase));
+        p.scale.y = 0.9 + 0.15 * Math.sin(t * 1.4 + p.userData.phase);
+      }
+    }
+    if (on('clean')) {
+      for (const sp of A.clean.spinners) sp.rotation.y = t * 1.6;
+      const bot = A.clean.robot.userData.bot;
+      bot.position.z = -0.6 + Math.sin(t * 0.7) * 0.9; bot.userData.arm.rotation.y = Math.sin(t * 1.4) * 1.5;
+    }
+    if (on('depo')) {
+      A.depo.robotArm.rotation.y = -t * 0.25;
+      for (const h of A.depo.heaters) h.material.emissiveIntensity = 0.7 + 0.3 * Math.sin(t * 2);
+    }
+    if (on('strip')) {
+      A.strip.glows.forEach((g, i) => { g.material.opacity = 0.28 + 0.2 * (0.5 + 0.5 * Math.sin(t * 3.2 + i)); });
+    }
+    if (on('metro')) {
+      A.metro.xy.position.x = Math.sin(t * 0.9) * 0.35; A.metro.xy.position.z = Math.cos(t * 0.6) * 0.25;
+      A.metro.beam.material.opacity = 0.35 + 0.3 * Math.sin(t * 1.2);
+    }
+    if (on('implant')) {
+      const I = A.implant;
+      I.beamMat.opacity = 0.6 + 0.2 * Math.sin(t * 1.2);
+      I.arc.scale.setScalar(0.85 + 0.25 * (0.5 + 0.5 * Math.sin(t * 1.5)));
+      const sw = Math.sin(t * 1.1);
+      I.sweep.rotation.y = sw * 0.5; I.par.position.z = -0.2 - sw * 0.3;
+      I.fanMat.opacity = 0.14 + 0.06 * Math.sin(t * 3);
+      I.platen.position.y = 1.3 + Math.sin(t * 0.9) * 0.22;
+    }
+    if (on('cmp')) {
+      const M = A.cmp;
+      M.turn.rotation.y = t * 0.6; M.spin.rotation.y = t * 0.8;
+      M.swing.rotation.y = Math.sin(t * 0.8) * 0.13; M.cArm.rotation.y = cBase + Math.sin(t * 0.55) * 0.3;
+      M.disk.rotation.y = t * 0.9; M.dryer.rotation.y = t * 1.6;
+      for (const d of M.drops) {
+        const f = (t * 0.9 + d.userData.phase) % 1;
+        d.position.y = d.userData.top - (d.userData.top - d.userData.bottom) * f * f; d.visible = f < 0.96;
+      }
+      for (const r of M.rollers) r.rotation.x = t * 1.2;
+    }
+    factory.carts.forEach((c, i) => { c.position.x = wrap(cart0[i] + c.userData.speed * t * 0.5, -34, 40); });
   };
 }
 
@@ -106,7 +126,7 @@ export function heroWafer(factory, group) {
       const a = place(state);
       if (a.follow) { a.follow.getWorldPosition(tmp); group.worldToLocal(tmp); hero.position.set(tmp.x, tmp.y + (a.followDy ?? 0.125), tmp.z); }
     }
-    hero.userData.ring.material.opacity = 0.45 + 0.3 * Math.sin(t * 4);
+    hero.userData.ring.material.opacity = 0.45 + 0.3 * Math.sin(t * 1.5);
   }
   return { show, tick, hero };
 }
