@@ -98,7 +98,7 @@ function tuneNear() {
 
 /* ---------- 城市底图：地面、主路、绿化带 ---------- */
 // 地面比小区地块深一档，小区一眼就能分出来
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(420, 300), new THREE.MeshStandardMaterial({ color: 0xd8d0c2, roughness: 1 }));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshStandardMaterial({ color: 0xd8d0c2, roughness: 1 }));
 ground.rotation.x = -Math.PI / 2; ground.position.z = 10; ground.receiveShadow = true;
 scene.add(ground);
 // 主路从西往东：设计 → 制造 → 封测；南北支路接设备园区和材料园区
@@ -354,7 +354,7 @@ card.addEventListener('click', (e) => {
   const a = b.dataset.a;
   if (a === 'next') advance(1); else if (a === 'prev') advance(-1);
   else if (a === 'book') setExpanded(true);
-  else if (a === 'fold') { card.classList.toggle('fold'); wantOffset(); }
+  else if (a === 'fold') { b.textContent = card.classList.toggle('fold') ? '+' : '–'; wantOffset(); }
   else if (a === 'say') { if (isSpeaking()) { setAuto(false); stopSpeak(); } else sayCard(); }
 });
 function cardText() {
@@ -388,7 +388,7 @@ function placeCard(dt) {
     card.style.transform = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px)`;
     x1 = cx > ax ? cx : cx + cw; y1 = cy + 58;
   }
-  lead.style.display = inside ? '' : 'none';
+  lead.style.display = inside && !(idx === 0 && beat === 0) ? '' : 'none'; // 总览讲的是整个小区，不指具体部件
   lead.style.opacity = fly ? 0 : 1;
   if (inside) {
     const bend = isMobile() ? `M${ax} ${ay}L${x1} ${y1}` : `M${ax} ${ay}L${ax + (x1 - ax) * 0.45} ${y1}L${x1} ${y1}`;
@@ -495,6 +495,7 @@ function enter(id, i, t, b = 0) {
   cur = id; idx = i; tour = t; beat = b;
   if (!same || !dots.length) setDots(station());
   card.classList.remove('fold');
+  if (isMobile()) mini.close();
   render(); frameNow(); runAuto();
 }
 // 自己逛：进某个小区的某一站
@@ -702,6 +703,7 @@ function declutter(now) {
   const placed = [];
   if (!card.hidden && !expanded) placed.push(card.getBoundingClientRect()); // 不压讲解牌
   if (cur) for (const x of dots) placed.push(x.el.getBoundingClientRect());
+  for (const el of [rail, $('#mini'), $('#zoomer'), $('#dnav')]) { const r = el?.getBoundingClientRect(); if (r?.width) placed.push(r); } // 不压固定按钮
   const hit = (r) => placed.some((q) => r.left < q.right + 4 && r.right > q.left - 4 && r.top < q.bottom + 3 && r.bottom > q.top - 3);
   for (const el of list) {
     if (el.style.display === 'none') continue;
@@ -710,6 +712,7 @@ function declutter(now) {
     const shift = el.classList.contains('alt') ? -26 : 0;
     const base = { left: r0.left, right: r0.right, top: r0.top - shift, bottom: r0.bottom - shift };
     const up = { left: base.left, right: base.right, top: base.top - 26, bottom: base.bottom - 26 };
+    if (cur && (base.left < 0 || base.right > innerWidth)) { el.classList.add('hide'); el.classList.remove('alt'); continue; } // 半截在屏幕外的不显示
     if (!placed.length || !hit(base)) { el.classList.remove('alt', 'hide'); placed.push(base); }
     else if (!hit(up)) { el.classList.add('alt'); el.classList.remove('hide'); placed.push(up); }
     else { el.classList.add('hide'); el.classList.remove('alt'); }
@@ -739,9 +742,15 @@ addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { cx 
 /* ---------- 循环 ---------- */
 const clock = new THREE.Clock();
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-let lastDraw = 0, wasMoving = false;
+let lastDraw = 0, wasMoving = false, lastRaf = 0, slow = 0;
 function loop(now) {
   requestAnimationFrame(loop);
+  // 显卡吃力时自动降清晰度，保证点得动、转得顺
+  const step = now - lastRaf; lastRaf = now;
+  if (fly || now - busy < 800) {
+    slow = step > 45 && step < 1500 ? slow + 1 : Math.max(0, slow - 1);
+    if (slow > 10 && renderer.getPixelRatio() > 0.8) { slow = 0; renderer.setPixelRatio(Math.max(0.8, renderer.getPixelRatio() * 0.75)); }
+  }
   const sliding = Math.abs(off.x - off.tx) + Math.abs(off.y - off.ty) > 0.5;
   // 飞行和拖动时满帧；只有机器在动时约 30 帧；全城静看时约 15 帧
   const gap = fly || sliding || now - busy < 1500 ? 0 : cur ? 30 : 62;

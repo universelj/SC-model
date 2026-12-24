@@ -3,7 +3,7 @@
   --red: #B22E29; --dark: #313131; --black: #101010; --gray: #E0E0E0; --bg: #ece7de;
   --font: "Microsoft YaHei", "微软雅黑", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
   --shadow: 0 6px 22px rgba(60, 45, 25, .13);
-  --pw: clamp(300px, 26vw, 380px); /* 电脑上讲解栏宽度（可拖动边线调整） */
+  --pw: clamp(350px, 27vw, 390px); /* 电脑上讲解栏宽度（可拖动边线调整） */
   --ph: 52vh;                       /* 手机上讲解栏高度 */
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -325,3 +325,4 @@ body:not(.in-district) .hint { display: none; }
 
 .c-foot .c-dots { flex: 1 0 auto; }
 .c-foot .primary { flex: 0 1 auto; min-width: 84px; max-width: 178px; overflow: hidden; text-overflow: ellipsis; }
+.p-link, .p-dist { white-space: nowrap; }

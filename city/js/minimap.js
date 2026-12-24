@@ -58,5 +58,5 @@ export function createMinimap(mini, { D, ORDER, ROADS, SHORT, isMobile, state, g
     const e = document.getElementById('eye'); if (!e) return;
     e.setAttribute('cx', mx(target.x)); e.setAttribute('cy', mz(target.z));
   }
-  return { render: renderMini, eye: updateEye };
+  return { render: renderMini, eye: updateEye, close: () => { userOpen = false; } }; // close：手机换站时收起，免得挡模型
 }
