@@ -7,6 +7,7 @@ import materials from './plus-materials.js';
 import packaging from './plus-packaging.js';
 import { GLOSSARY } from './glossary.js';
 import { QUIZ } from './quiz.js';
+import { FIGURES } from './figures.js';
 
 // PLUS[小区 id][站点 id] = { tech, invest, figures }
 export const PLUS = { design, fab, equip, materials, packaging };
@@ -14,7 +15,9 @@ export { GLOSSARY, QUIZ };
 
 // 取某一站的补充内容；没有就返回 null
 export function getPlus(districtId, stationId) {
-  return (PLUS[districtId] && PLUS[districtId][stationId]) || null;
+  const p = PLUS[districtId]?.[stationId], f = FIGURES[districtId]?.[stationId];
+  if (!p && !f) return null;
+  return f ? { ...p, figures: [...(p?.figures || []), ...f] } : p;
 }
 
 // 把一站的补充内容变成 [标题, 文字] 行，现有讲解栏能直接显示

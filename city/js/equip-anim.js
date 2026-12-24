@@ -1,0 +1,112 @@
+// 设备园区的动画：机器内部的运动，以及参观路线里那片“你的晶圆”。
+// 动作和 equipment.html（js/main.js）一致；这里全部写成时间 t 的函数，方便暂停和合并模型。
+import * as THREE from 'three';
+import { makeHeroWafer, RAIL } from '../../js/factory.js';
+
+export function machineUpdater(factory) {
+  const A = factory.anim;
+  const cBase = A.cmp.cArm.rotation.y;
+  const cart0 = factory.carts.map((c) => c.position.x);
+  const wrap = (x, a, b) => { const L = b - a; return a + ((((x - a) % L) + L) % L); };
+  return (t) => {
+    A.track.coater.userData.spinner.rotation.y = t * 18;
+    A.track.developer.userData.spinner.rotation.y = t * 6;
+    A.track.robot.position.x = Math.sin(t * 0.6) * 2.2;
+    A.track.robot.userData.arm.rotation.y = Math.sin(t * 1.3) * 1.2;
+    const [sa, sb] = A.scanner.waferStage.userData.stages;
+    sa.position.x = -0.6 + Math.sin(t * 2.2) * 0.12; sa.position.z = 0.35 + Math.sin(t * 0.7) * 0.08;
+    sb.position.x = 0.95 + Math.sin(t * 1.1) * 0.1;
+    A.scanner.reticleStage.userData.reticle.position.x = -Math.sin(t * 2.2) * 0.25;
+    A.scanner.beam.material.opacity = 0.18 + 0.12 * Math.sin(t * 8);
+    A.etch.robotArm.rotation.y = t * 0.8;
+    for (const p of A.etch.plasmas) {
+      p.material.opacity = 0.3 + 0.22 * (0.5 + 0.5 * Math.sin(t * 3 + p.userData.phase));
+      p.scale.y = 0.9 + 0.15 * Math.sin(t * 5 + p.userData.phase);
+    }
+    for (const sp of A.clean.spinners) sp.rotation.y = t * 14;
+    const bot = A.clean.robot.userData.bot;
+    bot.position.z = -0.6 + Math.sin(t * 0.7) * 0.9; bot.userData.arm.rotation.y = Math.sin(t * 1.4) * 1.5;
+    A.depo.robotArm.rotation.y = -t * 0.6;
+    for (const h of A.depo.heaters) h.material.emissiveIntensity = 0.7 + 0.3 * Math.sin(t * 2);
+    A.strip.glows.forEach((g, i) => { g.material.opacity = 0.28 + 0.2 * (0.5 + 0.5 * Math.sin(t * 3.2 + i)); });
+    A.metro.xy.position.x = Math.sin(t * 0.9) * 0.35; A.metro.xy.position.z = Math.cos(t * 0.6) * 0.25;
+    A.metro.beam.material.opacity = 0.35 + 0.3 * Math.sin(t * 9);
+    const I = A.implant;
+    I.beamMat.opacity = 0.6 + 0.2 * Math.sin(t * 7);
+    I.arc.scale.setScalar(0.85 + 0.25 * (0.5 + 0.5 * Math.sin(t * 11)));
+    const sw = Math.sin(t * 5);
+    I.sweep.rotation.y = sw * 0.5; I.par.position.z = -0.2 - sw * 0.3;
+    I.fanMat.opacity = 0.14 + 0.06 * Math.sin(t * 3);
+    I.platen.position.y = 1.3 + Math.sin(t * 0.9) * 0.22;
+    const M = A.cmp;
+    M.turn.rotation.y = t * 2.4; M.spin.rotation.y = t * 3.2;
+    M.swing.rotation.y = Math.sin(t * 0.8) * 0.13; M.cArm.rotation.y = cBase + Math.sin(t * 0.55) * 0.3;
+    M.disk.rotation.y = t * 4; M.dryer.rotation.y = t * 16;
+    for (const d of M.drops) {
+      const f = (t * 0.9 + d.userData.phase) % 1;
+      d.position.y = d.userData.top - (d.userData.top - d.userData.bottom) * f * f; d.visible = f < 0.96;
+    }
+    for (const r of M.rollers) r.rotation.x = t * 6;
+    factory.carts.forEach((c, i) => { c.position.x = wrap(cart0[i] + c.userData.speed * t, -34, 40); });
+  };
+}
+
+/* ---------- 你的晶圆：参观时跟着走 ---------- */
+const COL = { si: '#9b9ea3', film: '#7f93a6', resist: '#d9b77e', exposed: '#f1dfb8', metal: '#c07a4a' };
+function waferTexture(base, lines) {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d'); g.fillStyle = base; g.fillRect(0, 0, 256, 256);
+  if (lines) {
+    g.fillStyle = lines;
+    for (let x = 0; x < 256; x += 32) for (let y = 0; y < 256; y += 32) for (let k = 0; k < 4; k++) g.fillRect(x + 5 + k * 6, y + 5, 3, 22);
+    g.strokeStyle = 'rgba(0,0,0,.14)';
+    for (let x = 0; x <= 256; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 256); g.moveTo(0, x); g.lineTo(256, x); g.stroke(); }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const LOOK = {
+  bare: [COL.si], clean: ['#b4b8bd'], film: [COL.film], resist: [COL.resist], exposed: [COL.resist, COL.exposed], developed: [COL.resist, COL.film],
+  etched: [COL.resist, COL.si], stripped: [COL.film, COL.si], implant: [COL.film, '#8c6fa8'], fill: [COL.metal], cmp: [COL.film, COL.metal], inspect: [COL.film, COL.metal],
+};
+// 参观步骤 → factory.js 里晶圆的停靠点
+const ANCHOR = { bare: 'start', clean: 'clean', film: 'film', resist: 'coat', exposed: 'expose', developed: 'develop', etched: 'etch', stripped: 'strip', inspect: 'inspect', fill: 'film' };
+
+export function heroWafer(factory, group) {
+  const hero = makeHeroWafer(); hero.visible = false; hero.userData.dynamic = true; hero.scale.setScalar(1.3);
+  group.add(hero);
+  const tex = {}, A = factory.anchors;
+  const portOf = (id) => factory.stations[id].group.position.clone().add(new THREE.Vector3(-3, 1.35, 4.4)); // 换算到小区坐标
+  const place = (st) => (ANCHOR[st] ? A[ANCHOR[st]] : { pos: portOf(st) });
+  let state = null, move = null; const tmp = new THREE.Vector3();
+  const Y = RAIL.y - 0.55, Z = 2.1;
+  function show(st, animate) {
+    if (!st || !LOOK[st]) { hero.visible = false; state = null; move = null; return; }
+    if (state === st && hero.visible) return;
+    const a = place(st), from = hero.visible ? hero.position.clone() : null;
+    state = st; hero.visible = true;
+    tex[st] ||= waferTexture(...LOOK[st]);
+    hero.userData.topMat.map = tex[st]; hero.userData.topMat.needsUpdate = true;
+    if (!from || !animate) { hero.position.copy(a.pos); move = null; return; }
+    const entry = a.approach ? a.approach.map((p) => p.clone()) : [];
+    const pts = [from, new THREE.Vector3(from.x, from.y, Z), new THREE.Vector3(from.x, Y, Z), new THREE.Vector3(a.pos.x, Y, Z), new THREE.Vector3(entry[0]?.x ?? a.pos.x, entry[0]?.y ?? a.pos.y, Z), ...entry, a.pos.clone()];
+    const lens = pts.slice(1).map((p, i) => p.distanceTo(pts[i]));
+    move = { pts, lens, total: lens.reduce((x, y) => x + y, 0), start: performance.now(), dur: 2600 };
+  }
+  function tick(t) {
+    if (!hero.visible) return;
+    if (move) {
+      const k = Math.min(1, (performance.now() - move.start) / move.dur);
+      let d = move.total * (k < 0.5 ? 2 * k * k : 1 - ((-2 * k + 2) ** 2) / 2);
+      for (let i = 0; i < move.lens.length; i++) {
+        if (d <= move.lens[i] || i === move.lens.length - 1) { hero.position.lerpVectors(move.pts[i], move.pts[i + 1], Math.min(1, d / (move.lens[i] || 1))); break; }
+        d -= move.lens[i];
+      }
+      if (k >= 1) move = null;
+    } else {
+      const a = place(state);
+      if (a.follow) { a.follow.getWorldPosition(tmp); group.worldToLocal(tmp); hero.position.set(tmp.x, tmp.y + (a.followDy ?? 0.125), tmp.z); }
+    }
+    hero.userData.ring.material.opacity = 0.45 + 0.3 * Math.sin(t * 4);
+  }
+  return { show, tick, hero };
+}

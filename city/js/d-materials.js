@@ -22,6 +22,8 @@ export function build() {
     rows: [...OVERVIEW.facts, ['投资视角', OVERVIEW.invest]],
     focus: [0, 0, 2], dist: 64, dir: [0, 1, 0.75],
   }];
+  const loc = (v, y) => [v.x * S, y, v.z * S];
+  for (const st of d.stations) if (st.pos) Object.assign(st, { front: st.pos.clone().multiplyScalar(-1).setY(0).normalize(), yard: loc(st.pos, 2.4), show: loc(st.pos.clone().multiplyScalar(1 - 4.6 / st.pos.length()), 1.5), mid: loc(st.pos.clone().lerp(st.port, 0.62), st.pipe ? 2.6 : 0.8), door: loc(st.port, st.pipe ? 2.6 : 1) });
   for (const m of MATERIALS) {
     const st = d.stations.find((s) => s.id === m.id);
     if (!st) continue;
@@ -30,7 +32,7 @@ export function build() {
     stations.push({
       id: m.id, no: m.no, name: m.name, tag: m.tag, lead: m.oneLine,
       rows: [['是什么', m.what], ['主要品种', m.kinds], ['送到哪', m.feeds], ['市场规模', m.market], ['国产化', m.local], ['全球龙头', m.leaders], ['国内代表', m.china], ['机会', m.upside], ['风险', m.risk], ['本类出处', (m.sources || []).join('；')]].filter((r) => r[1]),
-      focus: [f.x, 1, f.z], dist: 20, dir: [dir.x, Math.max(dir.y, 0.55), dir.z],
+      front: [st.front.x + st.front.z * 0.35, 0.62, st.front.z - st.front.x * 0.35], at: { yard: st.yard, show: st.show, road: st.mid, door: st.door }, focus: [f.x, 1, f.z], dist: 20, dir: [dir.x, Math.max(dir.y, 0.55), dir.z],
     });
   }
   d.pickables.forEach((o) => { if (o.userData.stationId) o.userData.cityStation = o.userData.stationId; });

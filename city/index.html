@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>半导体城 · 整城 3D 地图</title>
-<meta name="description" content="把半导体产业链做成一座 3D 城市：设计、制造、设备、材料、封测五个小区在同一张地图里，细到产品线。">
+<meta name="description" content="把半导体产业链做成一座 3D 城市：设计、制造、设备、材料、封测跟着一颗芯片，从画图纸一路参观到出厂。">
 <link rel="stylesheet" href="city.css">
 <script type="importmap">
 {
@@ -20,25 +20,30 @@
 
 <!-- 顶部：品牌 + 五个小区导航，一点就飞过去 -->
 <header class="top">
-  <div class="brand"><span class="dot"></span><span class="title">半导体城</span></div>
+  <button class="brand" aria-label="回到全城"><span class="dot"></span><span class="title">半导体城</span></button>
   <nav class="dnav" id="dnav" aria-label="小区导航"></nav>
 </header>
 
 <!-- 小地图：模型区左上角，标出现在在哪，点哪去哪 -->
 <div class="mini" id="mini" aria-label="小地图"></div>
 
-<!-- 分屏讲解栏：电脑在左边约三分之一，手机在下半屏 -->
+<!-- 讲解牌：浮在模型旁边，用引线指着正在讲的部件；手机上贴在底部 -->
+<svg class="lead" id="lead" aria-hidden="true"><path/><circle r="5"/></svg>
+<section class="call" id="call" aria-live="polite" hidden></section>
+<!-- 底部导轨：全城入口 / 本小区站点 / 参观进度 -->
+<nav class="rail" id="rail" aria-label="参观导轨"></nav>
+
+<!-- 资料册：厂商、数字、投资视角的长文，点“资料册”才打开；电脑在左边，手机在下半屏 -->
 <aside class="panel" id="panel" aria-live="polite">
   <div class="p-head">
     <div class="p-crumb"><span class="tierchip" id="pTier"></span><span class="p-dist" id="pDistrict"></span>
-      <span class="p-links"><button class="p-link" id="pList">站点</button><button class="p-link" id="pGloss">名词表</button><button class="p-link" id="pClose">收起</button></span>
+      <span class="p-links"><button class="p-link" id="pList">站点</button><button class="p-link" id="pGloss">名词表</button><button class="p-link" id="pClose">合上资料册</button></span>
     </div>
     <div class="p-title"><span class="no" id="pNo"></span><h2 id="pName"></h2></div>
     <div class="progress"><i id="pBar"></i></div>
     <div class="p-ctrl">
       <button class="pc" id="pPrev">‹ 上一站</button>
       <button class="pc speak" id="pSpeak" hidden>▶ 朗读</button>
-      <button class="pc autoread" id="pAuto" hidden aria-pressed="false">自动读</button>
       <button class="pc primary" id="pNext">下一站 ›</button>
     </div>
   </div>
@@ -60,15 +65,6 @@
     <div class="glist" id="glossList"></div>
   </div>
 </div>
-
-<!-- 收起时：底部一小条 -->
-<footer class="dock" id="dock">
-  <button class="round" id="prev" aria-label="上一站">‹</button>
-  <div class="card" id="card" role="button" tabindex="0"></div>
-  <button class="round speak" id="speak" aria-label="朗读" hidden>▶</button>
-  <button class="round primary" id="next" aria-label="下一站">›</button>
-  <button class="expand" id="expand" hidden>展开讲解</button>
-</footer>
 
 <nav class="menu" id="menu" hidden></nav>
 <div class="hint" id="hint">按住拖动 = 平移 · 右键拖动 = 转向 · 滚轮 = 缩放 · 点建筑或名牌进去看</div>

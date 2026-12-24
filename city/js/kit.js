@@ -119,3 +119,18 @@ export function tagAll(obj, station) {
   obj.traverse((o) => { if (o.isMesh) o.userData.cityStation = station; });
   return obj;
 }
+// 穿洁净服的人：给参观者一个大小参照（s = 1 时约 1.72 米高）
+export function person(x, z, s = 1, rot = 0, y = 0) {
+  const g = new THREE.Group();
+  g.add(cyl(0.17, 0.24, 1.12, C.white, 0, 0.28, 0, { seg: 12 }));
+  for (const k of [-1, 1]) {
+    g.add(cyl(0.08, 0.09, 0.3, C.wallDark, k * 0.1, 0, 0, { seg: 8, cast: false }));
+    const arm = cyl(0.05, 0.06, 0.62, C.white, k * 0.25, 0.72, 0.06, { seg: 8, cast: false });
+    arm.rotation.x = -0.35; g.add(arm);
+  }
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.155, 14, 10), mat(C.white));
+  head.position.y = 1.56; head.castShadow = true; g.add(head);
+  g.add(box(0.2, 0.07, 0.06, C.dark, 0, 1.55, 0.125, { cast: false }));
+  g.position.set(x, y, z); g.rotation.y = rot; g.scale.setScalar(s);
+  return g;
+}

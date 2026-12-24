@@ -568,7 +568,7 @@ export function createMaterialsDistrict(opts = {}) {
     const out = new THREE.Vector3(x, 0, z).normalize();
     const rot = out.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.6);
     const target = new THREE.Vector3(x, 1.5, z).lerp(new THREE.Vector3(port.x, 1.5, port.z), 0.28);
-    stations.push({ id: L.id, no: noOf(L.id), name: nameOf(L.id), target, view: rot.multiplyScalar(17).add(new THREE.Vector3(0, 13, 0)) });
+    stations.push({ pos: new THREE.Vector3(x, 0, z), port: port.clone(), pipe: L.kind === 'pipe', id: L.id, no: noOf(L.id), name: nameOf(L.id), target, view: rot.multiplyScalar(17).add(new THREE.Vector3(0, 13, 0)) });
   }
   stations.unshift({ id: 'overview', no: '00', name: '材料小区总览', target: new THREE.Vector3(0, 0, 3), view: new THREE.Vector3(0, 60, 62) });
 

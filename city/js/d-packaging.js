@@ -3,7 +3,7 @@
 // 页面上出现的数字都在下面 SOURCES 里有出处。
 import * as THREE from 'three';
 import '../../districts/packaging/data/stations.js';
-import { C, box, cyl, mat, textPlane, tagAll, tree } from './kit.js';
+import { C, box, cyl, mat, textPlane, tagAll, tree, person } from './kit.js';
 
 export const info = {
   id: 'packaging', tier: '下游', name: '封装测试小区', tagline: '出厂前的最后一站',
@@ -236,7 +236,7 @@ export function build() {
   const sign = textPlane('传统封装产线：晶圆进 → 芯片出', 16, 1.2, { bg: '#ffffff', color: '#8a7354' });
   sign.position.set(0, 2.3, -6.35); hall.add(sign);
   const lineIds = [['incoming', 'prober'], ['thinning', 'grinder'], ['dicing', 'dicer'], ['attach', 'attacher'], ['bonding', 'bonder'], ['molding', 'molder'], ['final-test', 'tester']];
-  const P = {};
+  const P = {}, BASE = {};
   lineIds.forEach(([id, kind], i) => {
     const x = -21 + i * 7;
     const { g, anim } = machine(kind);
@@ -244,11 +244,12 @@ export function build() {
     tagAll(g, id); hall.add(g); anims.push(anim);
     const n = textPlane(String(i + 1).padStart(2, '0') + ' ' + S[id].name.replace('来料晶圆 · ', '').replace(' 成品测试', ''), 5, 0.75, { color: '#313131', size: 0.55 });
     n.rotation.x = -Math.PI / 2; n.position.set(x, 0.1, 4.6); hall.add(n);
-    P[id] = [x - 4, 1.4, -13.7];
+    P[id] = [x - 4, 1.4, -13.7]; BASE[id] = [x - 4, 0.24, -13.7];
+    if (i % 2 === 0) hall.add(person(x + 2.7, 0.6, 1, 2.6, 0.08));
   });
   // 出货楼（东北角）
   const ship = machine('shipping'); ship.g.position.set(28, 0.16, -13); tagAll(ship.g, 'shipping'); add(ship.g); anims.push(ship.anim);
-  P.shipping = [28, 1.6, -11];
+  P.shipping = [28, 1.6, -11]; BASE.shipping = [28, 0.16, -13];
 
   // 南边：先进封装展区，一座展台一种产品线
   const adv = [['fc', '倒装 FC'], ['wlp', '晶圆级 / 扇出'], ['cowos', '2.5D · CoWoS'], ['hbm', '3D 堆叠 · HBM'], ['sip', '系统级 SiP']];
@@ -266,7 +267,7 @@ export function build() {
     const h = hero(id); h.g.position.y = 0.68; st.add(h.g);
     if (h.float) floats.push(h);
     tagAll(st, id);
-    P[id] = [x, 2.2, z];
+    P[id] = [x, 2.2, z]; BASE[id] = [x, 0.84, z];
   });
   const advSign = textPlane('先进封装展区：一座展台一种产品线', 18, 1.3, { color: '#8a7354', size: 0.55 });
   advSign.rotation.x = -Math.PI / 2; advSign.position.set(0, 0.22, 5.4); add(advSign);
@@ -294,7 +295,7 @@ export function build() {
     stations.push({
       id, no: String(i + 1).padStart(2, '0'), name: s.name, tag: isAdv ? '先进封装 · 产品线' : id === 'shipping' ? '出厂' : '传统封装产线',
       lead: s.oneLine, rows: rowsOf(s),
-      focus: p, dist: isAdv ? 14 : id === 'shipping' ? 16 : 10, dir: isAdv ? [0.3, 0.6, -1] : [0.2, 0.75, 1],
+      base: BASE[id], focus: p, dist: isAdv ? 14 : id === 'shipping' ? 16 : 10, dir: isAdv ? [0.3, 0.6, -1] : [0.2, 0.75, 1],
     });
   });
   function update(t) {

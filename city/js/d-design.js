@@ -122,12 +122,12 @@ export function build() {
     const rows = [...(B.analogy ? [['打个比方', B.analogy]] : []), ...(B.rows || [])];
     stations.push({
       id, no: B.no, name: B.short || B.title, tag: B.tag, lead: B.lead, rows,
-      focus: [L.x - 1, Math.min(L.h, 6) * 0.45, L.z - 1.5], dist: Math.max(14, L.h * 1.7 + L.w), dir: [0.25, 0.75, 1],
+      focus: [L.x - 1, Math.min(L.h, 6) * 0.45, L.z - 1.5], base: [L.x - 1, 0.28, L.z - 1.5], dist: Math.max(14, L.h * 1.7 + L.w), dir: [0.25, 0.75, 1],
     });
   }
   LINE_STATIONS.forEach((s, i) => {
     const p = pos[s.focus];
-    stations.push({ ...s, no: String(7 + i).padStart(2, '0'), focus: [p[0] + (s.id === 'digital' ? 6 : s.id === 'analogline' ? 9 : 0), 1.6, p[2]], dist: s.id === 'memchip' ? 16 : 26, dir: [0, 0.75, 1] });
+    stations.push({ ...s, at: pos, no: String(7 + i).padStart(2, '0'), focus: [p[0] + (s.id === 'digital' ? 6 : s.id === 'analogline' ? 9 : 0), 1.6, p[2]], dist: s.id === 'memchip' ? 16 : 26, dir: [0, 0.75, 1] });
   });
   // 大门讲解只说了园区里的 6 站，补一句后面还有品类街
   const gateRows = stations[0].rows.map(([k, v]) => (k === '怎么逛' ? [k, `${v} 走完这 6 站，南边还有一条“芯片品类街”（07–09 站），按产品线看 CPU、GPU、存储、模拟、功率、射频等各类芯片。`] : [k, v]));

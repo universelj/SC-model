@@ -7,6 +7,9 @@
 
 - `index.js`：总入口，导出 `PLUS`、`getPlus()`、`plusRows()`、`GLOSSARY`、`QUIZ`
 - `plus-<小区>.js`：每个小区一份，小区 id 和 `city/js/d-*.js` 里的 `info.id` 一致（design / fab / equip / materials / packaging）
+- `figures.js`：补充的关键数字，由 `index.js` 并进 `getPlus()`
+- `beats.js`：每站的“看点”，字段说明在文件开头
+- `tour-data.js`：参观路线的章节和 29 步，字段说明在文件开头
 - `glossary.js`：名词表
 - `quiz.js`：小测验
 
