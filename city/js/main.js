@@ -61,9 +61,32 @@ fill.position.set(-60, 40, -40);
 scene.add(fill);
 
 const camera = new THREE.PerspectiveCamera(isMobile() ? 50 : 40, 1, 0.3, 1000);
+// 操作像看地图：按住左键（或单指）拖动 = 平移；右键（或双指）= 转向；滚轮（或双指捏合）= 缩放，朝鼠标所指的地方放大
 const controls = GL ? new OrbitControls(camera, renderer.domElement) : null;
-if (controls) Object.assign(controls, { enableDamping: true, dampingFactor: 0.09, rotateSpeed: 0.6, zoomSpeed: 0.9, minDistance: 4, maxDistance: 420, maxPolarAngle: Math.PI * 0.46, screenSpacePanning: true });
+if (controls) {
+  Object.assign(controls, {
+    enableDamping: true, dampingFactor: 0.12, rotateSpeed: 0.5, zoomSpeed: 1.1, panSpeed: 1,
+    minDistance: 4, maxDistance: 380, maxPolarAngle: Math.PI * 0.46, screenSpacePanning: false, zoomToCursor: true,
+  });
+  controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+  controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+}
 const target = controls ? controls.target : new THREE.Vector3();
+// 平移范围：镜头看的点不跑出城外
+const BOUND = { x0: -135, x1: 135, z0: -85, z1: 105 };
+const _off = new THREE.Vector3();
+function clampTarget() {
+  const x = THREE.MathUtils.clamp(target.x, BOUND.x0, BOUND.x1), z = THREE.MathUtils.clamp(target.z, BOUND.z0, BOUND.z1);
+  const y = THREE.MathUtils.clamp(target.y, 0, 12);
+  _off.set(x - target.x, y - target.y, z - target.z);
+  if (_off.lengthSq() > 1e-8) { target.add(_off); camera.position.add(_off); }
+}
+// 近裁剪面跟着镜头远近调：拉远看时地面不再一闪一闪（深度精度不够引起的“打架”）
+function tuneNear() {
+  const d = camera.position.distanceTo(target);
+  const n = THREE.MathUtils.clamp(d * 0.02, 0.3, 4);
+  if (Math.abs(n - camera.near) > 0.05) { camera.near = n; camera.updateProjectionMatrix(); }
+}
 
 /* ---------- 城市底图：地面、主路、绿化带 ---------- */
 // 地面比小区地块深一档，小区一眼就能分出来
@@ -136,7 +159,7 @@ for (const mod of MODS) {
     return { ...s, no: s.no || String(i).padStart(2, '0'), index: i, world: f, dir };
   });
   // 小区名牌：小一号，放在小区边缘（不压建筑）
-  let signEl = null, signObj = null, pills = [];
+  let signEl = null, signObj = null, pills = [], marks = [];
   if (GL) {
     signEl = document.createElement('div');
     signEl.className = 'dsign';
@@ -158,10 +181,23 @@ for (const mod of MODS) {
       o.position.copy(s.world).add(new THREE.Vector3(0, 1.8, 0));
       o.visible = false;
       scene.add(o);
-      return { o, d };
+      return { o, d, si: s.index };
     }).filter(Boolean);
+    // 不是讲解站、但值得标出来的地方（比如设备园区入口的晶圆盒仓库）
+    marks = (res.marks || []).map((m) => {
+      const d = document.createElement('div');
+      d.className = 'pill mark';
+      d.textContent = m.text;
+      d.addEventListener('pointerdown', (e) => e.stopPropagation());
+      d.addEventListener('click', (e) => { e.stopPropagation(); go(info.id, m.station ? Math.max(0, stations.findIndex((x) => x.id === m.station)) : 0); });
+      const o = new CSS2DObject(d);
+      o.position.copy(new THREE.Vector3(...m.pos).applyMatrix4(g.matrixWorld));
+      o.visible = false;
+      scene.add(o);
+      return { o, d };
+    });
   }
-  D[info.id] = { info, group: g, stations, update: res.update, setActive: res.setActive, sources: res.sources || [], signEl, signObj, pills };
+  D[info.id] = { info, group: g, stations, update: res.update, setActive: res.setActive, sources: res.sources || [], signEl, signObj, pills, marks };
 }
 const ORDER = ['design', 'fab', 'equip', 'materials', 'packaging'].filter((id) => D[id]);
 
@@ -440,7 +476,8 @@ function render() {
   for (const id of ORDER) {
     const d = D[id];
     if (d.signEl) { d.signEl.classList.toggle('dim', !!cur && cur !== id); d.signObj.visible = !cur || cur !== id; }
-    d.pills.forEach((p, i) => { p.o.visible = cur === id; p.d.classList.toggle('on', cur === id && idx === i + 1); });
+    d.pills.forEach((p) => { p.o.visible = cur === id; p.d.classList.toggle('on', cur === id && idx === p.si); });
+    d.marks.forEach((m) => { m.o.visible = cur === id; });
     if (d.setActive) try { d.setActive(cur === id ? d.stations[idx]?.id : null); } catch (e) { /* 忽略 */ }
   }
   if (!cur) {
@@ -552,6 +589,8 @@ if (GL) {
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
   let down = null;
   renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; fly = null; });
+  renderer.domElement.addEventListener('wheel', () => { fly = null; }, { passive: true });
+  renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
   renderer.domElement.addEventListener('pointerup', (e) => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
     const r = renderer.domElement.getBoundingClientRect();
@@ -565,6 +604,93 @@ if (GL) {
     const s = D[did].stations.find((x) => x.id === sid);
     if (s) go(did, s.index);
   });
+}
+
+/* ---------- 右下角视角按钮：放大、缩小、左右转、回到本站视角 ---------- */
+const UP = new THREE.Vector3(0, 1, 0);
+function zoomBy(f) {
+  if (!GL) return;
+  const off = camera.position.clone().sub(target);
+  const len = THREE.MathUtils.clamp(off.length() * f, controls.minDistance, controls.maxDistance);
+  flyTo(target.clone().add(off.setLength(len)), target.clone(), 0.35);
+}
+function orbitBy(a) {
+  if (!GL) return;
+  fly = { orbit: true, off0: camera.position.clone().sub(target), a, t: target.clone(), start: performance.now(), dur: 450 };
+}
+function homeView() {
+  if (!GL) return;
+  if (cur) { const s = D[cur].stations[idx]; flyTo(stationView(s), s.world, 0.7); }
+  else { const v = CITY_VIEW(); flyTo(v.pos, v.target, 0.8); }
+}
+$('#zIn').addEventListener('click', () => zoomBy(0.7));
+$('#zOut').addEventListener('click', () => zoomBy(1 / 0.7));
+$('#zL').addEventListener('click', () => orbitBy(-Math.PI / 6));
+$('#zR').addEventListener('click', () => orbitBy(Math.PI / 6));
+$('#zHome').addEventListener('click', homeView);
+addEventListener('keydown', (e) => {
+  if (e.target.closest?.('input,textarea')) return;
+  if (e.key === '+' || e.key === '=') zoomBy(0.7);
+  else if (e.key === '-' || e.key === '_') zoomBy(1 / 0.7);
+});
+
+/* ---------- 讲解栏宽度：拖动右边的分隔线调整，双击恢复默认 ---------- */
+{
+  const handle = $('#pResize'), root = document.documentElement;
+  const clampW = (w) => Math.round(Math.max(260, Math.min(w, Math.min(560, innerWidth * 0.5))));
+  const saved = +localStorage.getItem('sc-pw');
+  if (saved) root.style.setProperty('--pw', clampW(saved) + 'px');
+  let dragging = false, raf = 0, lastX = 0;
+  handle.addEventListener('pointerdown', (e) => {
+    if (isMobile()) return;
+    dragging = true; lastX = e.clientX;
+    handle.setPointerCapture?.(e.pointerId);
+    handle.classList.add('drag'); document.body.classList.add('resizing');
+    e.preventDefault();
+  });
+  handle.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    lastX = e.clientX;
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; root.style.setProperty('--pw', clampW(lastX) + 'px'); resize(); });
+  });
+  const end = () => {
+    if (!dragging) return;
+    dragging = false;
+    handle.classList.remove('drag'); document.body.classList.remove('resizing');
+    localStorage.setItem('sc-pw', String(clampW(lastX)));
+  };
+  handle.addEventListener('pointerup', end);
+  handle.addEventListener('pointercancel', end);
+  handle.addEventListener('dblclick', () => { root.style.removeProperty('--pw'); localStorage.removeItem('sc-pw'); resize(); });
+}
+
+/* ---------- 名牌防重叠：重叠时先试着往上挪一格，还挤就暂时藏起来（当前站永远显示） ---------- */
+let declT = 0;
+function declutter(now) {
+  if (!GL || now - declT < 140) return;
+  declT = now;
+  const list = [];
+  if (cur) {
+    const d = D[cur];
+    const act = d.pills.find((p) => p.si === idx);
+    if (act) list.push(act.d);
+    for (const p of d.pills) if (p !== act) list.push(p.d);
+    for (const m of d.marks) list.push(m.d);
+  }
+  for (const id of ORDER) if (D[id].signEl && D[id].signObj.visible) list.push(D[id].signEl);
+  const placed = [];
+  const hit = (r) => placed.some((q) => r.left < q.right + 4 && r.right > q.left - 4 && r.top < q.bottom + 3 && r.bottom > q.top - 3);
+  for (const el of list) {
+    if (el.style.display === 'none') continue;
+    const r0 = el.getBoundingClientRect();
+    if (!r0.width) continue;
+    const shift = el.classList.contains('alt') ? -26 : 0;
+    const base = { left: r0.left, right: r0.right, top: r0.top - shift, bottom: r0.bottom - shift };
+    const up = { left: base.left, right: base.right, top: base.top - 26, bottom: base.bottom - 26 };
+    if (!placed.length || !hit(base)) { el.classList.remove('alt', 'hide'); placed.push(base); }
+    else if (!hit(up)) { el.classList.add('alt'); el.classList.remove('hide'); placed.push(up); }
+    else { el.classList.add('hide'); el.classList.remove('alt'); }
+  }
 }
 
 /* ---------- 尺寸：分屏时把模型画在讲解栏旁边，谁也不挡谁 ---------- */
@@ -595,11 +721,18 @@ function loop(now) {
   const t = clock.getElapsedTime();
   if (fly) {
     const k = Math.min(1, (performance.now() - fly.start) / fly.dur), e = ease(k);
-    camera.position.lerpVectors(fly.p0, fly.p1, e);
-    target.lerpVectors(fly.t0, fly.t1, e);
+    if (fly.orbit) {
+      target.copy(fly.t);
+      camera.position.copy(fly.t).add(fly.off0.clone().applyAxisAngle(UP, fly.a * e));
+    } else {
+      camera.position.lerpVectors(fly.p0, fly.p1, e);
+      target.lerpVectors(fly.t0, fly.t1, e);
+    }
     if (k >= 1) fly = null;
   }
   controls.update();
+  if (!fly) clampTarget();
+  tuneNear();
   for (const id of ORDER) {
     const d = D[id];
     if (!d.update) continue;
@@ -608,6 +741,7 @@ function loop(now) {
   renderer.render(scene, camera);
   labels.render(scene, camera);
   updateEye(now || 0);
+  declutter(now || 0);
   requestAnimationFrame(loop);
 }
 
@@ -623,5 +757,6 @@ if (hd && D[hd]) {
   go(null);
 }
 $('#loading').remove();
-setTimeout(() => $('#hint')?.classList.add('gone'), 7000);
+if (isMobile() || window.matchMedia?.('(pointer: coarse)')?.matches) $('#hint').textContent = '单指拖动 = 平移 · 双指 = 转向和缩放 · 点建筑或名牌进去看';
+setTimeout(() => $('#hint')?.classList.add('gone'), 8000);
 if (GL) requestAnimationFrame(loop);

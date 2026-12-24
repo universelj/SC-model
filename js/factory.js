@@ -142,7 +142,7 @@ function contactShadow(group) {
   const size = b.getSize(new THREE.Vector3()), ctr = b.getCenter(new THREE.Vector3());
   const m = new THREE.Mesh(new THREE.PlaneGeometry(size.x * 1.25, size.z * 1.25), new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, depthWrite: false }));
   m.rotation.x = -Math.PI / 2;
-  m.position.set(ctr.x, 0.008, ctr.z);
+  m.position.set(ctr.x, 0.03, ctr.z);
   return m;
 }
 
@@ -188,12 +188,12 @@ function buildHall(scene) {
   // 参观通道：浅色地面 + 金色边线
   const walk = new THREE.Mesh(new THREE.PlaneGeometry(W, 3.2), new THREE.MeshStandardMaterial({ color: 0xf6f2ea, roughness: 0.8 }));
   walk.rotation.x = -Math.PI / 2;
-  walk.position.set(cx, 0.004, 2.0);
+  walk.position.set(cx, 0.016, 2.0); // 各层地面错开几厘米，远看不打架（不闪）
   scene.add(walk);
   for (const z of [0.38, 3.6]) {
     const line = new THREE.Mesh(new THREE.PlaneGeometry(W, 0.06), new THREE.MeshBasicMaterial({ color: COLORS.tan }));
     line.rotation.x = -Math.PI / 2;
-    line.position.set(cx, 0.006, z);
+    line.position.set(cx, 0.022, z);
     scene.add(line);
   }
   // 通道边的玻璃护栏
@@ -235,7 +235,7 @@ function buildBay(scene, x0, x1, num, title, zoneColor) {
   const cx = (x0 + x1) / 2;
   const pad = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 - 0.3, 8.6), new THREE.MeshStandardMaterial({ color: zoneColor || 0xeeeae3, roughness: 0.85, transparent: true, opacity: 0.55 }));
   pad.rotation.x = -Math.PI / 2;
-  pad.position.set(cx, 0.003, -4.7);
+  pad.position.set(cx, 0.008, -4.7);
   scene.add(pad);
   for (const x of [x0, x1]) {
     scene.add(box(0.03, 2.4, 3.2, M.glass, x, 1.25, -7.3));
@@ -254,7 +254,7 @@ function buildBay(scene, x0, x1, num, title, zoneColor) {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }));
-  sign.position.set(cx, 4.2, HALL.back + 0.12);
+  sign.position.set(cx, 4.2, HALL.back + 0.17);
   scene.add(sign);
 }
 
@@ -1456,7 +1456,7 @@ export function buildFactory(scene, { machines, onPickMachine, onPickPart }) {
 
   // 黄光区的墙面也染成琥珀色
   const amberWall = new THREE.Mesh(new THREE.PlaneGeometry(20.5, HALL.ceil - 0.4), new THREE.MeshBasicMaterial({ color: 0xf3d79a, transparent: true, opacity: 0.55, depthWrite: false }));
-  amberWall.position.set(-5.75, HALL.ceil / 2 + 0.1, HALL.back + 0.13);
+  amberWall.position.set(-5.75, HALL.ceil / 2 + 0.1, HALL.back + 0.16);
   scene.add(amberWall);
   const zl = makeLabel('黄光区', 'label3d zone');
   zl.position.set(-5.5, 4.95, HALL.back + 0.3);

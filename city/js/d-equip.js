@@ -16,7 +16,8 @@ export function build() {
   const group = new THREE.Group();
   const inner = new THREE.Group();
   // 车间原点：x -36..42、z -9.4..4.5，中心约 (3, -2.5)
-  inner.position.set(-3, 0.16, 2.5);
+  // 车间地板比小区地坪（高 0.16）再高一点，两层不在同一平面上，远看就不会一闪一闪
+  inner.position.set(-3, 0.2, 2.5);
   group.add(inner);
   const res = buildFactory(inner, { machines: MACHINES, onPickMachine() {}, onPickPart() {} });
   const stations = [];
@@ -45,5 +46,7 @@ export function build() {
     while (p && p !== group) { if (p.userData && p.userData.machineId) { id = p.userData.machineId; break; } p = p.parent; }
     if (id && stations.some((s) => s.id === id)) o.userData.cityStation = id;
   });
-  return { group, stations, sources: SOURCES, update() {} };
+  // 入口的晶圆盒停靠台和仓库不是讲解站，但在总览里也标出来
+  const marks = [{ text: '入口 · 晶圆盒仓库', pos: [-34.5, 3.3, 0.4] }];
+  return { group, stations, marks, sources: SOURCES, update() {} };
 }

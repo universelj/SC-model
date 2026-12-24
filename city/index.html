@@ -24,7 +24,7 @@
   <nav class="dnav" id="dnav" aria-label="小区导航"></nav>
 </header>
 
-<!-- 角落小地图：标出现在在哪，点哪去哪 -->
+<!-- 小地图：模型区左上角，标出现在在哪，点哪去哪 -->
 <div class="mini" id="mini" aria-label="小地图"></div>
 
 <!-- 分屏讲解栏：电脑在左边约三分之一，手机在下半屏 -->
@@ -43,7 +43,16 @@
     </div>
   </div>
   <div class="p-body" id="pBody"></div>
+  <div class="p-resize" id="pResize" title="左右拖动，调整讲解栏宽度；双击恢复默认" aria-hidden="true"></div>
 </aside>
+<!-- 模型区右下角：放大、缩小、转向、回到本站视角 -->
+<div class="zoomer" id="zoomer" aria-label="视角">
+  <button id="zIn" title="放大" aria-label="放大">＋</button>
+  <button id="zOut" title="缩小" aria-label="缩小">－</button>
+  <button class="rot" id="zL" title="向左转" aria-label="向左转">⟲</button>
+  <button class="rot" id="zR" title="向右转" aria-label="向右转">⟳</button>
+  <button class="home" id="zHome" title="回到这一站的视角" aria-label="回到这一站的视角">回位</button>
+</div>
 <div class="tip" id="tip" hidden></div>
 <div class="gloss" id="gloss" hidden>
   <div class="gbox" role="dialog" aria-label="名词表">
@@ -62,7 +71,7 @@
 </footer>
 
 <nav class="menu" id="menu" hidden></nav>
-<div class="hint" id="hint">拖动旋转 · 滚轮或双指缩放 · 点建筑、名牌或小地图进去看 · 键盘 ← → 切站</div>
+<div class="hint" id="hint">按住拖动 = 平移 · 右键拖动 = 转向 · 滚轮 = 缩放 · 点建筑或名牌进去看</div>
 <div class="loading" id="loading"><div class="spin"></div><div>正在搭建半导体城……</div><div class="err" id="err"></div></div>
 <script>
   window.addEventListener('error', function (e) {
