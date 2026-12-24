@@ -26,8 +26,9 @@
 | `city/js/content/beats.js` | 每一站的“看点”（模型上的数字圆点）；设备小区的看点来自 `js/data.js` 的部件 |
 | `city/js/content/figures.js`、`plus-*.js` | 关键数字（带出处）、产品技术、投资视角 |
 | `city/js/content/depth*.js` | 每个部件的工作原理、操作步骤、难点（只有文字，改这里就行） |
-| `city/js/content/bom.js` | 每一站的设备和材料清单（网页上可下载成表格） |
-| `city/js/content/teardown.js`、`teardown-pack.js` | 设备拆解图（前道设备、封测设备）：剖面图和核心零部件说明 |
+| `city/js/content/bom.js` | 每一站的设备和材料清单（网页上可下载成表格）；厂商一栏写的是 `sources.js` 里的类别 |
+| `city/js/content/sources.js` | 厂商出处：每一类产品有哪些厂商、写在哪份文件第几页。没有出处的厂商不能写进清单，写了会报错 |
+| `city/js/content/teardown.js`、`teardown-pack.js`、`tear-fab.js`、`tear-more.js` | 53 张拆解图（设备、材料、芯片产品），每一站至少一张；`tear-kit.js` 是画图用的小工具 |
 | `city/js/flight.js`、`focus.js` | 镜头怎么走、周围怎么虚化 |
 | `city/js/xsec.js` | “之前 → 之后”示意图 |
 | `city/js/d-*.js` | 每个小区的模型；`fab-inside.js` 是厂房内部，`equip-anim.js` 是设备动画，`pack-machines.js` 是封测机器，`heroes.js` 是先进封装展品，`products.js` 是品类街的九种芯片 |

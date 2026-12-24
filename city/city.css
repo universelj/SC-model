@@ -293,6 +293,10 @@ body.expanded .call, body.expanded .rail { display: none; }
 .bm li b { display: block; font-size: 14.5px; line-height: 1.45; color: var(--black); }
 .bm li span { display: block; font-size: 13px; line-height: 1.5; color: #55504a; }
 .bm li em { display: block; font-style: normal; font-size: 12px; line-height: 1.5; color: #77716a; }
+.bm li > p { flex: none; display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.bm li em a, .who a, .td-make a { color: inherit; text-decoration: underline; text-decoration-color: #cbb697; text-underline-offset: 3px; } .bm li em a:hover, .who a:hover, .td-make a:hover { color: #b22e29; }
+.srcs { margin: 4px 0 14px; font-size: 12.5px; color: #55504a; } .srcs summary { cursor: pointer; padding: 8px 0; color: var(--tan-d); }
+.srcs ul { list-style: none; margin: 0; padding: 0; } .srcs li, .bm .srcs li { display: block; padding: 8px 0; border-top: 1px solid var(--tan-p); } .srcs li b, .bm .srcs li b { display: block; font-size: 13px; font-weight: 600; color: #35322e; } .srcs a { color: var(--tan-d); line-height: 1.5; }
 .bm li button { flex: none; border: 1px solid var(--tan-l); background: #fff; border-radius: 8px; padding: 6px 9px; font-size: 12.5px; color: var(--tan-d); cursor: pointer; }
 .bm-s { padding: 11px 0; border-top: 1px solid var(--tan-p); } .bm-s:first-child { border-top: 0; }
 .bm-s button { border: 0; background: none; padding: 0; font-size: 15px; font-weight: 700; color: var(--black); cursor: pointer; }
@@ -419,11 +423,14 @@ body:not(.in-district) .hint { display: none; }
 .tl.on rect { fill: #b22e29; stroke: #b22e29; } .tl.on text { fill: #fff; } .tl.on > path { stroke: #b22e29; } .tl.on circle { fill: #b22e29; }
 .td-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 18px 14px; font-size: 13px; color: #6f6a62; }
 .td-nav button { border: 0; border-radius: 10px; min-height: 40px; padding: 0 16px; font-size: 14px; cursor: pointer; background: var(--tan-p); color: var(--tan-d); } .td-nav button:last-child { background: var(--tan-d); color: #fff; }
+.td header p.td-make { margin-top: 4px; font-size: 13px; color: #77716a; }
+.td-tabs { display: flex; gap: 8px; padding: 12px 24px; overflow-x: auto; flex: none; } .td-tabs button { flex: none; border: 1px solid var(--tan-l); background: #fff; border-radius: 18px; min-height: 36px; padding: 0 14px; font-size: 13.5px; color: var(--tan-d); cursor: pointer; } .td-tabs button.on { background: var(--tan-d); border-color: var(--tan-d); color: #fff; }
+.c-seg sup { margin-left: 3px; font-size: 10.5px; line-height: 0; }
 .td-list { overflow-y: auto; padding: 8px 18px 18px; border-left: 1px solid var(--tan-p); }
 .td-p { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--tan-p); background: none; padding: 13px 10px; cursor: pointer; font: inherit; border-radius: 8px; }
-.td-p.on { background: #faf3f1; } .td-p h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 5px; font-size: 15.5px; color: var(--black); }
-.td-p h4 i { flex: none; width: 21px; height: 21px; border-radius: 50%; background: var(--tan-p); color: var(--tan-d); font: 700 12px/21px sans-serif; text-align: center; } .td-p.on h4 i { background: #b22e29; color: #fff; }
-.td-p h4 em { margin-left: auto; font-style: normal; font-weight: 400; font-size: 12px; color: #a0482f; }
+.td-p.on { background: #faf3f1; } .td-p > button { width: 100%; border: 0; background: none; font: inherit; font-weight: 700; text-align: left; cursor: pointer; padding: 0; display: flex; align-items: center; gap: 8px; margin: 0 0 5px; font-size: 15.5px; color: var(--black); }
+.td-p > button i { flex: none; width: 21px; height: 21px; border-radius: 50%; background: var(--tan-p); color: var(--tan-d); font: 700 12px/21px sans-serif; text-align: center; } .td-p.on > button i { background: #b22e29; color: #fff; }
+.td-p > button em { margin-left: auto; font-style: normal; font-weight: 400; font-size: 12px; color: #a0482f; }
 .td-p p { margin: 0; font-size: 14px; line-height: 1.65; color: #35322e; } .td-p .why { color: #5b564e; font-size: 13.5px; } .td-p .who { margin-top: 3px; font-size: 12.5px; color: #77716a; }
 .td-in svg { width: 100%; background: #fbfaf7; border-radius: 12px; }
 .c-tear { display: flex; align-items: baseline; gap: 10px; width: 100%; margin: 10px 0 2px; padding: 11px 13px; border: 1px solid var(--tan-l); border-radius: 10px; background: #fff; cursor: pointer; text-align: left; }

@@ -17,7 +17,7 @@ import { esc, bookTabs, sourcesHTML, glossLinker, splitLead } from './detail.js'
 import { photosOf } from './content/photos.js';
 import { TTS, hasVoice, speak, stopSpeak, isSpeaking, onSpeakState, stationText } from './speech.js';
 import { depthOf } from './content/depth.js';
-import { bomHTML, bomCSV } from './bom-view.js';
+import { bomHTML, bomCSV, whoHTML, srcHTML, tearsOf, NOTE } from './bom-view.js';
 import { TEAR, tearSVG } from './content/teardown.js';
 import { glide, ease, easeOut } from './flight.js';
 import { createFocus } from './focus.js';
@@ -314,13 +314,14 @@ function flyTo(pos, tgt, quick) {
 }
 // 把整台设备摆进讲解牌以外的空位里
 function fitView(s) {
-  const P = partsOf(s); if (!s.fit && (!P || P.box.isEmpty() || cur === 'fab')) return null;
-  const c = s.fit ? new THREE.Vector3(...s.fit.mid).applyMatrix4(D[cur].group.matrixWorld) : P.box.getCenter(new THREE.Vector3());
-  const q = s.fit ? new THREE.Vector3(...s.fit.half) : P.box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+  const p = s.index === 0 && D[cur].info.plot; // 总览：装下整个小区
+  const P = partsOf(s); if (!p && !s.fit && (!P || P.box.isEmpty() || cur === 'fab')) return null;
+  const c = p ? new THREE.Vector3(p.x, 0, p.z) : s.fit ? new THREE.Vector3(...s.fit.mid).applyMatrix4(D[cur].group.matrixWorld) : P.box.getCenter(new THREE.Vector3());
+  const q = p ? new THREE.Vector3(p.w / 2, 0.5, p.d / 2) : s.fit ? new THREE.Vector3(...s.fit.half) : P.box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
   const cam = camera.clone(); cam.clearViewOffset(); cam.aspect = areaAspect; cam.updateProjectionMatrix();
   const m = isMobile(), side = m || expanded ? 0 : sideW(), foot = m && !expanded ? card.offsetHeight + rail.offsetHeight : 90;
-  const mx = Math.max(0.3, (W - side) / W) * 1.04, my = Math.max(0.3, (H - foot - 60) / H) * 1.0, v = new THREE.Vector3();
-  let lo = 3, hi = 90;
+  const mx = Math.max(0.3, (W - side) / W) * 0.94, my = Math.max(0.3, (H - foot - 60) / H) * 1.0, v = new THREE.Vector3();
+  let lo = 3, hi = p ? 170 : 90;
   for (let i = 0; i < 22; i++) {
     const d = (lo + hi) / 2; cam.position.copy(c).addScaledVector(s.dir, d); cam.lookAt(c); cam.updateMatrixWorld(); let ok = true;
     for (let j = 0; j < 8; j++) { v.set(j & 1 ? q.x : -q.x, j & 2 ? q.y : -q.y, j & 4 ? q.z : -q.z).add(c).project(cam); if (Math.abs(v.x) > mx || Math.abs(v.y) > my) ok = false; }
@@ -329,13 +330,9 @@ function fitView(s) {
   return { pos: c.clone().addScaledVector(s.dir, hi), tgt: c, d: hi };
 }
 function viewOf(s, b) {
-  if ((b === s.beats[0] && s.index) || b.a === 'line') { const v = fitView(s); if (v) return v; }
+  if (b === s.beats[0] || b.a === 'line') { const v = fitView(s); if (v) return v; }
   const asp = Math.max(0.4, areaAspect), dir = b.vdir || s.dir;
-  let dist = b.d || s.dist, tgt = b.world;
-  if (b.intro && s.index === 0) {
-    const p = D[cur].info.plot, vf = THREE.MathUtils.degToRad(camera.fov) / 2, hf = Math.atan(Math.tan(vf) * asp);
-    dist = Math.max((p.w * 0.58) / Math.tan(hf), (p.d * 0.56 * Math.abs(dir.y) + 4) / Math.tan(vf), 24);
-  } else dist *= Math.min(isMobile() ? 1.7 : 2.1, Math.max(1, 1.5 / asp));
+  const tgt = b.world, dist = (b.d || s.dist) * Math.min(isMobile() ? 1.7 : 2.1, Math.max(1, 1.5 / asp));
   return { pos: tgt.clone().addScaledVector(dir, dist), tgt };
 }
 // 参观时的镜头：设备站看整台机器、稍微偏向正在讲的部件；其他站直接用看点的镜头
@@ -421,7 +418,7 @@ function renderCard() {
   const dp = depthOf(cur, s.id, inTour ? s.beats.indexOf(beatFor(T, s)) : beat);
   const deep = dp ? `<div class="c-deep"><h3>工作原理</h3><p>${hl(dp.how)}</p><h3>怎么操作</h3><ol>${dp.steps.map((x) => `<li>${hl(x)}</li>`).join('')}</ol><div class="c-hard"><h3>难在哪</h3><p>${hl(dp.hard)}</p></div></div>` : '';
   const st = `${cur}/${s.id}`; if (card.dataset.st !== st) { card.dataset.st = st; sheet = 'talk'; }
-  const bom = bomHTML(D, cur, s), tear = tearOf(cur, s), seg = bom ? `<div class="c-seg" role="group" aria-label="切换内容"><button data-sheet="talk" class="${sheet === 'talk' ? 'on' : ''}">讲解</button>${tear ? '<button data-a="tear">拆解图</button>' : ''}<button data-sheet="bom" class="${sheet === 'bom' ? 'on' : ''}">设备和材料清单</button></div>` : '';
+  const bom = bomHTML(D, cur, s), tears = tearsOf(cur, s.id), seg = bom ? `<div class="c-seg" role="group" aria-label="切换内容"><button data-sheet="talk" class="${sheet === 'talk' ? 'on' : ''}">讲解</button>${tears.length ? `<button data-a="tear">拆解图${tears.length > 1 ? `<sup>${tears.length}</sup>` : ''}</button>` : ''}<button data-sheet="bom" class="${sheet === 'bom' ? 'on' : ''}">设备和材料清单</button></div>` : '';
   card.classList.toggle('bom', sheet === 'bom' && !!bom);
   card.innerHTML = `
     <button class="c-open" data-a="fold" aria-label="展开讲解">‹<span>讲解</span></button>
@@ -435,7 +432,7 @@ function renderCard() {
       ${rest ? `<p>${hl(rest)}</p>` : ''}
       ${main.more ? `<p class="more">${hl(main.more)}</p>` : ''}
       ${figs.length ? `<div class="c-figs">${figs.map((f) => `<div><b>${esc(f.value)}</b><span>${esc(f.label)} · ${esc(f.year)}</span></div>`).join('')}</div>` : ''}
-      ${tear && !beat ? `<button class="c-tear" data-a="tear"><b>拆开看：${esc(tear.name)}</b><span>${tear.parts.length} 个核心零部件</span><i>›</i></button>` : ''}
+      ${beat ? '' : tears.map(({ id, t }) => `<button class="c-tear" data-tear="${id}"><b>拆开看：${esc(t.name)}</b><span>${t.parts.length} 个部分</span><i>›</i></button>`).join('')}
       ${deep}
       <div class="c-ask"><span>想深入</span>${tabs.map((t) => `<button data-tab="${t}">${TAB_ASK[t]}</button>`).join('')}</div>`}
     </div>
@@ -456,13 +453,14 @@ card.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.b) return showBeat(+b.dataset.b);
   if (b.dataset.sheet) { sheet = b.dataset.sheet; renderCard(); card.querySelector('.c-body').scrollTop = 0; return; }
+  if (b.dataset.tear) return openTear(b.dataset.tear);
   if (b.dataset.go) return goLink(b.dataset.go);
   if (b.dataset.csv) return bomCSV(D);
   if (b.dataset.m) { media = b.dataset.m; renderCard(); return; }
   if (b.dataset.tab) { tab = b.dataset.tab; renderBook(); return setExpanded(true); }
   const a = b.dataset.a;
   if (a === 'next') advance(1); else if (a === 'prev') advance(-1);
-  else if (a === 'tear') openTear(station().id);
+  else if (a === 'tear') openTear(tearsOf(cur, station().id)[0]?.id);
   else if (a === 'photo') openPhoto(photosOf(cur, station().id, tour != null && !beat ? station().beats.indexOf(beatFor(TOUR[tour], station())) : beat));
   else if (a === 'fold') { const f = card.classList.toggle('fold'); document.body.classList.toggle('folded', f); const s = station(); if (s && !isMobile()) { const v = tour != null && !beat ? tourView(TOUR[tour], s) : viewOf(s, s.beats[beat]); flyTo(v.pos, v.tgt, 420); } wantOffset(); }
   else if (a === 'say') { if (isSpeaking()) { setAuto(false); stopSpeak(); } else sayCard(); }
@@ -479,14 +477,16 @@ function paintSay(v) {
   for (const b of [card.querySelector('[data-a="say"]'), $('#pSpeak')]) if (b) { b.textContent = v ? '■' : '▶'; b.classList.toggle('on', v); b.title = v ? '停止朗读' : '朗读'; b.setAttribute('aria-label', b.title); }
 }
 /* ---------- 设备拆解图：左边剖面图，右边零部件；点哪个讲哪个 ---------- */
-const tearList = (t) => t.parts.map(([name, what, why, who, worn], i) => `<button class="td-p" data-tp="${i + 1}"><h4><i>${i + 1}</i>${esc(name)}${worn ? '<em>易耗件</em>' : ''}</h4><p>${esc(what)}</p><p class="why">为什么关键：${esc(why)}</p>${who ? `<p class="who">${esc(who)}</p>` : ''}</button>`).join('');
-const tearOf = (did, s) => ((did === 'equip' || did === 'packaging') && TEAR[s.id]) || null;
+const tearList = (t) => t.parts.map(([name, what, why, who, worn], i) => `<div class="td-p" data-tp="${i + 1}"><button><i>${i + 1}</i>${esc(name)}${worn ? '<em>易耗件</em>' : ''}</button><p>${esc(what)}</p><p class="why">为什么关键：${esc(why)}</p>${who ? `<p class="who">谁在做：${whoHTML(who)}</p>` : ''}</div>`).join('');
+const tearFoot = (t) => `<p class="bm-note">图是示意，不按比例，也不对应哪一家的具体型号。${NOTE}</p>${srcHTML([t.make, ...t.parts.map((p) => p[3])], t.ref)}`;
 let tearAt = 0, tearFrom = null;
 function openTear(id) {
   const t = TEAR[id], box = $('#tear'); if (!t) return;
-  setAuto(false); tearFrom = document.activeElement;
-  box.innerHTML = `<div class="td"><header><div><h2>拆开看：${esc(t.name)}</h2><p>${esc(t.one)}</p></div><button class="td-x" aria-label="关闭">✕</button></header>
-    <div class="td-main"><div class="td-pic">${tearSVG(id)}<div class="td-nav"><button data-step="-1" aria-label="上一个零件">‹</button><span></span><button data-step="1">下一个零件 ›</button></div></div><div class="td-list">${tearList(t)}<p class="bm-note">图是示意，不按比例。供应商只列常见的几家，不是排名。</p></div></div></div>`;
+  setAuto(false); if (box.hidden) tearFrom = document.activeElement;
+  // 同一站的几张图可以切换；从清单里点开别处的图时，也带上本站的
+  const sib = tearsOf(cur, station()?.id), tabs = sib.some((x) => x.id === id) ? sib : [{ id, t }, ...sib];
+  box.innerHTML = `<div class="td"><header><div><h2>拆开看：${esc(t.name)}</h2><p>${esc(t.one)}</p>${t.make ? `<p class="td-make">整机厂商：${whoHTML(t.make)}</p>` : ''}</div><button class="td-x" aria-label="关闭">✕</button></header>${tabs.length > 1 ? `<nav class="td-tabs" aria-label="换一张图">${tabs.map((x) => `<button data-t="${x.id}" class="${x.id === id ? 'on' : ''}">${esc(x.t.name)}</button>`).join('')}</nav>` : ''}
+    <div class="td-main"><div class="td-pic">${tearSVG(id)}<div class="td-nav"><button data-step="-1" aria-label="上一个零件">‹</button><span></span><button data-step="1">下一个零件 ›</button></div></div><div class="td-list">${tearList(t)}${tearFoot(t)}</div></div></div>`;
   box.hidden = false; pickPart(0); box.querySelector('.td-x').focus({ preventScroll: true });
 }
 function pickPart(n, roll = true) {
@@ -499,6 +499,8 @@ function pickPart(n, roll = true) {
 const closeTear = () => { $('#tear').hidden = true; tearFrom?.focus?.({ preventScroll: true }); };
 $('#tear').addEventListener('click', (e) => {
   if (e.target.id === 'tear' || e.target.closest('.td-x')) return closeTear();
+  if (e.target.closest('a, .srcs')) return;
+  const tb = e.target.closest('[data-t]'); if (tb) return openTear(tb.dataset.t);
   const st = e.target.closest('[data-step]'); if (st) return pickPart(tearAt + +st.dataset.step);
   const p = e.target.closest('[data-tp]'); if (p) pickPart(+p.dataset.tp === tearAt ? 0 : +p.dataset.tp, !p.classList.contains('td-p')); else if (e.target.closest('svg')) pickPart(0);
 });
@@ -524,12 +526,13 @@ function renderBook() {
   const ph = photosOf(cur, s.id);
   const pics = ph.length ? `<div class="b-ph">${ph.map((p, i) => `<button data-p="${i}"><img src="${esc(p.src)}" alt="${esc(p.cap)}" loading="lazy"><span>${esc(p.cap)}</span></button>`).join('')}</div>` : '';
   $('#pBody').innerHTML = GL ? (on?.id === 'learn' ? pics : '') + (on?.html || '') + sourcesHTML(d, s)
-    : `<div class="nogl-note">这台设备显示不了 3D 画面，这里是文字版，内容一样。也可以看 <a href="cards.html">小区目录</a>。</div>${pics}${tearOf(cur, s) ? `<h3 class="b-h">拆开看里面</h3><div class="td-in">${tearSVG(s.id)}${tearList(TEAR[s.id])}</div>` : ''}${bomHTML(D, cur, s) ? `<h3 class="b-h">设备和材料清单</h3>${bomHTML(D, cur, s)}` : ''}${tabs.map((t) => `<h3 class="b-h">${t.name}</h3>${t.html}`).join('')}${sourcesHTML(d, s)}`;
+    : `<div class="nogl-note">这台设备显示不了 3D 画面，这里是文字版，内容一样。也可以看 <a href="cards.html">小区目录</a>。</div>${pics}${tearsOf(cur, s.id).map(({ id, t }) => `<h3 class="b-h">拆开看：${esc(t.name)}</h3><div class="td-in">${tearSVG(id)}${tearList(t)}${tearFoot(t)}</div>`).join('')}${bomHTML(D, cur, s) ? `<h3 class="b-h">设备和材料清单</h3>${bomHTML(D, cur, s)}` : ''}${tabs.map((t) => `<h3 class="b-h">${t.name}</h3>${t.html}`).join('')}${sourcesHTML(d, s)}`;
   $('#pBody').scrollTop = 0;
 }
 $('#pTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; renderBook(); } });
 $('#pBody').addEventListener('click', (e) => {
   const l = e.target.closest('[data-go]'); if (l) return goLink(l.dataset.go);
+  const tr = e.target.closest('[data-tear]'); if (tr) return openTear(tr.dataset.tear);
   if (e.target.closest('[data-csv]')) return bomCSV(D);
   const p = e.target.closest('[data-p]'); if (p) return openPhoto(photosOf(cur, station().id), +p.dataset.p);
   const m = e.target.closest('.b-more'); if (m) m.closest('.it').classList.add('open');
