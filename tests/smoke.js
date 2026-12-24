@@ -72,7 +72,7 @@ const check = (name, ok, more = '') => { if (!ok) bad++; console.log(`${ok ? '�
     await p.evaluate(() => { window.__city.go('equip', 3); window.__city.showBeat(1); window.__city.snap(); });
     await p.click('#back'); check(name + '：返回到本站', (await st()).beat === 0 && (await st()).idx === 3);
     await p.click('#back'); check(name + '：返回到小区总览', (await st()).idx === 0 && (await st()).cur === 'equip');
-    await p.click('#back'); check(name + '：返回到全城', (await st()).cur === null && await p.isVisible('.brand'));
+    await p.click('#back'); check(name + '：返回到全城', (await st()).cur === null && !(await p.isVisible('#back')));
     await p.evaluate(() => { window.__city.go('packaging', 4); window.__city.snap(); });
     await p.evaluate(() => { const c = document.querySelector('canvas'), r = c.getBoundingClientRect(), o = { clientX: r.left + 3, clientY: r.top + r.height * 0.4, bubbles: true, button: 0, pointerId: 1, pointerType: 'mouse' }; c.dispatchEvent(new PointerEvent('pointerdown', o)); c.dispatchEvent(new PointerEvent('pointerup', o)); });
     check(name + '：点空白退一层', (await st()).idx === 0 && (await st()).cur === 'packaging', JSON.stringify(await st()));

@@ -147,8 +147,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 /* 手机：上半屏模型，下半屏讲解 */
 @media (max-width: 760px) {
   .top { padding: calc(8px + env(safe-area-inset-top)) 8px 6px; gap: 6px; }
-  .brand { padding: 7px 9px; }
-  .brand .title { display: none; }
+  .brand { display: none; }
   .dnav { margin: 0; flex: 1; min-width: 0; }
   .dn { padding: 6px 9px; font-size: 13px; }
   .dn small { display: none; }
