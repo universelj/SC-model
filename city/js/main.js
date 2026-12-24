@@ -18,6 +18,7 @@ import { photosOf } from './content/photos.js';
 import { TTS, hasVoice, speak, stopSpeak, isSpeaking, onSpeakState, stationText } from './speech.js';
 import { depthOf } from './content/depth.js';
 import { bomHTML, bomCSV } from './bom-view.js';
+import { TEAR, tearSVG } from './content/teardown.js';
 import { glide, ease, easeOut } from './flight.js';
 import { createFocus } from './focus.js';
 import { createMinimap } from './minimap.js';
@@ -419,7 +420,7 @@ function renderCard() {
   const dp = depthOf(cur, s.id, inTour ? s.beats.indexOf(beatFor(T, s)) : beat);
   const deep = dp ? `<div class="c-deep"><h3>工作原理</h3><p>${hl(dp.how)}</p><h3>怎么操作</h3><ol>${dp.steps.map((x) => `<li>${hl(x)}</li>`).join('')}</ol><h3>难点和门道</h3><p>${hl(dp.hard)}</p></div>` : '';
   const st = `${cur}/${s.id}`; if (card.dataset.st !== st) { card.dataset.st = st; sheet = 'talk'; }
-  const bom = bomHTML(D, cur, s), seg = bom ? `<div class="c-seg" role="group" aria-label="切换内容"><button data-sheet="talk" class="${sheet === 'talk' ? 'on' : ''}">讲解</button><button data-sheet="bom" class="${sheet === 'bom' ? 'on' : ''}">设备和材料清单</button></div>` : '';
+  const bom = bomHTML(D, cur, s), tear = cur === 'equip' && TEAR[s.id], seg = bom ? `<div class="c-seg" role="group" aria-label="切换内容"><button data-sheet="talk" class="${sheet === 'talk' ? 'on' : ''}">讲解</button>${tear ? '<button data-a="tear">拆解图</button>' : ''}<button data-sheet="bom" class="${sheet === 'bom' ? 'on' : ''}">设备和材料清单</button></div>` : '';
   card.classList.toggle('bom', sheet === 'bom' && !!bom);
   card.innerHTML = `
     <div class="c-top"><span class="c-no">${beat || T ? esc(s.name) : esc(s.tag || D[cur].info.name)}</span><span class="c-where">${esc(where)}</span>
@@ -432,6 +433,7 @@ function renderCard() {
       ${rest ? `<p>${hl(rest)}</p>` : ''}
       ${main.more ? `<p class="more">${hl(main.more)}</p>` : ''}
       ${figs.length ? `<div class="c-figs">${figs.map((f) => `<div><b>${esc(f.value)}</b><span>${esc(f.label)} · ${esc(f.year)}</span></div>`).join('')}</div>` : ''}
+      ${tear && !beat ? `<button class="c-tear" data-a="tear"><b>拆开看里面</b><span>剖面图 + ${tear.parts.length} 个核心零部件</span><i>›</i></button>` : ''}
       ${deep}
       <div class="c-ask"><span>想深入</span>${tabs.map((t) => `<button data-tab="${t}">${TAB_ASK[t]}</button>`).join('')}</div>`}
     </div>
@@ -458,6 +460,7 @@ card.addEventListener('click', (e) => {
   if (b.dataset.tab) { tab = b.dataset.tab; renderBook(); return setExpanded(true); }
   const a = b.dataset.a;
   if (a === 'next') advance(1); else if (a === 'prev') advance(-1);
+  else if (a === 'tear') openTear(station().id);
   else if (a === 'photo') openPhoto(photosOf(cur, station().id, tour != null && !beat ? station().beats.indexOf(beatFor(TOUR[tour], station())) : beat));
   else if (a === 'fold') { b.textContent = card.classList.toggle('fold') ? '+' : '–'; wantOffset(); }
   else if (a === 'say') { if (isSpeaking()) { setAuto(false); stopSpeak(); } else sayCard(); }
@@ -473,6 +476,33 @@ const sayCard = (done) => speak(cardText(), done);
 function paintSay(v) {
   for (const b of [card.querySelector('[data-a="say"]'), $('#pSpeak')]) if (b) { b.textContent = v ? '■' : '▶'; b.classList.toggle('on', v); b.title = v ? '停止朗读' : '朗读'; b.setAttribute('aria-label', b.title); }
 }
+/* ---------- 设备拆解图：左边剖面图，右边零部件；点哪个讲哪个 ---------- */
+const tearList = (t) => t.parts.map(([name, what, why, who, worn], i) => `<button class="td-p" data-tp="${i + 1}"><h4><i>${i + 1}</i>${esc(name)}${worn ? '<em>易耗件</em>' : ''}</h4><p>${esc(what)}</p><p class="why">为什么关键：${esc(why)}</p>${who ? `<p class="who">${esc(who)}</p>` : ''}</button>`).join('');
+let tearAt = 0, tearFrom = null;
+function openTear(id) {
+  const t = TEAR[id], box = $('#tear'); if (!t) return;
+  setAuto(false); tearFrom = document.activeElement;
+  box.innerHTML = `<div class="td"><header><div><h2>拆开看：${esc(t.name)}</h2><p>${esc(t.one)}</p></div><button class="td-x" aria-label="关闭">✕</button></header>
+    <div class="td-main"><div class="td-pic">${tearSVG(id)}<div class="td-nav"><button data-step="-1" aria-label="上一个零件">‹</button><span></span><button data-step="1">下一个零件 ›</button></div></div><div class="td-list">${tearList(t)}<p class="bm-note">图是示意，不按比例。供应商只列常见的几家，不是排名。</p></div></div></div>`;
+  box.hidden = false; pickPart(0); box.querySelector('.td-x').focus({ preventScroll: true });
+}
+function pickPart(n, roll = true) {
+  const box = $('#tear'), N = box.querySelectorAll('.td-p').length; tearAt = n = (n + N + 1) % (N + 1);
+  box.querySelector('.td').classList.toggle('sel', n > 0);
+  box.querySelectorAll('[data-tp]').forEach((e) => e.classList.toggle('on', +e.dataset.tp === n));
+  box.querySelector('.td-nav span').textContent = n ? `${n} / ${N}` : `共 ${N} 个，点图上的名字也行`;
+  const on = box.querySelector('.td-p.on'), l = box.querySelector('.td-list'); if (roll && l) l.scrollTo({ top: on ? on.offsetTop - l.offsetTop - 8 : 0, behavior: CALM ? 'auto' : 'smooth' });
+}
+const closeTear = () => { $('#tear').hidden = true; tearFrom?.focus?.({ preventScroll: true }); };
+$('#tear').addEventListener('click', (e) => {
+  if (e.target.id === 'tear' || e.target.closest('.td-x')) return closeTear();
+  const st = e.target.closest('[data-step]'); if (st) return pickPart(tearAt + +st.dataset.step);
+  const p = e.target.closest('[data-tp]'); if (p) pickPart(+p.dataset.tp === tearAt ? 0 : +p.dataset.tp, !p.classList.contains('td-p')); else if (e.target.closest('svg')) pickPart(0);
+});
+addEventListener('keydown', (e) => { // 拆解图开着时，键盘只管它
+  if ($('#tear').hidden || !['Escape', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+  e.stopImmediatePropagation(); e.preventDefault(); if (e.key === 'Escape') closeTear(); else pickPart(tearAt + (e.key === 'ArrowRight' ? 1 : -1));
+}, true);
 /* ---------- 照片放大看 ---------- */
 function openPhoto(list, i = 0) {
   if (!list?.length) return;
@@ -491,7 +521,7 @@ function renderBook() {
   const ph = photosOf(cur, s.id);
   const pics = ph.length ? `<div class="b-ph">${ph.map((p, i) => `<button data-p="${i}"><img src="${esc(p.src)}" alt="${esc(p.cap)}" loading="lazy"><span>${esc(p.cap)}</span></button>`).join('')}</div>` : '';
   $('#pBody').innerHTML = GL ? (on?.id === 'learn' ? pics : '') + (on?.html || '') + sourcesHTML(d, s)
-    : `<div class="nogl-note">这台设备显示不了 3D 画面，这里是文字版，内容一样。也可以看 <a href="cards.html">小区目录</a>。</div>${pics}${bomHTML(D, cur, s) ? `<h3 class="b-h">设备和材料清单</h3>${bomHTML(D, cur, s)}` : ''}${tabs.map((t) => `<h3 class="b-h">${t.name}</h3>${t.html}`).join('')}${sourcesHTML(d, s)}`;
+    : `<div class="nogl-note">这台设备显示不了 3D 画面，这里是文字版，内容一样。也可以看 <a href="cards.html">小区目录</a>。</div>${pics}${cur === 'equip' && TEAR[s.id] ? `<h3 class="b-h">拆开看里面</h3><div class="td-in">${tearSVG(s.id)}${tearList(TEAR[s.id])}</div>` : ''}${bomHTML(D, cur, s) ? `<h3 class="b-h">设备和材料清单</h3>${bomHTML(D, cur, s)}` : ''}${tabs.map((t) => `<h3 class="b-h">${t.name}</h3>${t.html}`).join('')}${sourcesHTML(d, s)}`;
   $('#pBody').scrollTop = 0;
 }
 $('#pTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; renderBook(); } });

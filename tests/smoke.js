@@ -84,6 +84,9 @@ const check = (name, ok, more = '') => { if (!ok) bad++; console.log(`${ok ? '�
     // 讲解牌固定不动；选中设备后周围虚化；每个部件都有详细讲解
     const fixed = await p.evaluate(async () => { const c = window.__city, el = document.querySelector('#call'), set = new Set(), w = (n) => new Promise((r) => setTimeout(r, n)); for (const [i, b] of [[2, 0], [2, 1], [8, 0], [8, 1]]) { c.go('equip', i); if (b) c.showBeat(b); await w(250); const r = el.getBoundingClientRect(); set.add([r.left, r.top, r.width, r.height].map(Math.round).join()); } c.snap(); return [set.size, c.state.focus, document.querySelectorAll('.c-deep li').length]; });
     check(name + '：讲解牌位置和大小不变', fixed[0] === 1, String(fixed[0])); check(name + '：选中设备后周围虚化', fixed[1] === 1, String(fixed[1])); check(name + '：部件有原理和步骤', fixed[2] > 2, String(fixed[2]));
+    // 清单和拆解图
+    const sheets = await p.evaluate(async () => { const c = window.__city, q = (x) => document.querySelector(x); c.go('equip', 5); c.snap(); q('[data-sheet=bom]').click(); const bom = document.querySelectorAll('.bm li').length; q('[data-a=tear]').click(); const open = !q('#tear').hidden; q('.td-nav [data-step="1"]').click(); const on = document.querySelectorAll('#tear .tp.on, #tear .td-p.on').length; dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return [bom, open, on, q('#tear').hidden, c.state.idx]; });
+    check(name + '：有设备和材料清单', sheets[0] > 6, String(sheets[0])); check(name + '：拆解图能打开、点亮零件、按 Esc 只关图', sheets[1] && sheets[2] === 2 && sheets[3] && sheets[4] === 5, sheets.join());
     await p.click('#zMotion'); check(name + '：能关掉动画', await p.textContent('#zMotion') === '静'); await p.click('#zMotion');
     // 每一站的讲解牌都在屏幕里、不压底部导轨
     const out = await p.evaluate(async () => {
