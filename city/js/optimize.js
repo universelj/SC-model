@@ -45,15 +45,19 @@ export function mergeStatic(root, dynamic = new Set(), edge = null) {
     inv.copy(owner.matrixWorld).invert();
     // 描边先算（合并后原网格就没了）
     if (job.edges.length) {
-      const pts = [];
+      const byStation = new Map();
       for (const o of job.edges) {
+        if (o.geometry.type === 'PlaneGeometry' && o.material.transparent) continue; // 墙上的字不描边
+        const key = o.userData.cityStation || ''; if (!byStation.has(key)) byStation.set(key, []); const pts = byStation.get(key);
         const e = new THREE.EdgesGeometry(o.geometry, 35), p = e.attributes.position;
         m.multiplyMatrices(inv, o.matrixWorld);
         for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m); pts.push(v.x, v.y, v.z); }
         e.dispose();
       }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-      const l = new THREE.LineSegments(g, edge.material); l.raycast = () => {}; owner.add(l);
+      for (const [key, pts] of byStation) {
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+        const l = new THREE.LineSegments(g, edge.material); l.raycast = () => {}; if (key) l.userData.cityStation = key; owner.add(l);
+      }
     }
     const buckets = new Map();
     for (const o of job.meshes) {

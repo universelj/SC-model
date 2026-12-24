@@ -112,7 +112,7 @@ export function build() {
     st.add(cyl(3.62, 3.62, 0.06, C.tan, 0, 0.62, 0, { seg: 48, cast: false }));
     const h = hero(id); h.g.position.y = 0.68; st.add(h.g);
     AT[id] = Object.fromEntries(Object.entries(h.at).map(([k, v]) => [k, [v[0], v[1] + 0.68, v[2]]]));
-    tagAll(st, id);
+    for (const o of st.children.slice(4)) tagAll(o, id); // 底板和背墙不算展品，聚焦时退成背景
     P[id] = [x, 2.2, z]; BASE[id] = [x, 0.84, z];
   });
   const advSign = textPlane('先进封装展区：一座展台一种产品线', 18, 1.3, { color: '#8a7354', size: 0.55 });

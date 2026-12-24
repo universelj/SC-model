@@ -81,6 +81,9 @@ const check = (name, ok, more = '') => { if (!ok) bad++; console.log(`${ok ? '�
     // 镜头不绕圈：换看点时朝向不变
     const turn = await p.evaluate(async () => { const c = window.__city, f = () => c.cam().slice(3); c.go('equip', 2); c.snap(); await new Promise((r) => setTimeout(r, 400)); const a = f(); let m = 0; c.showBeat(1); for (let i = 0; i < 6; i++) { await new Promise((r) => setTimeout(r, 150)); const b = f(); m = Math.max(m, Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])) * 57.3); } return m; });
     check(name + '：换看点时镜头不转圈', turn < 9, turn.toFixed(1) + '度');
+    // 讲解牌固定不动；选中设备后周围虚化；每个部件都有详细讲解
+    const fixed = await p.evaluate(async () => { const c = window.__city, el = document.querySelector('#call'), set = new Set(), w = (n) => new Promise((r) => setTimeout(r, n)); for (const [i, b] of [[2, 0], [2, 1], [8, 0], [8, 1]]) { c.go('equip', i); if (b) c.showBeat(b); await w(250); const r = el.getBoundingClientRect(); set.add([r.left, r.top, r.width, r.height].map(Math.round).join()); } c.snap(); return [set.size, c.state.focus, document.querySelectorAll('.c-deep li').length]; });
+    check(name + '：讲解牌位置和大小不变', fixed[0] === 1, String(fixed[0])); check(name + '：选中设备后周围虚化', fixed[1] === 1, String(fixed[1])); check(name + '：部件有原理和步骤', fixed[2] > 2, String(fixed[2]));
     await p.click('#zMotion'); check(name + '：能关掉动画', await p.textContent('#zMotion') === '静'); await p.click('#zMotion');
     // 每一站的讲解牌都在屏幕里、不压底部导轨
     const out = await p.evaluate(async () => {

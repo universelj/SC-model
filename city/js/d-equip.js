@@ -62,5 +62,5 @@ export function build() {
   // 入口的晶圆盒停靠台和仓库不是讲解站，但在总览里也标出来
   const marks = [{ text: '入口 · 晶圆盒仓库', pos: [-34.5, 3.3, 0.4] }];
   const run = machineUpdater(res), wafer = heroWafer(res, group); let active = '*';
-  return { group, stations, marks, sources: SOURCES, update(t) { run(t, active); wafer.tick(t); }, setActive(id) { active = id; }, showWafer: wafer.show };
+  return { group, stations, marks, sources: SOURCES, update(t) { run(t, active); wafer.tick(t); }, setActive(id) { active = id; }, showWafer: wafer.show, hero: () => { const l = []; wafer.hero.traverse((o) => l.push(o)); return l; } };
 }

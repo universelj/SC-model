@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { STATIONS as FAB, SOURCES } from '../../districts/fab/fab-data.js';
 import { C, box, cyl, mat, textPlane, tagAll, tree } from './kit.js';
-import { fabInside, device, FLOOR } from './fab-inside.js';
+import { fabInside, device, lineColor, FLOOR } from './fab-inside.js';
 
 export const info = {
   id: 'fab', tier: '中游', name: '晶圆制造小区', tagline: '芯片在这里被“印”出来',
@@ -73,29 +73,30 @@ export function build() {
   tagAll(sculpt, 'overview');
 
   // 六座厂房：外壳是能掀开的“盖子”，进站时升起，露出里面的产线和一个放大的器件模型
-  const FABS = {}, anchors = {};
-  const B = (opts, x, z, id, bays) => {
+  const FABS = {}, anchors = {}, SIZE = {};
+  const B = (opts, x, z, id) => {
     const b = new THREE.Group(); b.position.set(x, 0.16, z); add(b);
-    const lid = fabBuilding(opts); lid.userData.dynamic = true; b.add(lid);
-    const inside = fabInside({ w: opts.w, d: opts.d, bays }); inside.g.visible = false; inside.g.userData.dynamic = true; b.add(inside.g);
-    const dev = device(id), s = opts.w > 15 ? 0.9 : opts.w > 10 ? 0.72 : 0.6, dy = 6.6, dz = -opts.d / 2 - 0.4;
-    dev.g.scale.setScalar(s); dev.g.position.set(0, dy, dz); dev.g.visible = false; dev.g.userData.dynamic = true; b.add(dev.g);
+    const lid = fabBuilding({ ...opts, accent: lineColor(id) }); lid.userData.dynamic = true; b.add(lid);
+    const inside = fabInside(id, opts); inside.g.visible = false; inside.g.userData.dynamic = true; b.add(inside.g);
+    // 放大的器件模型：摆在后墙前面的展台上，和产线在同一个画面里
+    const dev = device(id), s = opts.w > 15 ? 0.78 : opts.w > 10 ? 0.62 : 0.46, dx = opts.w * 0.24, ped = opts.w > 15 ? 1.7 : 1.5, dy = FLOOR + ped + 0.3 * s, dz = -opts.d / 2 + 0.4 + 2.8 * s;
+    inside.g.add(box(9.2 * s, ped, 5.8 * s, C.white, dx, FLOOR, dz, { r: 0.05 }));
+    dev.g.scale.setScalar(s); dev.g.position.set(dx, dy, dz); dev.g.visible = false; dev.g.userData.dynamic = true; b.add(dev.g);
     tagAll(b, id);
-    const at = { lobby: [x - opts.w * 0.22, 2, z + opts.d / 2], subfab: [x, 0.9, z + opts.d / 2 - 0.9], cart: [x, FLOOR + 2.3, z - 1] };
+    const at = { lobby: [x - opts.w * 0.22, 2, z + opts.d / 2], subfab: [x, 0.9, z + opts.d / 2 - 0.9] };
     for (const [k, v] of Object.entries(inside.at)) at[k] = [x + v[0], v[1] + 0.16, z + v[2]];
-    for (const [k, v] of Object.entries(dev.at)) at['dev.' + k] = [x + v[0] * s, dy + 0.16 + v[1] * s, z + dz + v[2] * s];
-    at.dev = [x, dy + 0.16 + 2 * s, z + dz];
-    anchors[id] = at;
+    for (const [k, v] of Object.entries(dev.at)) at['dev.' + k] = [x + dx + v[0] * s, dy + 0.16 + v[1] * s, z + dz + v[2] * s];
+    at.dev = [x + dx, dy + 0.16 + 2 * s, z + dz];
+    anchors[id] = at; SIZE[id] = [x, z, opts.w, opts.d];
     FABS[id] = { lid, inside, dev: dev.g, dy, k: 0 };
     return lid;
   };
-  // 各产线设备配比不同：先进逻辑光刻最重，3D NAND 刻蚀和薄膜最多，化合物半导体多了高温炉和注入
-  const adv = B({ w: 24, d: 14, h: 6.5, wafer: 12, label: '先进逻辑 12英寸' }, -16.5, -12.5, 'adv', [['clean', 1], ['depo', 2], ['litho', 3], ['etch', 2], ['implant', 1], ['cmp', 1], ['metro', 1]]);
-  B({ w: 22, d: 14, h: 5.2, wafer: 12, label: '成熟逻辑 12英寸' }, 17, -12.5, 'mature', [['clean', 1], ['furnace', 1], ['depo', 1], ['litho', 2], ['etch', 1], ['implant', 1], ['cmp', 1], ['metro', 1]]);
-  const dram = B({ w: 13, d: 12, h: 5.6, wafer: 12, label: 'DRAM' }, -23.5, 13, 'dram', [['clean', 1], ['depo', 2], ['litho', 1], ['etch', 1], ['metro', 1]]);
-  const nand = B({ w: 13, d: 12, h: 6.2, wafer: 12, label: '3D NAND' }, -9, 13, 'nand', [['depo', 2], ['litho', 1], ['etch', 2], ['clean', 1]]);
-  B({ w: 13, d: 12, h: 4.2, wafer: 8, label: '特色工艺 8英寸' }, 10.5, 13, 'special', [['furnace', 1], ['implant', 1], ['litho', 1], ['etch', 1], ['depo', 1], ['metro', 1]]);
-  B({ w: 9, d: 10, h: 3.6, wafer: 6, label: 'SiC/GaN' }, 25, 13.5, 'compound', [['furnace', 1], ['implant', 1], ['litho', 1], ['etch', 1]]);
+  const adv = B({ w: 24, d: 14, h: 6.5, wafer: 12, label: '先进逻辑 12英寸' }, -16.5, -12.5, 'adv');
+  const mature = B({ w: 22, d: 14, h: 5.2, wafer: 12, label: '成熟逻辑 12英寸' }, 17, -12.5, 'mature');
+  const dram = B({ w: 13, d: 12, h: 5.6, wafer: 12, label: 'DRAM' }, -23.5, 13, 'dram');
+  const nand = B({ w: 13, d: 12, h: 6.2, wafer: 12, label: '3D NAND' }, -9, 13, 'nand');
+  const special = B({ w: 13, d: 12, h: 4.2, wafer: 8, label: '特色工艺 8英寸' }, 10.5, 13, 'special');
+  const compound = B({ w: 9, d: 10, h: 3.6, wafer: 6, label: 'SiC/GaN' }, 25, 13.5, 'compound');
 
   // 屋顶上的小记号（跟着屋顶一起升起）：EUV 光刻机、DRAM 一格格、NAND 一摞层
   const mark = (lid, id, m) => { tagAll(m, id); lid.add(m); };
@@ -104,6 +105,9 @@ export function build() {
   euv.position.set(-4.5, 6.5, -1.5); mark(adv, 'adv', euv);
   for (let i = 0; i < 9; i++) mark(nand, 'nand', box(3.2, 0.16, 3.2, i % 2 ? C.tan : C.tanLight, -1.5, 6.2 + i * 0.2, -1.5, { cast: i === 8 }));
   for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) mark(dram, 'dram', box(0.6, 0.3, 0.6, (i + k) % 2 ? C.tan : C.die, -2 + i * 0.8, 5.6, -2 + k * 0.8));
+  for (let i = 0; i < 3; i++) mark(mature, 'mature', cyl(0.8, 0.8, 1.6, 0x9a7f63, -5 + i * 2.2, 5.2, 0, { seg: 24 })); // 炉管
+  for (let i = 0; i < 9; i++) mark(special, 'special', box(0.8, 0.3, 0.8, [0xb5442f, 0x5f9150, 0x4a78a8][(i + Math.floor(i / 3)) % 3], -2.5 + (i % 3) * 0.95, 4.2, -1.5 + Math.floor(i / 3) * 0.95)); // 滤镜
+  mark(compound, 'compound', cyl(1, 1, 0.9, 0x8c6fa8, -1.2, 3.6, -1, { seg: 6 })); // 碳化硅晶锭
   // 厂务：变电站和纯水罐
   for (let i = 0; i < 3; i++) add(cyl(0.9, 0.9, 2.8, C.white, 16 + i * 2.2, 0.16, -4.3, { seg: 20 }));
   // 树
@@ -116,7 +120,7 @@ export function build() {
         ['怎么逛', '小区按产品线分成六座晶圆厂：北边两座做逻辑芯片（先进、成熟），南边是存储（DRAM、3D NAND）、特色工艺和化合物半导体。厂房里面的机器在北边的设备园区，原料在南边的材料园区。'],
         ['投资人看什么', ov.investor]].filter((r) => r[1]),
       focus: [0, 0, 1], dist: 60, dir: [0, 0.95, 0.8] },
-    { id: 'adv', no: '01', name: '先进逻辑晶圆厂', tag: '产品线 · 7nm 及以下', lead: '做手机 SoC、电脑 CPU、GPU 和 AI 芯片的地方，全是 12 英寸晶圆。屋顶掀开后，黄色地面那一片就是光刻区，先进工艺最花钱的地方。',
+    { id: 'adv', no: '01', name: '先进逻辑晶圆厂', tag: '产品线 · 7nm 及以下', lead: '做手机 SoC、电脑 CPU、GPU 和 AI 芯片的地方，全是 12 英寸晶圆。屋顶掀开后，黄色地面那一格就是光刻区，先进工艺最花钱的地方。',
       rows: [...(litho.blocks || []).filter((b) => ['制程节点', '真实数据'].includes(b[0])),
         ['晶体管结构', '早年是平面晶体管；英特尔从 22nm、台积电从 16nm 起改用鳍式（FinFET），晶体管像竖起来的鱼鳍；三星从 3nm、台积电从 2nm 起换成环绕栅极（GAA），控制电流更精准。'],
         ['谁在做', '全球能量产最先进工艺的只有台积电、三星、英特尔几家。国内中芯国际在追赶，但先进光刻设备受出口管制限制。'],
@@ -171,6 +175,7 @@ export function build() {
     ['特色工艺各厂平台', '高塔半导体官网工艺平台页；华虹无锡厂工艺平台（投资界，2023-07）；芯联集成业务（投资界，2024-03）；世界先进代工产品（数位时代）；格芯 Fotonix 与 RF-SOI 平台（格芯官网）'],
   ];
   for (const s of stations) s.at = anchors[s.id] || {};
+  for (const s of stations) if (SIZE[s.id]) { const [x, z, w, d] = SIZE[s.id]; s.fit = { mid: [x, 3.2, z], half: [w / 2, 3.1, d / 2] }; } // 进厂时整座厂都要在画面里
   Object.assign(stations.find((s) => s.id === 'yield').at, { good: [0.4, 2.25, 0.36], bad: [1.9, 1.85, 0.94] });
   // 进哪座厂，哪座厂的屋顶升起；moving() 为真时主程序会刷新阴影
   let open = null, last = 0;

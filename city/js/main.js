@@ -16,6 +16,10 @@ import { TOUR, CHAPTERS } from './content/tour-data.js';
 import { esc, bookTabs, sourcesHTML, glossLinker, splitLead } from './detail.js';
 import { photosOf } from './content/photos.js';
 import { TTS, hasVoice, speak, stopSpeak, isSpeaking, onSpeakState, stationText } from './speech.js';
+import { depthOf } from './content/depth.js';
+import { bomHTML, bomCSV } from './bom-view.js';
+import { glide, ease, easeOut } from './flight.js';
+import { createFocus } from './focus.js';
 import { createMinimap } from './minimap.js';
 import { findDynamic, mergeStatic } from './optimize.js';
 import { xsec } from './xsec.js';
@@ -242,7 +246,35 @@ if (GL) {
   });
 }
 const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
-const refreshShadow = () => { if (GL) renderer.shadowMap.needsUpdate = true; };
+const focus = GL ? createFocus(renderer, scene, camera, BG) : null;
+const draw = () => focus.render();
+const refreshShadow = () => focus?.shadows();
+// 每一站由哪些模型组成，以及它的中心和大小（用来摆到正中间）
+const PARTS = new Map();
+if (GL) {
+  const _b = new THREE.Box3();
+  for (const id of ORDER) D[id].group.traverse((o) => {
+    if (!(o.isMesh || o.isLine || o.isSprite || o.isPoints)) return;
+    let p = o; while (p && !p.userData.cityStation) p = p.parent;
+    if (!p) return;
+    const k = id + '/' + p.userData.cityStation; if (!PARTS.has(k)) PARTS.set(k, { list: [], box: new THREE.Box3() });
+    const P = PARTS.get(k); P.list.push(o); if (o.isMesh && shown(o)) P.box.union(_b.setFromObject(o));
+  });
+}
+const partsOf = (s) => PARTS.get(cur + '/' + s.id);
+// 小区总览、讲运输路线的看点要看周围，不虚化
+const wantFocus = () => { const s = station(); if (!s || !s.index || (cur === 'fab' && s.id === 'yield' && !partsOf(s))) return null; const b = s.beats[beat]; return /^(road|door)$/.test(b?.a) ? null : partsOf(s)?.list; };
+let focusKey = '';
+function setFocus() {
+  if (!GL) return;
+  const list = wantFocus(), key = list ? cur + '/' + idx : '';
+  document.body.classList.toggle('focus', !!list);
+  if (key === focusKey) return;
+  if (!list) { focusKey = key; focus.pick(null); return; }
+  if (focus.amount > 0.02) { focus.pick(null); return; } // 先让上一台退回背景，再虚化新的
+  if (fly && fly.k < 0.45) return; // 快到了再虚化
+  focusKey = key; focus.pick(cur === 'equip' && D.equip.hero ? [...list, ...D.equip.hero()] : list);
+}
 
 /* ---------- 镜头 ---------- */
 let busy = 0; // 最近一次操作的时间：操作时满帧，静止时降帧省电
@@ -253,28 +285,50 @@ let expanded = !GL, auto = false;       // 资料册是否打开；是否自动�
 let lastDraw = 0;
 let fly = null, areaAspect = innerWidth / innerHeight;
 const UP = new THREE.Vector3(0, 1, 0);
-// 镜头怎么走：离得近、朝向差不多，就平稳推过去；离得远或要转向，就淡入淡出直接切换。
-// 不做长距离飞行和绕圈，那样容易头晕。
 const veil = document.createElement('canvas'); veil.className = 'veil'; veil.setAttribute('aria-hidden', 'true');
 if (GL) labels.domElement.after(veil);
 function dissolve() {
   if (!GL || !lastDraw) return;
-  renderer.render(scene, camera); // 同一帧里截下旧画面，盖在上面再慢慢变透明
+  draw(); // 同一帧里截下旧画面，盖在上面再慢慢变透明
   const src = renderer.domElement, k = Math.min(1, 1100 / src.width);
   veil.width = src.width * k; veil.height = src.height * k; veil.getContext('2d').drawImage(src, 0, 0, veil.width, veil.height);
   Object.assign(veil.style, { left: src.style.left, top: src.style.top, width: src.style.width, height: src.style.height, transition: 'none', opacity: 1 });
-  void veil.offsetWidth; veil.style.transition = 'opacity .45s ease'; veil.style.opacity = 0;
+  void veil.offsetWidth; veil.style.transition = 'opacity .7s ease'; veil.style.opacity = 0;
 }
-const _a = new THREE.Vector3(), _b = new THREE.Vector3();
-function flyTo(pos, tgt, dur = 1.1) {
-  const turn = _a.copy(camera.position).sub(target).angleTo(_b.copy(pos).sub(tgt)), far = target.distanceTo(tgt), size = _b.length();
-  if (turn > 0.14 || far > Math.max(6, size * 0.9)) {
-    dissolve(); fly = null; camera.position.copy(pos); target.copy(tgt); off.x = off.tx; off.y = off.ty; applyOffset(camera, off.x, off.y); cx = cy = null; poke();
+const CALM = !!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches; // 系统设了“减弱动态效果”：只淡入淡出
+const TURN = THREE.MathUtils.degToRad(50);
+function flyTo(pos, tgt, quick) {
+  const g = glide(camera.position.clone(), target.clone(), pos, tgt), o0 = [off.x, off.y];
+  if (CALM && !quick) { dissolve(); fly = null; camera.position.copy(pos); target.copy(tgt); off.x = off.tx; off.y = off.ty; applyOffset(camera, off.x, off.y); poke(); return; }
+  if (g.turn > TURN) {
+    const back = camera.position.clone().sub(target).multiplyScalar(1.14).add(target);
+    fly = { ...glide(camera.position.clone(), target.clone(), back, target.clone()), dur: 420, t: 0, k: 0, ease: (k) => k * k, o0, o1: o0, p1: pos, t1: tgt, next() {
+      dissolve();
+      const far = pos.clone().sub(tgt).multiplyScalar(1.3).add(tgt); camera.position.copy(far); target.copy(tgt);
+      return { ...glide(far, tgt.clone(), pos, tgt), dur: 1300, t: 0, k: 0, ease: easeOut, o0: [off.tx, off.ty], p1: pos, t1: tgt };
+    } };
     return;
   }
-  fly = { p0: camera.position.clone(), t0: target.clone(), p1: pos.clone(), t1: tgt.clone(), start: performance.now(), dur: dur * 1000 };
+  fly = { ...g, dur: quick || g.dur, t: 0, k: 0, ease, o0, p1: pos, t1: tgt };
+}
+// 把整台设备摆进讲解牌以外的空位里
+function fitView(s) {
+  const P = partsOf(s); if (!s.fit && (!P || P.box.isEmpty() || cur === 'fab')) return null;
+  const c = s.fit ? new THREE.Vector3(...s.fit.mid).applyMatrix4(D[cur].group.matrixWorld) : P.box.getCenter(new THREE.Vector3());
+  const q = s.fit ? new THREE.Vector3(...s.fit.half) : P.box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+  const cam = camera.clone(); cam.clearViewOffset(); cam.aspect = areaAspect; cam.updateProjectionMatrix();
+  const m = isMobile(), side = m || expanded ? 0 : card.offsetWidth + 80, foot = m && !expanded ? card.offsetHeight + rail.offsetHeight : 90;
+  const mx = Math.max(0.3, (W - side) / W) * 1.04, my = Math.max(0.3, (H - foot - 60) / H) * 1.0, v = new THREE.Vector3();
+  let lo = 3, hi = 90;
+  for (let i = 0; i < 22; i++) {
+    const d = (lo + hi) / 2; cam.position.copy(c).addScaledVector(s.dir, d); cam.lookAt(c); cam.updateMatrixWorld(); let ok = true;
+    for (let j = 0; j < 8; j++) { v.set(j & 1 ? q.x : -q.x, j & 2 ? q.y : -q.y, j & 4 ? q.z : -q.z).add(c).project(cam); if (Math.abs(v.x) > mx || Math.abs(v.y) > my) ok = false; }
+    if (ok) hi = d; else lo = d;
+  }
+  return { pos: c.clone().addScaledVector(s.dir, hi), tgt: c, d: hi };
 }
 function viewOf(s, b) {
+  if ((b === s.beats[0] && s.index) || b.a === 'line') { const v = fitView(s); if (v) return v; }
   const asp = Math.max(0.4, areaAspect), dir = b.vdir || s.dir;
   let dist = b.d || s.dist, tgt = b.world;
   if (b.intro && s.index === 0) {
@@ -285,7 +339,8 @@ function viewOf(s, b) {
 }
 // 参观时的镜头：设备站看整台机器、稍微偏向正在讲的部件；其他站直接用看点的镜头
 function tourView(T, s) {
-  const b = beatFor(T, s);
+  const b = beatFor(T, s), f = fitView(s);
+  if (f && T.d === 'equip') { const tgt = f.tgt.clone().lerp(b.world, 0.3); return { pos: tgt.clone().addScaledVector(s.dir, f.d * 0.88), tgt }; }
   if (T.view || (T.d === 'equip')) {
     const v = viewOf(s, { world: s.world.clone().lerp(b.world, T.view ? 0 : 0.45), vdir: s.dir, d: s.dist * (T.view ? 1 : 0.82) });
     return v;
@@ -316,14 +371,14 @@ const off = { x: 0, y: 0, tx: 0, ty: 0 };
 let W = innerWidth, H = innerHeight, ox = 0; // 画布宽高、左边让给资料册的宽度
 function wantOffset() {
   if (!GL) return;
-  if (!cur) { const v = cityView(); [off.tx, off.ty] = v.off; } else if (expanded) { off.tx = off.ty = 0; } else if (isMobile()) { off.tx = 0; off.ty = Math.round((card.offsetHeight + rail.offsetHeight - 50) / 2); } else { off.tx = Math.round((card.offsetWidth + 70) / 2); off.ty = 10; }
+  if (!cur) { const v = cityView(); [off.tx, off.ty] = v.off; } else if (expanded) { off.tx = off.ty = 0; } else if (isMobile()) { off.tx = 0; off.ty = Math.round((card.offsetHeight + rail.offsetHeight - 50) / 2); } else { off.tx = Math.round((card.offsetWidth + 80) / 2); off.ty = 14; }
 }
 const applyOffset = (cam, x, y) => { cam.setViewOffset(W, H, x, y, W, H); };
 
 /* ---------- 讲解牌 ---------- */
-const card = $('#call'), rail = $('#rail'), menu = $('#menu'), lead = $('#lead');
+const card = $('#call'), rail = $('#rail'), menu = $('#menu');
+const wheel = { left: 0, x: 0, y: 0 };
 const dots = [];   // 模型上的数字圆点
-let anchorW = null; // 引线指向的位置（世界坐标）
 function setDots(s) {
   for (const d of dots.splice(0)) { scene.remove(d.o); d.el.remove(); }
   if (!GL || !s) return;
@@ -339,16 +394,16 @@ function setDots(s) {
 const station = () => (cur ? D[cur].stations[idx] : null);
 const stepOf = (d, s) => TOUR.findIndex((T) => T.d === d && T.s === s);
 const drawing = (i) => (i < 0 ? '' : xsec(TOUR[i].from === undefined ? TOUR[i - 1]?.st : TOUR[i].from, TOUR[i].st));
+let sheet = 'talk'; // 讲解牌上看“讲解”还是“设备和材料清单”
 let media = 'pic'; // 讲解牌里看“变化图”还是“实物照片”
 const TAB_ASK = { learn: '怎么工作', num: '关键数字', co: '谁在做', inv: '投资怎么看', quiz: '小测验' };
 function renderCard() {
   const s = station();
-  card.hidden = !s || !GL; lead.style.display = card.hidden ? 'none' : '';
-  if (!s) { anchorW = null; return; }
+  card.hidden = !s || !GL;
+  if (!s) return;
   const hl = glossLinker(cur), b = s.beats[beat], T = tour != null ? TOUR[tour] : null, n = s.beats.length - 1;
   const inTour = T && beat === 0;
   const main = inTour ? { t: T.t, x: T.x } : b;
-  anchorW = inTour ? beatFor(T, s).world : b.world;
   const k = T ? tour : beat === 0 ? stepOf(cur, s.id) : -1;
   const pic = inTour || (!T && beat === 0 && (cur === 'equip' || cur === 'packaging')) ? drawing(k) : '';
   const shots = photosOf(cur, s.id, inTour ? s.beats.indexOf(beatFor(T, s)) : beat);
@@ -361,17 +416,24 @@ function renderCard() {
   const nextName = nextStation(), [first, rest] = splitLead(main.x);
   const same = card.dataset.key === `${cur}/${s.id}/${beat}/${tour}`; card.dataset.key = `${cur}/${s.id}/${beat}/${tour}`;
   const tabs = bookTabs(D[cur], s).map((t) => t.id);
+  const dp = depthOf(cur, s.id, inTour ? s.beats.indexOf(beatFor(T, s)) : beat);
+  const deep = dp ? `<div class="c-deep"><h3>工作原理</h3><p>${hl(dp.how)}</p><h3>怎么操作</h3><ol>${dp.steps.map((x) => `<li>${hl(x)}</li>`).join('')}</ol><h3>难点和门道</h3><p>${hl(dp.hard)}</p></div>` : '';
+  const st = `${cur}/${s.id}`; if (card.dataset.st !== st) { card.dataset.st = st; sheet = 'talk'; }
+  const bom = bomHTML(D, cur, s), seg = bom ? `<div class="c-seg" role="group" aria-label="切换内容"><button data-sheet="talk" class="${sheet === 'talk' ? 'on' : ''}">讲解</button><button data-sheet="bom" class="${sheet === 'bom' ? 'on' : ''}">设备和材料清单</button></div>` : '';
+  card.classList.toggle('bom', sheet === 'bom' && !!bom);
   card.innerHTML = `
     <div class="c-top"><span class="c-no">${beat || T ? esc(s.name) : esc(s.tag || D[cur].info.name)}</span><span class="c-where">${esc(where)}</span>
       ${TTS ? '<button class="c-ico say" data-a="say" aria-label="朗读" title="朗读"></button>' : ''}<button class="c-ico" data-a="fold" aria-label="收起或展开讲解牌" title="收起 / 展开">–</button></div>
-    <div class="c-body${same ? '' : ' in'}">
+    ${seg}
+    <div class="c-body${same ? '' : ' in'}">${sheet === 'bom' && bom ? bom : `
       <h2>${beat && !inTour ? `<i>${beat}</i>` : ''}${esc(main.t)}</h2>
       ${sw}${showPhoto ? photo : pic}
       <p class="key">${hl(first)}</p>
       ${rest ? `<p>${hl(rest)}</p>` : ''}
       ${main.more ? `<p class="more">${hl(main.more)}</p>` : ''}
       ${figs.length ? `<div class="c-figs">${figs.map((f) => `<div><b>${esc(f.value)}</b><span>${esc(f.label)} · ${esc(f.year)}</span></div>`).join('')}</div>` : ''}
-      <div class="c-ask"><span>想深入</span>${tabs.map((t) => `<button data-tab="${t}">${TAB_ASK[t]}</button>`).join('')}</div>
+      ${deep}
+      <div class="c-ask"><span>想深入</span>${tabs.map((t) => `<button data-tab="${t}">${TAB_ASK[t]}</button>`).join('')}</div>`}
     </div>
     <div class="c-foot">
       <button class="c-btn" data-a="prev" aria-label="上一处">‹</button>
@@ -389,6 +451,9 @@ function nextStation() {
 card.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.b) return showBeat(+b.dataset.b);
+  if (b.dataset.sheet) { sheet = b.dataset.sheet; renderCard(); card.querySelector('.c-body').scrollTop = 0; return; }
+  if (b.dataset.go) return goLink(b.dataset.go);
+  if (b.dataset.csv) return bomCSV(D);
   if (b.dataset.m) { media = b.dataset.m; renderCard(); return; }
   if (b.dataset.tab) { tab = b.dataset.tab; renderBook(); return setExpanded(true); }
   const a = b.dataset.a;
@@ -397,10 +462,12 @@ card.addEventListener('click', (e) => {
   else if (a === 'fold') { b.textContent = card.classList.toggle('fold') ? '+' : '–'; wantOffset(); }
   else if (a === 'say') { if (isSpeaking()) { setAuto(false); stopSpeak(); } else sayCard(); }
 });
+const goLink = (k) => { const [d, sid] = k.split('/'), i = D[d]?.stations.findIndex((s) => s.id === sid); if (i >= 0) { setAuto(false); go(d, i); } };
 function cardText() {
   const s = station(); if (!s) return '';
   const T = tour != null && beat === 0 ? TOUR[tour] : s.beats[beat];
-  return `${T.t}。${T.x}${T.more || ''}`;
+  const dp = depthOf(cur, s.id, tour != null && beat === 0 ? s.beats.indexOf(beatFor(T, s)) : beat);
+  return `${T.t}。${T.x}${T.more || ''}${dp ? `工作原理：${dp.how}怎么操作：${dp.steps.join('。')}。` : ''}`;
 }
 const sayCard = (done) => speak(cardText(), done);
 function paintSay(v) {
@@ -424,44 +491,19 @@ function renderBook() {
   const ph = photosOf(cur, s.id);
   const pics = ph.length ? `<div class="b-ph">${ph.map((p, i) => `<button data-p="${i}"><img src="${esc(p.src)}" alt="${esc(p.cap)}" loading="lazy"><span>${esc(p.cap)}</span></button>`).join('')}</div>` : '';
   $('#pBody').innerHTML = GL ? (on?.id === 'learn' ? pics : '') + (on?.html || '') + sourcesHTML(d, s)
-    : `<div class="nogl-note">这台设备显示不了 3D 画面，这里是文字版，内容一样。也可以看 <a href="cards.html">小区目录</a>。</div>${pics}${tabs.map((t) => `<h3 class="b-h">${t.name}</h3>${t.html}`).join('')}${sourcesHTML(d, s)}`;
+    : `<div class="nogl-note">这台设备显示不了 3D 画面，这里是文字版，内容一样。也可以看 <a href="cards.html">小区目录</a>。</div>${pics}${bomHTML(D, cur, s) ? `<h3 class="b-h">设备和材料清单</h3>${bomHTML(D, cur, s)}` : ''}${tabs.map((t) => `<h3 class="b-h">${t.name}</h3>${t.html}`).join('')}${sourcesHTML(d, s)}`;
   $('#pBody').scrollTop = 0;
 }
 $('#pTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; renderBook(); } });
 $('#pBody').addEventListener('click', (e) => {
+  const l = e.target.closest('[data-go]'); if (l) return goLink(l.dataset.go);
+  if (e.target.closest('[data-csv]')) return bomCSV(D);
   const p = e.target.closest('[data-p]'); if (p) return openPhoto(photosOf(cur, station().id), +p.dataset.p);
   const m = e.target.closest('.b-more'); if (m) m.closest('.it').classList.add('open');
 });
 onSpeakState(paintSay);
 
-// 引线和讲解牌的位置：电脑上牌子浮在部件旁边，跟着模型走；手机上牌子在下方，引线往上指
-const _v = new THREE.Vector3(), _cam = camera.clone();
-let cx = null, cy = null;
-function placeCard(dt) {
-  if (card.hidden || !anchorW || expanded) { lead.style.display = 'none'; return; }
-  // 飞行途中按“到达后”的位置摆，牌子不会跟着乱跑
-  if (fly) { _cam.copy(camera, false); _cam.position.copy(fly.p1); _cam.up.copy(UP); _cam.lookAt(fly.t1); applyOffset(_cam, off.tx, off.ty); _cam.updateMatrixWorld(); }
-  _v.copy(anchorW).project(fly ? _cam : camera);
-  const behind = _v.z > 1, ax = ((_v.x + 1) / 2) * W, ay = ((1 - _v.y) / 2) * H;
-  const inside = !behind && ax > -20 && ax < W + 20 && ay > -20 && ay < H + 20;
-  let x1, y1;
-  if (isMobile()) { card.style.transform = ''; const r = card.getBoundingClientRect(); x1 = Math.max(r.left + 24, Math.min(ax, r.right - 24)); y1 = r.top; } else {
-    const cw = card.offsetWidth, ch = card.offsetHeight, gap = Math.min(430, W * 0.32);
-    const right = ax < W * 0.7;
-    const tx = Math.max(12, Math.min(right ? ax + gap : ax - 150 - cw, W - cw - 64)), ty = Math.max(62, Math.min(ay - ch * 0.42, H - ch - rail.offsetHeight - 26));
-    const k = cx == null ? 1 : 1 - Math.exp(-dt * 10); cx = cx == null ? tx : cx + (tx - cx) * k; cy = cy == null ? ty : cy + (ty - cy) * k;
-    card.style.transform = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px)`;
-    x1 = cx > ax ? cx : cx + cw; y1 = cy + 58;
-  }
-  lead.style.display = inside && !(idx === 0 && beat === 0) ? '' : 'none'; // 总览讲的是整个小区，不指具体部件
-  lead.style.opacity = fly ? 0 : 1;
-  if (inside) {
-    const bend = isMobile() ? `M${ax} ${ay}L${x1} ${y1}` : `M${ax} ${ay}L${ax + (x1 - ax) * 0.45} ${y1}L${x1} ${y1}`;
-    lead.querySelector('path').setAttribute('d', bend);
-    const c = lead.querySelector('circle'); c.setAttribute('cx', ax); c.setAttribute('cy', ay);
-  }
-}
-
+// 讲解牌固定在右侧（手机在下方），不跟着模型跑；说的是哪个部件，看模型上变红的圆点
 /* ---------- 底部导轨：全城 = 入口；自己逛 = 本小区站点；参观 = 章节进度 ---------- */
 const savedStep = () => { const n = +localStorage.getItem('sc-tour'); return n > 0 && n < TOUR.length ? n : 0; };
 function renderRail() {
@@ -569,11 +611,11 @@ function renderBack() {
 }
 $('#back').addEventListener('click', () => goBack());
 function frameNow(dur) {
-  const s = station(); resize(); wantOffset();
+  const s = station(); resize(); wantOffset(); setFocus();
   if (!GL) return;
-  if (!s) { const v = cityView(); flyTo(v.pos, v.tgt, dur ?? 1.3); return; }
+  if (!s) { const v = cityView(); flyTo(v.pos, v.tgt, dur); return; }
   const v = tour != null && beat === 0 ? tourView(TOUR[tour], s) : viewOf(s, s.beats[beat]);
-  flyTo(v.pos, v.tgt, dur ?? (tour != null ? 1.9 : 1.2));
+  flyTo(v.pos, v.tgt, dur);
 }
 function enter(id, i, t, b = 0) {
   stopSpeak(); clearTimeout(autoTimer); menu.hidden = true; $('#hint')?.classList.add('gone');
@@ -602,7 +644,7 @@ function goTour(n) {
 function showBeat(i) {
   if (!cur) return;
   stopSpeak(); clearTimeout(autoTimer);
-  beat = i; card.classList.remove('fold'); renderCard(); renderBack(); frameNow(1); runAuto();
+  beat = i; card.classList.remove('fold'); renderCard(); renderBack(); frameNow(); runAuto();
 }
 function advance(k) {
   if (!cur) { if (k > 0) goTour(savedStep()); return; }
@@ -622,7 +664,7 @@ function setExpanded(v) {
   expanded = v || !GL; document.body.classList.toggle('expanded', expanded);
   if (v) setAuto(false);
   renderBack();
-  if (GL) frameNow(0.6);
+  if (GL) frameNow(700);
 }
 $('#pClose').addEventListener('click', () => setExpanded(false)); $('#pClose').hidden = !GL;
 $('#pPrev').addEventListener('click', () => advance(-1));
@@ -697,12 +739,17 @@ document.addEventListener('click', (e) => { if (!menu.hidden && !e.target.closes
 /* ---------- 点模型 ---------- */
 if (GL) {
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), el = renderer.domElement;
-  ray.layers.enable(1);
+  ray.layers.enable(1); ray.layers.enable(2);
   let down = null;
   const grab = () => { if (fly) { fly = null; [off.x, off.y] = [off.tx, off.ty]; } poke(); };
   el.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; grab(); });
   el.addEventListener('pointermove', (e) => { if (e.buttons) poke(); });
-  el.addEventListener('wheel', grab, { passive: true });
+  el.addEventListener('wheel', (e) => {
+    if (e.soft) return;
+    grab(); if (e.ctrlKey || Math.abs(e.deltaY) < 40) return; // 触控板本来就是连续的
+    e.preventDefault(); e.stopImmediatePropagation();
+    wheel.left = THREE.MathUtils.clamp(wheel.left + e.deltaY * (e.deltaMode === 1 ? 33 : 1), -600, 600); wheel.x = e.clientX; wheel.y = e.clientY;
+  }, { passive: false, capture: true });
   el.addEventListener('contextmenu', (e) => e.preventDefault());
   el.addEventListener('pointerup', (e) => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
@@ -713,6 +760,7 @@ if (GL) {
     const { cityDistrict: did, cityStation: sid } = hit?.object.userData || {};
     if (!did) return goBack(); // 点空白 = 退回上一层
     const i = D[did].stations.findIndex((x) => x.id === sid);
+    if (focusKey && !(cur === did && i === idx)) return goBack(); // 虚化的地方都算空白
     // 从全城点进去先看总览；已经在小区里就直接到那一站；点到当前站的机器，跳到最近的看点
     if (!cur) return go(did, 0);
     if (cur === did && i === idx) {
@@ -730,18 +778,18 @@ if (GL) {
 function zoomBy(f) {
   if (!GL) return;
   const o = camera.position.clone().sub(target);
-  flyTo(target.clone().add(o.setLength(THREE.MathUtils.clamp(o.length() * f, controls.minDistance, controls.maxDistance))), target.clone(), 0.35);
+  flyTo(target.clone().add(o.setLength(THREE.MathUtils.clamp(o.length() * f, controls.minDistance, controls.maxDistance))), target.clone(), 420);
 }
 function orbitBy(a) {
   if (!GL) return;
   const o = camera.position.clone().sub(target);
-  fly = { orbit: true, off0: o, a, t: target.clone(), p1: target.clone().add(o.clone().applyAxisAngle(UP, a)), t1: target.clone(), start: performance.now(), dur: 900 };
+flyTo(target.clone().add(o.applyAxisAngle(UP, a)), target.clone(), 900);
 }
 $('#zIn').addEventListener('click', () => zoomBy(0.7));
 $('#zOut').addEventListener('click', () => zoomBy(1 / 0.7));
 $('#zL').addEventListener('click', () => orbitBy(-Math.PI / 9));
 $('#zR').addEventListener('click', () => orbitBy(Math.PI / 9));
-$('#zHome').addEventListener('click', () => frameNow(0.7));
+$('#zHome').addEventListener('click', () => frameNow(900));
 let motion = (localStorage.getItem('sc-motion') ?? (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? '0' : '1')) === '1';
 const paintMotion = () => { const b = $('#zMotion'); b.textContent = motion ? '动' : '静'; b.setAttribute('aria-pressed', motion); b.title = motion ? '机器在动，点一下停住' : '机器已停住，点一下恢复'; };
 $('#zMotion').addEventListener('click', () => { motion = !motion; localStorage.setItem('sc-motion', motion ? '1' : '0'); paintMotion(); });
@@ -819,65 +867,66 @@ function resize() {
   if (x === ox && w === W && h === H && renderer.domElement.style.width) return;
   ox = x; W = w; H = h;
   for (const el of [canvas, labels.domElement]) Object.assign(el.style, { left: x + 'px', top: 0, width: w + 'px', height: h + 'px', right: 'auto', bottom: 'auto' });
-  renderer.setSize(w, h, false); labels.setSize(w, h);
+  renderer.setSize(w, h, false); labels.setSize(w, h); focus.resize(w, h);
   camera.aspect = areaAspect = w / h;
   applyOffset(camera, off.x, off.y);
   document.documentElement.style.setProperty('--ar', innerWidth - w + 'px');
   poke();
 }
 let rz = 0;
-addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { cx = cy = null; frameNow(0.4); }, 120); });
+addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { frameNow(300); }, 120); });
 
 /* ---------- 循环 ---------- */
 let animT = 0;
-const ease = (t) => t * t * (3 - 2 * t);
-let wasMoving = false, lastRaf = 0, slow = 0;
+let wasMoving = false, lastRaf = 0, sum = 0, cnt = 0, shadowT = 0;
 function loop(now) {
   requestAnimationFrame(loop);
-  // 显卡吃力时自动降清晰度，保证点得动、转得顺
+  // 显卡吃力时降一档清晰度，换来顺畅；只在镜头停下时换档，免得走到一半闪一下
   const step = now - lastRaf; lastRaf = now;
-  if (fly || now - busy < 800) {
-    slow = step > 45 && step < 1500 ? slow + 1 : Math.max(0, slow - 1);
-    if (slow > 10 && renderer.getPixelRatio() > 0.8) { slow = 0; renderer.setPixelRatio(Math.max(0.8, renderer.getPixelRatio() * 0.75)); }
+  if (step < 400 && !document.hidden) { sum += step; cnt++; }
+  if (cnt >= 45) {
+    const avg = sum / cnt, pr = renderer.getPixelRatio(), floor = avg > 40 ? 0.8 : 1;
+    if (avg <= 21 || pr <= floor) sum = cnt = 0; else if (!fly) { renderer.setPixelRatio(Math.max(floor, pr * 0.8)); focus.touch(); sum = cnt = 0; }
   }
-  const sliding = Math.abs(off.x - off.tx) + Math.abs(off.y - off.ty) > 0.5;
-  // 飞行和拖动时满帧；只有机器在动时约 30 帧；全城静看时约 15 帧
-  const gap = fly || sliding || now - busy < 1500 ? 0 : cur ? 30 : 62;
+  const settling = focus.fading || Math.abs(wheel.left) > 1;
+  // 有东西在动就跑满 60 帧；全都静止时歇着，省电
+  const gap = fly || settling || motion || now - busy < 1500 ? 11 : 160;
   if (now - lastDraw < gap) return;
   const dt = Math.min(0.1, (now - lastDraw) / 1000); lastDraw = now;
-  if (motion) animT += dt; // 关掉动画时停在原地
+  if (motion) animT += Math.min(dt, 0.05); // 关掉动画时停在原地
   const t = animT;
   if (fly) {
-    const k = Math.min(1, (performance.now() - fly.start) / fly.dur), e = ease(k);
-    if (fly.orbit) {
-      target.copy(fly.t);
-      camera.position.copy(fly.t).add(fly.off0.clone().applyAxisAngle(UP, fly.a * e));
-    } else {
-      camera.position.lerpVectors(fly.p0, fly.p1, e);
-      target.lerpVectors(fly.t0, fly.t1, e);
-    }
-    if (k >= 1) { fly = null; poke(); }
+    // 按画出来的帧累计时间：偶尔卡一下也只是慢一点，不会突然跳一截
+    fly.t += Math.min(dt, 0.07) * 1000;
+    fly.k = Math.min(1, fly.t / fly.dur); const e = fly.ease(fly.k), o1 = fly.o1 || [off.tx, off.ty];
+    fly.at(e, camera.position, target);
+    off.x = fly.o0[0] + (o1[0] - fly.o0[0]) * e; off.y = fly.o0[1] + (o1[1] - fly.o0[1]) * e; applyOffset(camera, off.x, off.y);
+    if (fly.k >= 1) { fly = fly.next ? fly.next() : null; poke(); }
+  } else if (off.x !== off.tx || off.y !== off.ty) {
+    const near = Math.abs(off.x - off.tx) + Math.abs(off.y - off.ty) < 0.5, k = 1 - Math.exp(-dt * 6);
+    off.x = near ? off.tx : off.x + (off.tx - off.x) * k; off.y = near ? off.ty : off.y + (off.ty - off.y) * k; applyOffset(camera, off.x, off.y); poke();
   }
-  if (sliding || off.x !== off.tx || off.y !== off.ty) {
-    const k = 1 - Math.exp(-dt * 6);
-    off.x = sliding ? off.x + (off.tx - off.x) * k : off.tx; off.y = sliding ? off.y + (off.ty - off.y) * k : off.ty;
-    applyOffset(camera, off.x, off.y);
+  if (Math.abs(wheel.left) > 1) {
+    const d = wheel.left * (1 - Math.exp(-dt * 14)); wheel.left -= d; poke();
+    const e = new WheelEvent('wheel', { deltaY: d, clientX: wheel.x, clientY: wheel.y, cancelable: true }); e.soft = true; canvas.dispatchEvent(e);
   }
-  controls.update();
+  document.body.classList.toggle('flying', !!fly);
+  if (!fly) controls.update(); else camera.lookAt(target);
   if (!fly) clampTarget();
   tuneNear();
+  setFocus(); focus.step(dt);
   let moving = false;
   for (const id of ORDER) {
     const d = D[id], m = d.moving?.(); moving ||= !!m;
     if (d.update && (!cur || cur === id || m)) { try { d.update(t); } catch (e) { d.update = null; console.error(e); } }
   }
-  if (moving || wasMoving) refreshShadow();
+  // 屋顶升降时影子不必每帧重算
+  if ((moving && now - shadowT > 160) || (wasMoving && !moving)) { shadowT = now; refreshShadow(); }
+  if (moving) focus.touch();
   wasMoving = moving;
-  renderer.render(scene, camera);
+  draw();
   labels.render(scene, camera);
-  placeCard(dt);
-  mini.eye(now, target);
-  declutter(now);
+  if (!fly) { mini.eye(now, target); declutter(now); }
 }
 
 /* ---------- 起步：支持 #小区/站点 和 #tour/步数 链接 ---------- */
@@ -896,5 +945,17 @@ addEventListener('hashchange', route);
 $('#loading').remove();
 if (isMobile() || window.matchMedia?.('(pointer: coarse)')?.matches) $('#hint').textContent = '单指拖动 = 平移 · 双指捏合 = 缩放 · 点空白 = 返回';
 setTimeout(() => $('#hint')?.classList.add('gone'), 7000);
-window.__city = { D, TOUR, go, goTour, showBeat, cam: () => [...camera.position.toArray(), ...camera.getWorldDirection(new THREE.Vector3()).toArray()], snap() { if (fly) fly.start = -1e9; off.x = off.tx; off.y = off.ty; applyOffset(camera, off.x, off.y); cx = cy = null; }, get state() { return { cur, idx, beat, tour, fly: !!fly, calls: renderer?.info.render.calls, tris: renderer?.info.render.triangles }; } }; // 给 tests/ 用
-if (GL) requestAnimationFrame(loop);
+window.__city = { D, TOUR, go, goTour, showBeat, cam: () => [...camera.position.toArray(), ...camera.getWorldDirection(new THREE.Vector3()).toArray()], snap() { while (fly) { fly.at(1, camera.position, target); fly = fly.next ? fly.next() : null; } camera.lookAt(target); setFocus(); focus.finish(); setFocus(); focus.finish(); off.x = off.tx; off.y = off.ty; applyOffset(camera, off.x, off.y); }, get state() { return { cur, idx, beat, tour, fly: !!fly, focus: focus?.amount, calls: renderer?.info.render.calls, tris: renderer?.info.render.triangles }; } }; // 给 tests/ 用
+if (GL) {
+  requestAnimationFrame(loop);
+  // 趁空把每个小区的零件先送进显卡，第一次点进去就不会卡一下
+  const warm = new THREE.WebGLRenderTarget(8, 8), wc = new THREE.PerspectiveCamera(60, 1, 1, 900); wc.layers.enable(1);
+  const jobs = [() => renderer.compileAsync(scene, wc), ...ORDER.map((id) => () => {
+    const p = D[id].info.plot, hid = []; D[id].group.traverse((o) => { if (!o.visible) { hid.push(o); o.visible = true; } });
+    wc.position.set(p.x, 110, p.z + 0.1); wc.lookAt(p.x, 0, p.z); wc.updateMatrixWorld();
+    renderer.setRenderTarget(warm); renderer.render(scene, wc); renderer.setRenderTarget(null); hid.forEach((o) => { o.visible = false; });
+  })];
+  const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 200);
+  const next = async () => { if (fly) return setTimeout(next, 300); const j = jobs.shift(); if (!j) return warm.dispose(); try { await j(); } catch (e) { console.warn(e); } idle(next); };
+  setTimeout(next, 1200);
+}
