@@ -1,6 +1,6 @@
 // 半导体设备园区：复用根目录晶圆厂设备 3D 模型（js/factory.js），讲解用 js/data.js
 import * as THREE from 'three';
-import { buildFactory, BAYS, STATION_ORDER, VIEW_DIR } from '../../js/factory.js';
+import { buildFactory, BAYS, STATION_ORDER } from '../../js/factory.js';
 import { OVERVIEW, MACHINES, PARTS, SOURCES } from '../../js/data.js';
 import { machineUpdater, heroWafer } from './equip-anim.js';
 import { person } from './kit.js';
@@ -45,7 +45,7 @@ export function build() {
     const m = MACHINES[id]; const b = BAYS[id];
     if (!m || !b) continue;
     const x = (b.x0 + b.x1) / 2 - 3;
-    const vd = VIEW_DIR[id] || [0.35, 0.6, 1];
+    const vd = [0, 0.42, 1]; // 正对机器正面
     stations.push({
       id, no: b.num, name: NAMES[id] || m.title, tag: m.tag.replace(' · 可拆看部件', ''),
       lead: m.lead, rows: m.sections,

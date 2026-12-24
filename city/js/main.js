@@ -318,7 +318,7 @@ function fitView(s) {
   const c = s.fit ? new THREE.Vector3(...s.fit.mid).applyMatrix4(D[cur].group.matrixWorld) : P.box.getCenter(new THREE.Vector3());
   const q = s.fit ? new THREE.Vector3(...s.fit.half) : P.box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
   const cam = camera.clone(); cam.clearViewOffset(); cam.aspect = areaAspect; cam.updateProjectionMatrix();
-  const m = isMobile(), side = m || expanded ? 0 : card.offsetWidth + 80, foot = m && !expanded ? card.offsetHeight + rail.offsetHeight : 90;
+  const m = isMobile(), side = m || expanded ? 0 : sideW(), foot = m && !expanded ? card.offsetHeight + rail.offsetHeight : 90;
   const mx = Math.max(0.3, (W - side) / W) * 1.04, my = Math.max(0.3, (H - foot - 60) / H) * 1.0, v = new THREE.Vector3();
   let lo = 3, hi = 90;
   for (let i = 0; i < 22; i++) {
@@ -370,9 +370,10 @@ function cityView() {
 /* ---------- 画面偏移：给讲解牌让出位置 ---------- */
 const off = { x: 0, y: 0, tx: 0, ty: 0 };
 let W = innerWidth, H = innerHeight, ox = 0; // 画布宽高、左边让给资料册的宽度
+const sideW = () => (card.hidden || card.classList.contains('fold') ? 0 : card.offsetWidth); // 右侧讲解面板占的宽度
 function wantOffset() {
   if (!GL) return;
-  if (!cur) { const v = cityView(); [off.tx, off.ty] = v.off; } else if (expanded) { off.tx = off.ty = 0; } else if (isMobile()) { off.tx = 0; off.ty = Math.round((card.offsetHeight + rail.offsetHeight - 50) / 2); } else { off.tx = Math.round((card.offsetWidth + 80) / 2); off.ty = 14; }
+  if (!cur) { const v = cityView(); [off.tx, off.ty] = v.off; } else if (expanded) { off.tx = off.ty = 0; } else if (isMobile()) { off.tx = 0; off.ty = Math.round((card.offsetHeight + rail.offsetHeight - 50) / 2); } else { off.tx = Math.round(sideW() / 2); off.ty = 14; }
 }
 const applyOffset = (cam, x, y) => { cam.setViewOffset(W, H, x, y, W, H); };
 
@@ -418,13 +419,14 @@ function renderCard() {
   const same = card.dataset.key === `${cur}/${s.id}/${beat}/${tour}`; card.dataset.key = `${cur}/${s.id}/${beat}/${tour}`;
   const tabs = bookTabs(D[cur], s).map((t) => t.id);
   const dp = depthOf(cur, s.id, inTour ? s.beats.indexOf(beatFor(T, s)) : beat);
-  const deep = dp ? `<div class="c-deep"><h3>工作原理</h3><p>${hl(dp.how)}</p><h3>怎么操作</h3><ol>${dp.steps.map((x) => `<li>${hl(x)}</li>`).join('')}</ol><h3>难点和门道</h3><p>${hl(dp.hard)}</p></div>` : '';
+  const deep = dp ? `<div class="c-deep"><h3>工作原理</h3><p>${hl(dp.how)}</p><h3>怎么操作</h3><ol>${dp.steps.map((x) => `<li>${hl(x)}</li>`).join('')}</ol><div class="c-hard"><h3>难在哪</h3><p>${hl(dp.hard)}</p></div></div>` : '';
   const st = `${cur}/${s.id}`; if (card.dataset.st !== st) { card.dataset.st = st; sheet = 'talk'; }
   const bom = bomHTML(D, cur, s), tear = tearOf(cur, s), seg = bom ? `<div class="c-seg" role="group" aria-label="切换内容"><button data-sheet="talk" class="${sheet === 'talk' ? 'on' : ''}">讲解</button>${tear ? '<button data-a="tear">拆解图</button>' : ''}<button data-sheet="bom" class="${sheet === 'bom' ? 'on' : ''}">设备和材料清单</button></div>` : '';
   card.classList.toggle('bom', sheet === 'bom' && !!bom);
   card.innerHTML = `
+    <button class="c-open" data-a="fold" aria-label="展开讲解">‹<span>讲解</span></button>
     <div class="c-top"><span class="c-no">${beat || T ? esc(s.name) : esc(s.tag || D[cur].info.name)}</span><span class="c-where">${esc(where)}</span>
-      ${TTS ? '<button class="c-ico say" data-a="say" aria-label="朗读" title="朗读"></button>' : ''}<button class="c-ico" data-a="fold" aria-label="收起或展开讲解牌" title="收起 / 展开">–</button></div>
+      ${TTS ? '<button class="c-ico say" data-a="say" aria-label="朗读" title="朗读"></button>' : ''}<button class="c-ico" data-a="fold" aria-label="收起讲解" title="收起讲解，看完整画面">${isMobile() ? '–' : '›'}</button></div>
     ${seg}
     <div class="c-body${same ? '' : ' in'}">${sheet === 'bom' && bom ? bom : `
       <h2>${beat && !inTour ? `<i>${beat}</i>` : ''}${esc(main.t)}</h2>
@@ -462,7 +464,7 @@ card.addEventListener('click', (e) => {
   if (a === 'next') advance(1); else if (a === 'prev') advance(-1);
   else if (a === 'tear') openTear(station().id);
   else if (a === 'photo') openPhoto(photosOf(cur, station().id, tour != null && !beat ? station().beats.indexOf(beatFor(TOUR[tour], station())) : beat));
-  else if (a === 'fold') { b.textContent = card.classList.toggle('fold') ? '+' : '–'; wantOffset(); }
+  else if (a === 'fold') { const f = card.classList.toggle('fold'); document.body.classList.toggle('folded', f); const s = station(); if (s && !isMobile()) { const v = tour != null && !beat ? tourView(TOUR[tour], s) : viewOf(s, s.beats[beat]); flyTo(v.pos, v.tgt, 420); } wantOffset(); }
   else if (a === 'say') { if (isSpeaking()) { setAuto(false); stopSpeak(); } else sayCard(); }
 });
 const goLink = (k) => { const [d, sid] = k.split('/'), i = D[d]?.stations.findIndex((s) => s.id === sid); if (i >= 0) { setAuto(false); go(d, i); } };

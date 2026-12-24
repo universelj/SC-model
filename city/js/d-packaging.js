@@ -141,7 +141,7 @@ export function build() {
     stations.push({
       id, no: String(i + 1).padStart(2, '0'), name: s.name, tag: isAdv ? '先进封装 · 产品线' : id === 'shipping' ? '出厂' : '传统封装产线',
       lead: s.oneLine, rows: rowsOf(s),
-      base: BASE[id], at: AT[id] && Object.fromEntries(Object.entries(AT[id]).map(([k, v]) => [k, v.map((n, j) => n + BASE[id][j])])), focus: p, dist: isAdv ? 11.5 : id === 'shipping' ? 16 : 10, dir: isAdv ? [0.3, 0.6, -1] : [0.2, 0.75, 1],
+      base: BASE[id], at: AT[id] && Object.fromEntries(Object.entries(AT[id]).map(([k, v]) => [k, v.map((n, j) => n + BASE[id][j])])), focus: p, dist: isAdv ? 11.5 : id === 'shipping' ? 16 : 10, dir: isAdv ? [0, 0.6, -1] : [0, 0.5, 1],
     });
   });
   let active = '*'; // '*' 只在加载时用来找出哪些零件会动；之后只有正在看的那台机器会动，其余静止，免得满屏乱晃

@@ -435,3 +435,32 @@ body:not(.in-district) .hint { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .tp, .tl { transition: none; } }
 .c-seg + .c-body { padding-top: 14px; }
+
+/* ---------- 电脑上：讲解是贴着右边的一整条面板 ---------- */
+.c-open { display: none; }
+.c-hard { margin: 14px 0 12px; padding: 12px 14px 5px; background: #faf6ef; border-radius: 12px; } .c-hard h3 { margin-top: 0; }
+@media (min-width: 761px) {
+  body { --cw: clamp(340px, 31vw, 430px); }
+  .call { right: 0; top: 0; bottom: 0; transform: none; width: var(--cw); height: auto; border-radius: 0; box-shadow: none; border-left: 1px solid #e4dccf; }
+  .c-top { padding: 16px 14px 0 28px; font-size: 13px; }
+  .c-seg { margin: 6px 28px 0; gap: 24px; } .c-seg button { padding: 10px 0 11px; font-size: 15px; }
+  .c-body { padding: 0 28px 24px; scrollbar-width: thin; scrollbar-color: #d9cbb5 transparent; } .c-seg + .c-body { padding-top: 22px; }
+  .call h2 { font-size: 25px; line-height: 1.32; margin-bottom: 14px; } .call h2 i { min-width: 28px; height: 28px; line-height: 28px; font-size: 15px; vertical-align: 4px; }
+  .call p { font-size: 15.5px; line-height: 1.8; } .call p.key { font-size: 17.5px; line-height: 1.7; } .call p.more { font-size: 14.5px; }
+  .c-photo { width: calc(100% + 56px); margin: 0 -28px 14px; }
+  .c-deep { margin-top: 18px; } .c-deep h3 { margin: 20px 0 8px; font-size: 16px; color: var(--black); }
+  .c-deep p, .c-deep li { font-size: 15.5px; line-height: 1.75; } .c-deep li { padding: 0 0 11px 36px; }
+  .c-deep li::before { width: 23px; height: 23px; line-height: 23px; font-size: 12.5px; top: 2px; } .c-deep li:not(:last-child)::after { left: 11px; top: 28px; bottom: 0; }
+  .c-hard { margin: 18px 0 16px; padding: 15px 17px 9px; } .c-hard h3 { margin: 0 0 6px; }
+  .c-tear { padding: 14px 16px; border-color: transparent; background: #f4ece0; } .c-tear:hover { background: #eee3d3; } .c-tear b { font-size: 15.5px; }
+  .bm h3 { font-size: 16px; color: var(--black); margin: 4px 0 6px; } .bm ul + h3 { margin-top: 24px; } .bm li { padding: 12px 0; } .bm li b { font-size: 15.5px; } .bm li span { font-size: 14px; } .bm li em { font-size: 13px; }
+  .c-foot { padding: 14px 28px 18px; border-top: 1px solid var(--tan-p); } .c-foot .primary { max-width: 210px; }
+  body.in-district:not(.expanded):not(.folded) .top { right: var(--cw); }
+  body.in-district:not(.expanded):not(.folded) .rail { left: calc((100vw - var(--cw)) / 2); max-width: calc(100vw - var(--cw) - 24px); }
+  body.in-district:not(.expanded):not(.folded) .rail.tour { width: min(860px, calc(100vw - var(--cw) - 24px)); }
+  body.in-district:not(.expanded):not(.folded) .zoomer { right: calc(var(--cw) + 12px); }
+  .call.fold { width: 44px; top: 50%; bottom: auto; height: 116px; transform: translateY(-50%); border-radius: 12px 0 0 12px; box-shadow: 0 8px 26px rgba(50,38,20,.2); }
+  .call.fold > *:not(.c-open) { display: none; }
+  .call.fold .c-open { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 100%; border: 0; background: none; font-size: 18px; color: var(--tan-d); cursor: pointer; } .c-open span { writing-mode: vertical-rl; font-size: 14px; letter-spacing: 3px; }
+  body.folded .zoomer { right: 56px; }
+}
