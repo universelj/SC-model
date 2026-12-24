@@ -420,7 +420,7 @@ function renderCard() {
   const dp = depthOf(cur, s.id, inTour ? s.beats.indexOf(beatFor(T, s)) : beat);
   const deep = dp ? `<div class="c-deep"><h3>工作原理</h3><p>${hl(dp.how)}</p><h3>怎么操作</h3><ol>${dp.steps.map((x) => `<li>${hl(x)}</li>`).join('')}</ol><h3>难点和门道</h3><p>${hl(dp.hard)}</p></div>` : '';
   const st = `${cur}/${s.id}`; if (card.dataset.st !== st) { card.dataset.st = st; sheet = 'talk'; }
-  const bom = bomHTML(D, cur, s), tear = cur === 'equip' && TEAR[s.id], seg = bom ? `<div class="c-seg" role="group" aria-label="切换内容"><button data-sheet="talk" class="${sheet === 'talk' ? 'on' : ''}">讲解</button>${tear ? '<button data-a="tear">拆解图</button>' : ''}<button data-sheet="bom" class="${sheet === 'bom' ? 'on' : ''}">设备和材料清单</button></div>` : '';
+  const bom = bomHTML(D, cur, s), tear = tearOf(cur, s), seg = bom ? `<div class="c-seg" role="group" aria-label="切换内容"><button data-sheet="talk" class="${sheet === 'talk' ? 'on' : ''}">讲解</button>${tear ? '<button data-a="tear">拆解图</button>' : ''}<button data-sheet="bom" class="${sheet === 'bom' ? 'on' : ''}">设备和材料清单</button></div>` : '';
   card.classList.toggle('bom', sheet === 'bom' && !!bom);
   card.innerHTML = `
     <div class="c-top"><span class="c-no">${beat || T ? esc(s.name) : esc(s.tag || D[cur].info.name)}</span><span class="c-where">${esc(where)}</span>
@@ -433,7 +433,7 @@ function renderCard() {
       ${rest ? `<p>${hl(rest)}</p>` : ''}
       ${main.more ? `<p class="more">${hl(main.more)}</p>` : ''}
       ${figs.length ? `<div class="c-figs">${figs.map((f) => `<div><b>${esc(f.value)}</b><span>${esc(f.label)} · ${esc(f.year)}</span></div>`).join('')}</div>` : ''}
-      ${tear && !beat ? `<button class="c-tear" data-a="tear"><b>拆开看里面</b><span>剖面图 + ${tear.parts.length} 个核心零部件</span><i>›</i></button>` : ''}
+      ${tear && !beat ? `<button class="c-tear" data-a="tear"><b>拆开看：${esc(tear.name)}</b><span>${tear.parts.length} 个核心零部件</span><i>›</i></button>` : ''}
       ${deep}
       <div class="c-ask"><span>想深入</span>${tabs.map((t) => `<button data-tab="${t}">${TAB_ASK[t]}</button>`).join('')}</div>`}
     </div>
@@ -478,6 +478,7 @@ function paintSay(v) {
 }
 /* ---------- 设备拆解图：左边剖面图，右边零部件；点哪个讲哪个 ---------- */
 const tearList = (t) => t.parts.map(([name, what, why, who, worn], i) => `<button class="td-p" data-tp="${i + 1}"><h4><i>${i + 1}</i>${esc(name)}${worn ? '<em>易耗件</em>' : ''}</h4><p>${esc(what)}</p><p class="why">为什么关键：${esc(why)}</p>${who ? `<p class="who">${esc(who)}</p>` : ''}</button>`).join('');
+const tearOf = (did, s) => ((did === 'equip' || did === 'packaging') && TEAR[s.id]) || null;
 let tearAt = 0, tearFrom = null;
 function openTear(id) {
   const t = TEAR[id], box = $('#tear'); if (!t) return;
@@ -521,7 +522,7 @@ function renderBook() {
   const ph = photosOf(cur, s.id);
   const pics = ph.length ? `<div class="b-ph">${ph.map((p, i) => `<button data-p="${i}"><img src="${esc(p.src)}" alt="${esc(p.cap)}" loading="lazy"><span>${esc(p.cap)}</span></button>`).join('')}</div>` : '';
   $('#pBody').innerHTML = GL ? (on?.id === 'learn' ? pics : '') + (on?.html || '') + sourcesHTML(d, s)
-    : `<div class="nogl-note">这台设备显示不了 3D 画面，这里是文字版，内容一样。也可以看 <a href="cards.html">小区目录</a>。</div>${pics}${cur === 'equip' && TEAR[s.id] ? `<h3 class="b-h">拆开看里面</h3><div class="td-in">${tearSVG(s.id)}${tearList(TEAR[s.id])}</div>` : ''}${bomHTML(D, cur, s) ? `<h3 class="b-h">设备和材料清单</h3>${bomHTML(D, cur, s)}` : ''}${tabs.map((t) => `<h3 class="b-h">${t.name}</h3>${t.html}`).join('')}${sourcesHTML(d, s)}`;
+    : `<div class="nogl-note">这台设备显示不了 3D 画面，这里是文字版，内容一样。也可以看 <a href="cards.html">小区目录</a>。</div>${pics}${tearOf(cur, s) ? `<h3 class="b-h">拆开看里面</h3><div class="td-in">${tearSVG(s.id)}${tearList(TEAR[s.id])}</div>` : ''}${bomHTML(D, cur, s) ? `<h3 class="b-h">设备和材料清单</h3>${bomHTML(D, cur, s)}` : ''}${tabs.map((t) => `<h3 class="b-h">${t.name}</h3>${t.html}`).join('')}${sourcesHTML(d, s)}`;
   $('#pBody').scrollTop = 0;
 }
 $('#pTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; renderBook(); } });

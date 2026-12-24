@@ -1,15 +1,8 @@
 // 设备拆解图：一张剖面图 + 核心零部件清单。图是示意，不按比例，也不对应某一家的具体型号。
 // parts 每行：[名称, 干什么, 为什么关键, 常见供应商（可空）, 是否要定期更换, 标注文字的位置 [x,y], 引线指到哪 [x,y]]
 // draw(p) 里用 p(n, …图形) 画第 n 个零件（从 1 开始），没编号的图形直接写。
-const E = (t, a, s = '') => `<${t} ${Object.entries(a).map(([k, v]) => `${k}="${v}"`).join(' ')}>${s}</${t}>`;
-const R = (x, y, w, h, fill, rx = 4, o = {}) => E('rect', { x, y, width: w, height: h, rx, fill, ...o });
-const O = (cx, cy, r, fill, o = {}) => E('circle', { cx, cy, r, fill, ...o });
-const L = (d, stroke, w = 3, o = {}) => E('path', { d, fill: 'none', stroke, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', ...o });
-const F = (d, fill, o = {}) => E('path', { d, fill, ...o });
-const T = (x, y, t, o = {}) => E('text', { x, y, 'font-size': 13, fill: '#77716a', 'text-anchor': 'middle', ...o }, t);
-const A = (d, c = '#b22e29', w = 2.5) => L(d, c, w, { 'marker-end': 'url(#arw)' });
-const W = '#e2ddd4', S = '#a4abb0', M = '#c9cdd0', B = '#6f8fa8', G = '#b09673', D = '#4a4f57', P = '#b79be0', Q = '#d9e6ea', H = '#e08a4a', Y = '#e0b85c', V = '#7d9a76', WF = '#8d9cab';
-const coil = (x, y, n, dx, r, c = '#c07a4a') => Array.from({ length: n }, (_, i) => O(x + i * dx, y, r, c, { stroke: '#8a4f28', 'stroke-width': 1.5 })).join('');
+import { E, R, O, L, F, T, A, W, S, M, B, G, D, P, Q, H, Y, V, WF, coil } from './tear-kit.js';
+import PACK from './teardown-pack.js';
 
 export const TEAR = {
   scanner: { name: '浸没式光刻机', one: '激光穿过掩膜版，再经过一根一人多高的镜头缩小 4 倍，隔着一层水照到晶圆上。', parts: [
@@ -112,6 +105,7 @@ export const TEAR = {
     ['终点检测', '从垫子下面打光上来，看反光变化判断磨到哪层', '多磨几秒，铜线就会变薄', '', 0, [210, 440], [246, 330]],
     ['清洗刷和甩干', '两根软滚刷夹着晶圆刷，再甩干', '磨完表面全是颗粒，不马上洗就粘牢了', '', 1, [590, 440], [580, 330]],
   ], draw: (p) => p(4, R(120, 276, 380, 26, S, 5), R(290, 302, 40, 76, D, 4), L('M280 394A34 11 0 0 0 344 390', '#b22e29', 2.5, { 'marker-end': 'url(#arw)' })) + p(3, R(120, 256, 380, 20, '#e6d9bd', 3), ...Array.from({ length: 18 }, (_, i) => R(132 + i * 20.5, 256, 4, 8, '#b9a67c', 0))) + p(1, R(198, 60, 24, 90, M, 3), R(150, 148, 122, 88, W, 10), ...[160, 190, 220, 250].map((x, i) => R(x, 206, [26, 26, 26, 14][i], 22, Q, 8, { stroke: '#8aa2ac' })), A('M174 168V200', B, 2), A('M210 168V200', B, 2), A('M246 168V200', B, 2)) + R(162, 236, 98, 8, WF, 1) + p(2, R(146, 230, 14, 24, G, 2), R(262, 230, 14, 24, G, 2)) + p(5, L('M400 90H345V190', B, 8), O(345, 208, 5, B), O(345, 226, 5, B), F('M320 256Q345 244 372 256Z', B, { opacity: .7 })) + p(6, L('M520 170H450V206', S, 10), R(418, 206, 64, 16, D, 4), ...Array.from({ length: 9 }, (_, i) => F(`M${422 + i * 6.4} 222h6l-3 8Z`, Y))) + p(7, R(238, 276, 24, 26, Q, 2), R(234, 312, 34, 24, D, 4), L('M250 312V250', '#b22e29', 2.5, { 'stroke-dasharray': '4 3' })) + p(8, R(530, 260, 120, 130, W, 8), R(585, 276, 7, 100, WF, 1), ...[0, 1, 2, 3].map((i) => O(570, 288 + i * 24, 13, Q, { stroke: '#8aa2ac' }) + O(607, 288 + i * 24, 13, Q, { stroke: '#8aa2ac' }))) },
+  ...PACK,
 };
 
 // 画出整张图；零件是可以点的组，标注带引线
