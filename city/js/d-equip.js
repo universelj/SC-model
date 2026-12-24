@@ -22,6 +22,8 @@ export function build() {
   inner.position.set(-3, 0.2, 2.5);
   group.add(inner);
   const res = buildFactory(inner, { machines: MACHINES, onPickMachine() {}, onPickPart() {} });
+  // 屋顶是敞开的，高墙不投影，不然整个车间都罩在影子里
+  inner.traverse((o) => { const q = o.isMesh && o.geometry.parameters; if (q && Math.min(q.height, Math.max(q.width, q.depth || 0)) > 4) o.castShadow = false; });
   // 每台机器的部件讲解点：位置用 factory.js 里部件标签的位置
   const partsOf = (id) => Object.entries(res.stations[id].parts || {}).filter(([pid]) => PARTS[pid]).map(([pid, info]) => {
     const p = info.label.clone().applyMatrix4(res.stations[id].group.matrixWorld);

@@ -73,12 +73,15 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .b-ana > span { display: block; font-size: 12.5px; font-weight: 700; color: var(--tan-d); }
 .b-lead { margin-bottom: 20px; }
 .b-lead .t { font-size: 17px; line-height: 1.7; }
+.p-body > .it:first-child { border-top: 0; padding-top: 0; }
 .it { padding: 14px 0; border-top: 1px solid #eee8de; }
 .it h4 { margin: 0 0 4px; font-size: 13px; color: var(--tan-d); }
 .t { font-size: 15.5px; line-height: 1.75; color: var(--black); font-weight: 700; }
 .r { font-size: 14.5px; line-height: 1.85; color: #4b4741; margin-top: 4px !important; }
+.r.one { font-size: 15px; color: var(--dark); margin-top: 0 !important; }
 .r.long { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.it.open .r.long, .b-lead .r.long { display: block; }
+.it.open .r.long, .b-lead .r.one { font-size: 15px; color: var(--dark); margin-top: 0 !important; }
+.r.long { display: block; }
 .it.open .b-more, .b-lead .b-more { display: none; }
 .b-more { border: 0; background: none; color: var(--tan-d); font-size: 13px; padding: 4px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .it small, .b-ana small, .b-lead small { font-size: 12px; font-weight: 400; color: #77716a; }

@@ -6,28 +6,65 @@ import { C, box, cyl, mat, textPlane, person } from './kit.js';
 const K = { litho: 0xe0b85c, etch: 0xb5644f, depo: 0x6f8fa8, clean: 0x8fb8c9, furnace: 0x9a7f63, implant: 0x8c6fa8, cmp: 0x7d9a76, metro: 0x8b8f95 };
 export const BAY_NAME = { litho: '光刻', etch: '刻蚀', depo: '薄膜', clean: '清洗', furnace: '炉管', implant: '注入', cmp: '抛光', metro: '检测' };
 
-// 小号设备：看轮廓就能分出是哪一类，顶上色带和地面区名同色
+// 小号设备：按真机的样子做，正面都有晶圆盒装卸口、屏幕和三色灯；顶上色带和地面区名同色
+const SHELL = 0xece9e2, SEAM = 0xc4c0b7, BLACK = 0x2f3236, shiny = { roughness: 0.3, metalness: 0.65 };
+const n = { cast: false };
+const dome = (r, h, c, x, y, z) => { // 带法兰和圆顶的真空腔
+  const pts = [[0, 0], [r, 0], [r, h * 0.62], [r * 1.12, h * 0.62], [r * 1.12, h * 0.7], [r * 0.96, h * 0.72], [r * 0.8, h * 0.9], [r * 0.4, h], [0, h]].map(([a, b]) => new THREE.Vector2(a, b));
+  const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 16), mat(c, { roughness: 0.42, metalness: 0.3 })); m.position.set(x, y, z); m.castShadow = true; return m;
+};
+const pipe = (pts, r, c) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 8, r, 5), mat(c, shiny));
+function front(g, w, z, ports) { // 装卸口：一排晶圆盒 + 屏幕 + 三色灯
+  for (let i = 0; i < ports; i++) {
+    const x = (i - (ports - 1) / 2) * 0.4;
+    g.add(box(0.32, 0.36, 0.16, SHELL, x, 0, z + 0.08), box(0.34, 0.03, 0.26, BLACK, x, 0.36, z + 0.13, n), box(0.25, 0.22, 0.21, 0x5b6c78, x, 0.39, z + 0.13, { r: 0.03 }), box(0.1, 0.025, 0.1, SHELL, x, 0.61, z + 0.13, n));
+  }
+  g.add(box(0.2, 0.15, 0.03, BLACK, w / 2 - 0.16, 0.62, z + 0.015, n), box(0.16, 0.11, 0.01, 0x7fb0a4, w / 2 - 0.16, 0.64, z + 0.032, n));
+}
+const beacon = (x, y, z) => [cyl(0.014, 0.014, 0.16, C.metal, x, y, z, { seg: 6, cast: false }), cyl(0.028, 0.028, 0.05, 0x7f9b6a, x, y + 0.16, z, { seg: 8, cast: false }), cyl(0.028, 0.028, 0.05, C.tan, x, y + 0.21, z, { seg: 8, cast: false }), cyl(0.028, 0.028, 0.05, C.red, x, y + 0.26, z, { seg: 8, cast: false })];
+// 机身：底座、门缝、散热格
+function body(w, h, d, x, z, doors = 2) {
+  const g = new THREE.Group(); g.position.set(x, 0, z);
+  g.add(box(w, h, d, C.white, 0, 0.05, 0, { r: 0.03 }), box(w - 0.06, 0.06, d - 0.06, BLACK, 0, 0, 0, n));
+  for (const s of [-1, 1]) for (let k = 1; k < doors; k++) g.add(box(0.012, h * 0.8, 0.008, SEAM, -w / 2 + (w * k) / doors, 0.12, s * d / 2, n));
+  for (let k = 0; k < doors; k++) for (let i = 0; i < 3; i++) g.add(box((w / doors) * 0.5, 0.014, 0.008, SEAM, -w / 2 + (w * (k + 0.5)) / doors, 0.14 + i * 0.04, d / 2, n));
+  return g;
+}
 function tool(kind) {
-  const g = new THREE.Group(), k = K[kind], W = C.white;
-  const band = (w, d, y, x = 0, z = 0) => g.add(box(w + 0.03, 0.09, d + 0.03, k, x, y, z, { cast: false }));
-  if (kind === 'litho') {
-    g.add(box(1.9, 0.95, 1.5, W, 0, 0, 0, { r: 0.06 })); band(1.9, 1.5, 0.7);
-    g.add(box(0.9, 0.35, 0.8, C.wallDark, -0.3, 0.95, -0.2, { r: 0.05 })); g.add(box(0.7, 0.75, 1.3, W, 1.32, 0, 0, { r: 0.05 }));
-  } else if (kind === 'etch' || kind === 'depo') {
-    g.add(cyl(0.45, 0.45, 0.45, C.metal, 0, 0, -0.15, { seg: 6 })); g.add(box(1.3, 0.75, 0.4, W, 0, 0, 0.65, { r: 0.05 })); band(1.3, 0.4, 0.55, 0, 0.65);
-    for (const a of [0.15, 1.05, 2.1, 3.0]) g.add(cyl(0.24, 0.24, kind === 'depo' ? 0.72 : 0.5, k, Math.cos(a) * 0.68, 0, -0.15 - Math.sin(a) * 0.6, { seg: 14 }));
-  } else if (kind === 'furnace') {
-    g.add(box(1.0, 1.55, 1.2, W, 0, 0, 0, { r: 0.05 })); band(1.0, 1.2, 1.25); g.add(box(0.6, 0.8, 0.03, C.dark, 0, 0.3, 0.61, { cast: false }));
-  } else if (kind === 'clean') {
-    g.add(box(1.7, 0.85, 1.1, W, 0, 0, 0, { r: 0.05 })); band(1.7, 1.1, 0.62);
-    for (const x of [-0.5, 0, 0.5]) g.add(cyl(0.18, 0.18, 0.06, C.wafer, x, 0.85, 0, { seg: 16, cast: false }));
-  } else if (kind === 'implant') {
-    g.add(box(0.7, 0.9, 1.6, W, -0.6, 0, 0, { r: 0.05 })); g.add(box(1.2, 0.5, 0.5, C.metal, 0.3, 0.1, -0.4)); g.add(box(0.8, 0.8, 0.9, W, 0.8, 0, 0.3, { r: 0.05 })); band(0.8, 0.9, 0.6, 0.8, 0.3);
-  } else if (kind === 'cmp') {
-    g.add(box(1.7, 0.55, 1.3, W, 0, 0, 0, { r: 0.05 })); band(1.7, 1.3, 0.4);
-    for (const x of [-0.4, 0.4]) { g.add(cyl(0.33, 0.33, 0.06, C.dark, x, 0.55, 0, { seg: 20, cast: false })); g.add(cyl(0.13, 0.13, 0.22, C.metal, x + 0.1, 0.62, 0.05, { seg: 12 })); }
-  } else {
-    g.add(box(1.0, 0.7, 0.9, W, 0, 0, 0, { r: 0.05 })); band(1.0, 0.9, 0.5); g.add(cyl(0.12, 0.16, 0.5, C.metal, 0, 0.7, 0, { seg: 12 }));
+  const g = new THREE.Group(), k = K[kind];
+  const band = (w, d, y, x = 0, z = 0) => g.add(box(w + 0.02, 0.06, d + 0.02, k, x, y, z, { cast: false }));
+  if (kind === 'litho') { // 光刻机：长机身，旁边连着涂胶显影机
+    g.add(body(1.35, 1.0, 1.5, -0.35, 0, 3)); band(1.35, 1.5, 0.86, -0.35); g.add(box(1.0, 0.16, 1.1, SHELL, -0.4, 1.05, -0.1, { r: 0.03 }), box(0.34, 0.22, 0.5, SHELL, -0.65, 1.21, -0.2, { r: 0.03 }), cyl(0.11, 0.11, 0.3, C.metal, -0.1, 1.2, -0.25, { seg: 12, m: shiny }));
+    g.add(box(0.5, 0.42, 0.012, 0xcfa04a, -0.5, 0.36, 0.756, n), pipe([[-0.1, 1.45, -0.25], [0.1, 1.62, -0.4], [0.1, 1.5, -0.72], [0.1, 1.0, -0.78]], 0.05, C.metal), ...beacon(0.2, 1.05, 0.6));
+    g.add(body(0.62, 0.78, 1.5, 0.7, 0, 1)); band(0.62, 1.5, 0.66, 0.7); for (const z of [-0.45, 0, 0.45]) g.add(cyl(0.15, 0.17, 0.05, C.metal, 0.7, 0.83, z, { seg: 18, cast: false, m: shiny }), cyl(0.12, 0.12, 0.012, 0xd9b77e, 0.7, 0.88, z, { seg: 18, cast: false }));
+    front(new Proxy(g, { get: (t, p) => (p === 'add' ? (...a) => a.forEach((o) => { o.position.x += 0.7; t.add(o); }) : t[p]) }), 0.62, 0.75, 1);
+  } else if (kind === 'etch' || kind === 'depo') { // 集群设备：中间传送腔，四周挂工艺腔
+    const D = kind === 'depo';
+    g.add(cyl(0.44, 0.44, 0.34, C.metal, 0, 0.18, -0.15, { seg: 6, m: shiny }), cyl(0.38, 0.38, 0.03, SHELL, 0, 0.52, -0.15, { seg: 6, cast: false }), cyl(0.12, 0.12, 0.04, BLACK, 0, 0.55, -0.15, { seg: 14, cast: false }), box(0.7, 0.18, 0.6, BLACK, 0, 0, -0.15));
+    g.add(body(1.3, 0.72, 0.34, 0, 0.62, 3)); band(1.3, 0.34, 0.6, 0, 0.62); front(g, 1.3, 0.79, 3); g.add(...beacon(0.56, 0.77, 0.55));
+    for (const a of [0.12, 1.05, 2.09, 3.02]) {
+      const x = Math.cos(a) * 0.68, z = -0.15 - Math.sin(a) * 0.62;
+      g.add(box(0.34, 0.2, 0.34, C.steel, x, 0, z), dome(0.21, D ? 0.46 : 0.34, SHELL, x, 0.2, z), cyl(0.222, 0.222, 0.045, k, x, 0.32, z, { seg: 18, cast: false }));
+      if (D) g.add(box(0.2, 0.13, 0.16, C.white, x, 0.64, z, { r: 0.02 }), pipe([[x, 0.76, z], [x * 1.05, 0.92, z - 0.05], [x * 0.7, 0.95, z - 0.2], [0, 0.95, -0.9]], 0.016, C.metal));
+      else g.add(box(0.15, 0.13, 0.15, BLACK, x, 0.53, z), pipe([[x, 0.62, z], [x * 1.1, 0.74, z], [x * 1.35, 0.55, z], [x * 1.35, 0.1, z]], 0.018, C.copper));
+    }
+    g.add(box(1.0, 0.95, 0.18, C.white, 0, 0, -1.02, { r: 0.02 }), box(0.012, 0.8, 0.01, SEAM, 0, 0.08, -0.925, n));
+  } else if (kind === 'furnace') { // 立式炉：高柜子，看得见里面一摞晶圆
+    g.add(body(0.95, 1.6, 0.9, 0, -0.15, 2)); band(0.95, 0.9, 1.42, 0, -0.15); g.add(box(0.36, 0.95, 0.012, BLACK, -0.2, 0.5, 0.302, n)); for (let i = 0; i < 14; i++) g.add(cyl(0.13, 0.13, 0.012, i > 6 ? 0xe59a55 : C.wafer, -0.2, 0.56 + i * 0.06, 0.3, { seg: 14, cast: false }));
+    g.add(cyl(0.16, 0.16, 0.16, C.metal, -0.2, 1.65, -0.2, { seg: 14, m: shiny }), pipe([[-0.2, 1.8, -0.2], [0.1, 1.95, -0.3], [0.3, 1.9, -0.55], [0.3, 1.2, -0.66]], 0.035, C.metal), ...beacon(0.36, 1.65, 0.2)); front(g, 0.95, 0.3, 2);
+  } else if (kind === 'clean') { // 单片清洗机：一格格清洗槽，每格一片晶圆、一根药液臂
+    g.add(body(1.65, 0.62, 0.95, 0, -0.08, 4)); band(1.65, 0.95, 0.5, 0, -0.08); for (const x of [-0.56, 0, 0.56]) g.add(cyl(0.22, 0.24, 0.09, SHELL, x, 0.67, -0.1, { seg: 18 }), cyl(0.17, 0.17, 0.012, C.wafer, x, 0.755, -0.1, { seg: 20, cast: false, m: shiny }), pipe([[x + 0.22, 0.67, -0.32], [x + 0.22, 0.9, -0.32], [x + 0.1, 0.92, -0.2], [x, 0.8, -0.1]], 0.012, C.metal), box(0.015, 0.5, 0.9, 0xd5e2e6, x + 0.28, 0.67, -0.08, n));
+    g.add(box(1.65, 0.5, 0.05, C.white, 0, 0.67, -0.53), box(1.65, 0.05, 0.95, C.white, 0, 1.17, -0.08, { m: { transparent: true, opacity: 0.4, depthWrite: false }, cast: false }), pipe([[-0.7, 1.2, -0.5], [0, 1.28, -0.5], [0.7, 1.2, -0.5]], 0.03, 0x8fb8c9)); front(g, 1.65, 0.395, 3);
+  } else if (kind === 'implant') { // 离子注入机：离子源 → 弯磁铁 → 直管 → 靶室
+    g.add(body(0.6, 0.95, 0.7, -0.75, 0.35, 1), box(0.5, 0.1, 0.5, BLACK, -0.75, 0, -0.5)); const t = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.13, 10, 14, Math.PI / 2), mat(0x8b9aa8, shiny)); t.rotation.x = -Math.PI / 2; t.rotation.z = Math.PI / 2; t.position.set(-0.33, 0.45, -0.1); t.castShadow = true; g.add(t);
+    for (const a of [0.3, 0.8, 1.3]) { const c = box(0.09, 0.42, 0.42, k, -0.33 - Math.cos(a) * 0.42, 0.24, -0.1 - Math.sin(a) * 0.42); c.rotation.y = a; g.add(c); }
+    const p = cyl(0.08, 0.08, 0.8, C.metal, 0, 0, 0, { seg: 12, m: shiny }); p.rotation.z = Math.PI / 2; p.position.set(0.05, 0.45, -0.52); g.add(p); for (const x of [-0.2, 0.05, 0.3]) { const f = cyl(0.13, 0.13, 0.04, C.steel, 0, 0, 0, { seg: 14 }); f.rotation.z = Math.PI / 2; f.position.set(x, 0.45, -0.52); g.add(f); }
+    g.add(body(0.75, 0.85, 1.2, 0.72, 0, 2)); band(0.75, 1.2, 0.72, 0.72); g.add(...beacon(1.0, 0.9, 0.4), box(0.5, 0.2, 0.4, SHELL, 0.7, 0.9, -0.2, { r: 0.02 }));
+  } else if (kind === 'cmp') { // 抛光机：三个转盘、抛光头和横梁
+    g.add(body(1.65, 0.5, 1.15, 0, -0.05, 4)); band(1.65, 1.15, 0.38, 0, -0.05); for (const x of [-0.52, 0, 0.52]) g.add(cyl(0.24, 0.24, 0.05, 0xd9d2c4, x, 0.55, -0.12, { seg: 24, cast: false }), cyl(0.11, 0.11, 0.09, C.metal, x + 0.07, 0.6, -0.08, { seg: 16, m: shiny }), cyl(0.035, 0.035, 0.3, C.steel, x + 0.07, 0.69, -0.08, { seg: 8 }), cyl(0.045, 0.045, 0.03, C.gold, x - 0.13, 0.6, -0.2, { seg: 12, cast: false }));
+    g.add(box(1.6, 0.13, 0.26, C.white, 0, 0.97, -0.1, { r: 0.03 }), box(0.1, 0.5, 0.2, C.white, -0.76, 0.52, -0.1), box(0.1, 0.5, 0.2, C.white, 0.76, 0.52, -0.1), ...beacon(0.7, 1.1, -0.1)); front(g, 1.65, 0.525, 2);
+  } else { // 检测：石台、显微镜筒、屏幕
+    g.add(body(0.95, 0.5, 0.85, 0, -0.05, 2)); band(0.95, 0.85, 0.4, 0, -0.05); g.add(box(0.8, 0.07, 0.7, BLACK, 0, 0.55, -0.05, n), cyl(0.2, 0.2, 0.015, C.wafer, -0.1, 0.62, 0, { seg: 22, cast: false, m: shiny }), box(0.14, 0.55, 0.14, C.white, -0.1, 0.62, -0.36), box(0.16, 0.14, 0.45, C.white, -0.1, 1.1, -0.2, { r: 0.02 }), cyl(0.07, 0.07, 0.2, BLACK, -0.1, 0.9, 0, { seg: 12 }), cyl(0.03, 0.05, 0.12, C.metal, -0.1, 0.78, 0, { seg: 12 }), ...beacon(0.36, 0.62, -0.35)); front(g, 0.95, 0.375, 1);
   }
   return g;
 }

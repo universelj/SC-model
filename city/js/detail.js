@@ -40,13 +40,15 @@ const dim = (html) => html.replace(/（[^（）]*(?:20\d\d|财报|估算|公告|
 const VENUE = /科创板|创业板|主板|北交所|新三板|深交所|上交所|港交所|港股|纳斯达克|纽交所|东京|台湾|巴黎|阿姆斯特丹|韩国|首尔|法兰克福|伦敦|米兰|瑞士|新加坡|德国/;
 function companies(text) {
   const out = []; let names = [], buf = '', ok = true;
-  const flush = () => { const n = buf.trim().replace(/^[和及、]/, ''); buf = ''; if (n) { if (n.length > 16 || /[0-9]{3}|是|的|有|在/.test(n)) ok = false; names.push(n); } };
+  const flush = () => { const n = buf.trim().replace(/^[和及、]/, '').replace(/^[^：]{1,5}：/, ''); buf = ''; if (n) { if (n.length > 16 || /[0-9]{3}|是|的|有|在/.test(n)) ok = false; names.push(n); } };
   const t = String(text).replace(/。$/, '');
   for (let i = 0; i < t.length; i++) {
     if (t[i] === '（') {
       const j = t.indexOf('）', i); if (j < 0) return null;
       const v = t.slice(i + 1, j);
-      if (VENUE.test(v)) { flush(); out.push([v, names]); names = []; } else buf += `（${v}）`;
+      if (VENUE.test(v)) { // （抛光液，科创板）→ 上市地是科创板，“抛光液”记在公司名后面
+        const seg = v.split(/[，,、]/), ven = seg.filter((x) => VENUE.test(x)).join('、'), note = seg.filter((x) => !VENUE.test(x)).join('、');
+        if (note) buf += ` · ${note}`; flush(); out.push([ven, names]); names = []; } else buf += `（${v}）`;
       i = j;
     } else if ('、；，。'.includes(t[i])) flush(); else buf += t[i];
     if (/（/.test(buf) && buf.length > 24) ok = false;
@@ -54,7 +56,7 @@ function companies(text) {
   flush(); if (names.length) out.push(['', names]);
   return ok && out.length > 1 ? out : null;
 }
-const PCT = /^约?\s?(\d+(?:\.\d+)?)\s?[%％]/;
+const PCT = /^(?:约|超|近)?\s?(\d+(?:\.\d+)?)\s?[%％](?:\s?[–—~-]\s?(\d+(?:\.\d+)?)\s?[%％])?/;
 const CACHE = new Map();
 // 资料册分成几页：看懂它 / 数字 / 公司 / 投资 / 测验；没内容的页不出现
 export function bookTabs(d, s) {
@@ -72,7 +74,8 @@ export function bookTabs(d, s) {
   const tech = ptech.filter((r) => r[0] !== '打个比方' && !isCo(r[0]) && !isSrc(r[0]));
   const text = (v) => {
     const [a, b] = splitLead(v);
-    if (!b) return `<p class="t">${dim(hl(a))}</p>`;
+    if (!b) return `<p class="r one">${dim(hl(a))}</p>`; // 只有一句就不加粗，满屏粗体等于没有重点
+    if (a.length > 60) return `<p class="r one">${dim(hl(a + b))}</p>`;
     const long = b.length > 90;
     return `<p class="t">${dim(hl(a))}</p><p class="r${long ? ' long' : ''}">${dim(hl(b))}</p>${long ? '<button class="b-more">展开全部</button>' : ''}`;
   };
@@ -83,8 +86,8 @@ export function bookTabs(d, s) {
     + (s.lead ? `<div class="b-lead">${text(s.lead)}</div>` : '') + list(tech) + list(what);
   const figs = (plus.figures || []).filter((f) => f && f.value);
   const num = figs.map((f) => {
-    const p = PCT.exec(f.value), w = p ? Math.min(100, +p[1]) : null;
-    return `<div class="b-num"><b>${esc(f.value)}</b><span>${esc(f.label)}</span>${w != null ? `<i class="bar"><i style="width:${w}%"></i></i>` : ''}<em>${esc([f.year, f.note].filter(Boolean).join(' · '))}</em></div>`;
+    const p = PCT.exec(f.value), lo = p ? Math.min(100, +p[1]) : null, hi = p?.[2] ? Math.min(100, +p[2]) : null; // “10%–35%”画成一段区间
+    return `<div class="b-num"><b>${esc(f.value)}</b><span>${esc(f.label)}</span>${lo != null ? `<i class="bar"><i style="${hi ? `margin-left:${lo}%;width:${hi - lo}%` : `width:${lo}%`}"></i></i>` : ''}<em>${esc([f.year, f.note].filter(Boolean).join(' · '))}</em></div>`;
   }).join('');
   const coHTML = co.map(([k, v]) => {
     const g = VENUE.test(v) ? companies(v) : null;

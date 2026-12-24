@@ -93,6 +93,7 @@ function clampTarget() {
 function tuneNear() {
   const d = camera.position.distanceTo(target);
   const n = THREE.MathUtils.clamp(d * 0.02, 0.3, 4);
+  if (cur || d < 130) camera.layers.enable(1); else camera.layers.disable(1);
   scene.fog.near = Math.max(260, d * 1.3); scene.fog.far = Math.max(520, d * 2.6);
   if (Math.abs(n - camera.near) > 0.05) { camera.near = n; camera.updateProjectionMatrix(); }
 }
@@ -232,6 +233,13 @@ if (GL) {
     pickables.push(...mergeStatic(d.group, dyn, edge), ...mergeStatic(d.frame));
   }
   mergeStatic(city);
+  // 会动的小零件没法合并。远看全城时它们不到一个像素，放到第 1 层，走近了才画
+  const ws = new THREE.Vector3();
+  for (const id of ORDER) D[id].group.traverse((o) => {
+    if (!o.isMesh || !o.geometry) return;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    if (o.isInstancedMesh ? true : o.geometry.boundingSphere.radius * o.getWorldScale(ws).x < 1.1) o.layers.set(1);
+  });
 }
 const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
 const refreshShadow = () => { if (GL) renderer.shadowMap.needsUpdate = true; };
@@ -689,6 +697,7 @@ document.addEventListener('click', (e) => { if (!menu.hidden && !e.target.closes
 /* ---------- 点模型 ---------- */
 if (GL) {
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), el = renderer.domElement;
+  ray.layers.enable(1);
   let down = null;
   const grab = () => { if (fly) { fly = null; [off.x, off.y] = [off.tx, off.ty]; } poke(); };
   el.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; grab(); });
