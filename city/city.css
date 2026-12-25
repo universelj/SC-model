@@ -272,7 +272,7 @@ body.in #mini { bottom: calc(80px + env(safe-area-inset-bottom)); }
 #mini.open { width: 316px; padding: 4px 8px 8px; } #mini p { display: flex; justify-content: space-between; padding: 0 4px; color: var(--mute); } #mini p button { min-height: 32px; color: var(--tan-d); }
 #mini svg { display: block; width: 100%; height: auto; font-family: var(--font); }
 #mini .road { stroke: #dcd3c4; stroke-width: 3; stroke-linecap: round; } #mini .plot { fill: #f6f1e8; stroke: var(--tan); stroke-width: .8; } #mini .bld { fill: #dccfb9; } #mini g { cursor: pointer; } #mini text { font-size: 13px; text-anchor: middle; fill: var(--tan-d); }
-#mini .pg:hover .plot, #mini .pg.on .plot { fill: var(--tan-l); stroke: var(--tan-d); } #mini .pg.on text { fill: var(--ink); font-weight: 700; }
+#mini .pg:hover .plot, #mini .pg.on .plot { fill: var(--tan-l); stroke: var(--tan-d); } #mini .nm rect { fill: #fff; stroke: var(--tan-l); stroke-width: .8; } #mini .nm:hover text { fill: var(--red); } #mini .nm.on rect { fill: var(--tan-d); stroke: none; } #mini .nm.on text { fill: #fff; font-weight: 700; }
 #mini .st { fill: #fff; stroke: var(--tan-d); stroke-width: 1.2; cursor: pointer; } #mini .st.on { fill: var(--red); stroke: #fff; } #mini .st:hover { fill: var(--tan); } #mini .eye { fill: none; stroke: var(--red); stroke-width: 1.4; pointer-events: none; }
 /* 面板的宽窄、收起 */
 #grip { position: fixed; z-index: 31; top: 0; bottom: 0; right: calc(var(--pw) - 6px); width: 12px; cursor: col-resize; touch-action: none; }

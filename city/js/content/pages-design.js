@@ -82,7 +82,7 @@ export default {
       ['可以外包吗', '这里多数属于设计公司自己，也有公司只做架构，把写代码和后端交给设计服务公司。'],
     ],
     figs: [
-      { label: '设计一颗 2 纳米大芯片要花', value: '约 7.25 亿美元', note: 'IBS 估算，按从零开始设计算；写软件和做验证占了大半', src: 'ibs2nm' },
+      { label: '设计一颗 2 纳米大芯片要花', value: '约 7.25 亿美元', note: 'IBS 估算，按从零开始设计算；写软件和做验证占了大半。出处没写是哪年估的', noyear: true, src: 'ibs2nm' },
     ],
     co: [
       ['仿真验证工具', 'synopsys', 'cadence', 'siemens', 's2c'],
