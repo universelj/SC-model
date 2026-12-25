@@ -49,11 +49,12 @@ export function createWorld({ canvas, baked, ui, motion }) {
     const st = b.st.map((s) => ({ p: V3(s.w), dir: V3(s.dir).normalize(), dist: s.dist / 100, box: s.box && { c: V3(s.box), q: V3(s.box.slice(3)), r: (s.box[6] || 0) / 1000 }, at: s.at || {}, base: s.base && V3(s.base), front: s.front && V3(s.front), route: s.routeDir && V3(s.routeDir) }));
     st[0].box = { c: new THREE.Vector3(d.plot.x, 0, d.plot.z), q: new THREE.Vector3(d.plot.w / 2, 0.5, d.plot.d / 2) };
     const sign = el('dsign', `<i>${d.tier}</i>${d.name}`, () => ui.go(d.id, 0)), so = tag(new CSS2DObject(sign), new THREE.Vector3());
-    const pills = d.stations.slice(1).map((s) => { const e = el('pill', `<i>${s.no}</i>${s.name}`, () => ui.go(d.id, s.index)), o = tag(new CSS2DObject(e), st[s.index].p.clone().setY(st[s.index].p.y + 1.8)); o.visible = false; return { o, e }; });
+    const pills = d.stations.slice(1).map((s) => { const e = el('pill', '', () => ui.go(d.id, s.index)), o = tag(new CSS2DObject(e), st[s.index].p.clone().setY(st[s.index].p.y + 1.8)); e.setAttribute('aria-label', `${s.no} ${s.name}`); o.visible = false; return { o, e, s }; });
     for (const m of b.marks) { const e = el('pill mark', m.text, () => ui.go(d.id, 0)), o = tag(new CSS2DObject(e), V3(m.w)); o.visible = false; pills.push({ o, e }); }
     V[d.id] = { d, low, st, sign, so, pills, full: null };
   }
-  const placeSigns = () => { for (const { d, so, sign } of Object.values(V)) { const { x, z, w, d: dd } = d.plot, n = ui.narrow(); sign.innerHTML = n ? d.short : `<i>${d.tier}</i>${d.name}`; if (n) so.position.set(x - w / 2 - 4, 1.2, z); else so.position.set(x, 1.2, z + (d.id === 'materials' ? dd / 2 + 3 : -dd / 2 - 3)); } };
+  let sizes = new WeakMap(); // 每块牌子的宽高量一次就记住，换了屏幕宽窄再重量
+  const placeSigns = () => { sizes = new WeakMap(); for (const { d, so, sign, pills } of Object.values(V)) { const { x, z, w, d: dd } = d.plot, n = ui.narrow(); for (const { e, s } of pills) if (s) e.innerHTML = `<i>${s.no}</i><span>${n ? s.short : s.name}</span>`; sign.innerHTML = n ? d.short : `<i>${d.tier}</i>${d.name}`; if (n) so.position.set(x - w / 2 - 4, 1.2, z); else so.position.set(x, 1.2, z + (d.id === 'materials' ? dd / 2 + 3 : -dd / 2 - 3)); } };
 
   /* ---------- 镜头和操作 ---------- */
   const camera = new THREE.PerspectiveCamera(40, 1, 0.3, 1600), controls = new OrbitControls(camera, canvas), target = controls.target;
@@ -193,16 +194,54 @@ export function createWorld({ canvas, baked, ui, motion }) {
   }
   const paintDots = () => { const { beat, step } = here, on = step && !beat ? step.at : beat; for (const d of dots) { d.e.classList.toggle('on', d.n === on); d.e.classList.toggle('near', d.n === on && close); } }; // 凑近看某一处时，它自己的圆点先收起，免得挡住
 
-  /* ---------- 名牌防重叠：挤在一起时往上错开，最多错三格，还挤就暂时藏起来 ---------- */
-  const UP1 = 30, up = new WeakMap(); let tidy = true;
+  /* ---------- 名牌防重叠 ---------- */
+  // 牌子先放在自己模型的头顶上；挤的时候往旁边让一点、放到脚下，或者往上抬（牵一根细线下来）；厂房占地大，放在自己屋顶上哪都行
+  // 停稳以后多排几遍（最多 12 毫秒），谁被挤得最远下一遍就让谁先挑，留下挪得最少的那一遍。实在放不下的缩成编号：站点的牌子一块都不丢
+  const MINI = 30, put = new WeakMap(), rank = new Map(); let tidy = true, turnsOf = null;
+  const cross = (a, b, x = 3, y = 2) => a.left < b.right + x && a.right > b.left - x && a.top < b.bottom + y && a.bottom > b.top - y;
+  const stem = (r) => ({ left: r.a.x, right: r.a.x, top: r.bottom, bottom: r.bottom + r.line }), hits = (r, q) => cross(stem(r), q, 1, 0);
+  const onScreen = (box) => { const P = corners(box).map((p) => v.copy(p).project(camera).toArray()), x = P.map((p) => ((p[0] + 1) * W) / 2), y = P.map((p) => ((1 - p[1]) * H) / 2); return { left: Math.min(...x), right: Math.max(...x), top: Math.min(...y), bottom: Math.max(...y) }; };
+  // 模型高低只差一点的，牌子排成一排：头顶取这一排里最高的，脚下取最低的
+  function rows(models) {
+    const run = (key, sign, as) => { let q = null; for (const m of models.filter((x) => !x.big).sort((a, b) => (a[key] - b[key]) * sign)) { if (!q || Math.abs(m[key] - q.last) > 12) q = { at: m[key] }; q.last = m[key]; m[as] = q.at; } };
+    for (const m of models) m.big = m.bottom - m.top >= 80; run('top', 1, 'row'); run('bottom', -1, 'foot');
+  }
+  // 能放的几层：rise 往上抬多少像素，cost 算挪了多远，wide 左右最多挪多少，line 细线多长
+  function layers(a, m) {
+    const near = Math.max(8, a.w / 2 - 9), up = (r0, len) => [0, 1, 2, 3].map((n) => ({ rise: r0 + n * 30, cost: n * 38, wide: near, line: n && Math.max(0, Math.round(n * 30 + len)) })); if (!m) return up(0, -13);
+    if (!m.big) return [...up(a.y + a.h - m.row - 5, m.top - m.row), { rise: a.y - m.foot + 3, cost: 34, wide: near, foot: true }];
+    const l = up(0, -13), roof = l[0].wide = Math.max(near, Math.min(a.x - m.left, m.right - a.x) - 16); for (let n = 1; a.y + a.h + n * 30 <= m.bottom; n++) l.push({ rise: -n * 30, cost: n * 30, wide: roof }); return l;
+  }
+  // 这块牌子所有放得下的地方，挪得少的排前面。压着别人的模型、放在脚下却又挨着别人的头顶、细线被挡住，都要扣分
+  function places(a, w, solid, models) {
+    const out = [], edge = a.s ? Math.min(Math.max(a.x, 5 + w / 2), W - 5 - w / 2) - a.x : 0;
+    for (const l of a.l) for (let k = 0, far = a.s ? l.wide : 0; k <= 2 * far; k += 8) for (const d of k ? [edge - k, edge + k] : [edge]) {
+      const x = Math.round(a.x + d), y = Math.round(a.y - l.rise), r = { a, rise: Math.round(l.rise), dx: x - a.x, line: l.line || 0, left: x - w / 2, right: x + w / 2, top: y, bottom: y + a.h }; if (Math.abs(d) > far || (a.s && (r.left < 4 || r.right > W - 4)) || solid.some((q) => cross(r, q))) continue;
+      r.cost = l.cost + Math.abs(d) + (a.s && models.some((m) => m.a !== a && cross(r, m, -6, l.foot ? 14 : -6)) ? (l.foot ? 45 : 20) : 0) + (r.line && a.s && solid.some((q) => !q.dot && hits(r, q)) ? 60 : 0); out.push(r); }
+    return out.sort((p, q) => p.cost - q.cost);
+  }
+  function arrange(order, more) {
+    rank.clear(); for (;;) { const plan = new Map(), cost = new Map(), placed = []; let sum = 0, stuck = null; // 放不下的先插队，插队也放不下才缩成编号
+      for (const a of [2, 1, 0].flatMap((k) => order.filter((x) => (rank.get(x) || 0) === k))) { const k = rank.get(a) || 0, small = k > 1; let got = null, best = Infinity;
+        for (const r of small ? (a.few ||= more(a)) : a.all) { if (r.cost >= best) break; if (placed.some((q) => cross(r, q))) continue; let c = r.cost; if (a.s) for (const q of placed) { if (r.line && hits(r, q)) c += 60; if (q.line && q.a.s && hits(q, r)) c += 60; } if (c < best) { best = c; got = r; } }
+        if (!got && a.s && k < 2) { stuck = a; break; } if (got) placed.push(got); const c = got ? best + (small ? 80 : 0) : a.s ? 1000 : 60; plan.set(a, got); cost.set(a, c); sum += c; }
+      if (!stuck) return { order, plan, cost, sum, placed, mini: new Set([...rank].filter(([, k]) => k > 1).map(([a]) => a)) }; rank.set(stuck, (rank.get(stuck) || 0) + 1); }
+  }
+  const sizeOf = (e) => { let b = sizes.get(e); if (!b) { e.classList.remove('mini'); b = { w: e.offsetWidth, h: e.offsetHeight }; if (b.w) sizes.set(e, b); } return b; };
+  const spot = (o) => { v.copy(o.position).project(camera); return [((v.x + 1) * W) / 2, ((1 - v.y) * H) / 2, Math.abs(v.z) <= 1]; };
   function declutter() {
-    tidy = false; const cur = here.did, list = []; if (cur) for (const p of V[cur].pills) if (p.o.visible) list.push(p.e); for (const id of ORDER) if (V[id].so.visible) list.push(V[id].sign);
-    const placed = [...ui.solid(), ...dots.map((d) => d.e)].map((e) => e?.getBoundingClientRect()).filter((r) => r?.width), hit = (r) => placed.some((q) => r.left < q.right + 3 && r.right > q.left - 3 && r.top < q.bottom + 2 && r.bottom > q.top - 2);
-    const at = list.map((e) => { const r = e.getBoundingClientRect(), k = parseFloat(getComputedStyle(e).marginTop) || 0; return [e, { left: r.left, right: r.right, top: r.top - k, bottom: r.bottom - k }]; }).filter(([, r]) => r.right > r.left);
-    for (const [e, r0] of at) {
-      const out = cur && (r0.left < 0 || r0.right > W), max = cur ? 3 : 1; let n = 0, r = r0; while (!out && hit(r) && n < max) { n++; r = { ...r0, top: r0.top - n * UP1, bottom: r0.bottom - n * UP1 }; }
-      const hide = out || hit(r); if (hide) n = 0; if (up.get(e) !== n) { up.set(e, n); e.style.setProperty('--up', n); } e.classList.toggle('hide', hide); if (!hide) placed.push(r);
-    }
+    const still = tidy, cur = here.did, list = [], models = [], at = []; tidy = false; camera.updateMatrixWorld(); if (cur) for (const p of V[cur].pills) if (p.o.visible) list.push(p); for (const id of ORDER) if (V[id].so.visible) list.push({ e: V[id].sign, o: V[id].so });
+    const solid = ui.solid().map((e) => e?.getBoundingClientRect()).filter((r) => r?.width); for (const d of dots) { const [x, y, ok] = spot(d.o); if (ok) solid.push({ left: x - 13, right: x + 13, top: y - 13, bottom: y + 13, dot: true }); }
+    for (const { e, s, o } of list) { const { w, h } = sizeOf(e), [x, y, ok] = spot(o), a = { e, s, w, h, x, y: y - h / 2 }; if (!w) { if (still) { tidy = true; wake(60); } continue; } // 刚露面，还没量到宽窄，下一帧再排
+      if (cur && (!ok || (s ? x < 0 || x > W || y > H : x - w / 2 < 0 || x + w / 2 > W))) { e.classList.add('hide'); continue; } const box = s && V[cur].st[s.index].box; if (box) models.push(a.m = Object.assign(onScreen(box), { a })); at.push(a); }
+    rows(models); for (const a of at) { a.l = a.s ? layers(a, a.m) : layers(a).slice(0, cur ? 4 : 2); a.all = places(a, a.w, solid, models); }
+    const more = (a) => places(a, MINI, solid, models), by = (f) => at.slice().sort((a, b) => f(a) - f(b)), old = turnsOf?.did === cur ? by((a) => { const i = turnsOf.list.indexOf(a.e); return i < 0 ? 99 : i; }) : at; let p = arrange(old, more);
+    if (still && cur && at.length > 1) { const t0 = performance.now(), slow = () => performance.now() - t0 > 12, keep = (q) => { if (q.sum <= p.sum) p = q; return q; }; let seed = 7; const pick = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
+      for (let order of [at, by((a) => a.x), by((a) => -a.x), by((a) => a.y), by((a) => -a.y)]) for (let k = 0; k < 12 && !slow(); k++) { const q = keep(arrange(order, more)), turn = new Map(order.map((a, n) => [a, n - q.cost.get(a) / (8 + k)])); order = order.slice().sort((a, b) => turn.get(a) - turn.get(b)); }
+      for (let k = 0; k < 200 && !slow(); k++) { const order = p.order.slice(), [a] = order.splice(pick(order.length), 1); order.splice(pick(order.length + 1), 0, a); keep(arrange(order, more)); } } // 再随手挪一块的先后，不变差就留下
+    turnsOf = { did: cur, list: p.order.map((a) => a.e) };
+    for (const [a, r] of p.plan) { const { e } = a; e.classList.toggle('mini', p.mini.has(a)); e.classList.toggle('hide', !r); if (!r) continue; let line = a.s && r.line && !p.placed.some((q) => q !== r && hits(r, q)) && !solid.some((q) => !q.dot && hits(r, q)) ? r.line : 0; if (line) for (const q of solid) if (q.dot && hits(r, q)) line = Math.min(line, Math.max(0, Math.round(q.top - r.bottom)));
+      const k = `${r.rise} ${r.dx} ${line}`; if (put.get(e) === k) continue; put.set(e, k); e.style.setProperty('--up', `${r.rise}px`); e.style.setProperty('--side', `${r.dx}px`); e.style.setProperty('--line', `${line}px`); }
   }
 
   /* ---------- 点模型 ---------- */
@@ -270,7 +309,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
     // 机器：先正常动，时间到了或者关掉动画，就慢慢停住
     const f = active && V[active].full, goal = on && now < live && here.did && f?.res.update ? 1 : 0; speed = Math.abs(goal - speed) < 0.01 ? goal : speed + (goal - speed) * (1 - Math.exp(-dt * 2.5)); animT += Math.min(dt, 0.05) * speed; busy ||= speed > 0;
     const moving = !!f?.res.moving?.(); if (f?.res.update) try { f.res.update(animT); } catch (e) { f.res.update = null; console.error(e); }
-    if ((moving && now - shadowT > 160) || (wasMoving && !moving)) { shadowT = now; focus.shadows(); } if (moving) focus.touch(); wasMoving = moving; busy ||= moving;
+    if (wasMoving && !moving) tidy = true; if ((moving && now - shadowT > 160) || (wasMoving && !moving)) { shadowT = now; focus.shadows(); } if (moving) focus.touch(); wasMoving = moving; busy ||= moving;
     draw(); mark(); labels.render(scene, camera);
     if (!fly) { ui.eye?.(target); if (tidy || !busy || frames % 9 === 0) declutter(); }
     return busy;
