@@ -84,7 +84,7 @@ const GROUPS = {
   },
   async 停着不重画(p, ok) {
     const still = async () => { await p.waitForFunction(() => { const t = window.__city.world.test, s = t.state; window.__f = !s.fly && !s.speed && window.__f?.n === t.frames ? window.__f : { n: t.frames, at: performance.now() }; return performance.now() - window.__f.at > 2000; }, null, { polling: 200, timeout: 60000 }); const x = await p.evaluate(() => window.__city.world.test.frames); await p.waitForTimeout(3000); return (await p.evaluate(() => window.__city.world.test.frames)) - x; };
-    const home = await still(); await go(p, 'equip/etch'); await settle(p); const st = await still(); ok('画面静止 3 秒，一帧都不重画（首页、机器停下以后的站点）', home === 0 && st === 0, `首页 ${home} 帧，站点 ${st} 帧`);
+    const home = await still(); await go(p, 'equip/etch'); await settle(p); let owed = 0; for (let k = 0; k < 20; k++) { await p.waitForTimeout(100); owed = Math.max(owed, await p.evaluate(() => window.__city.world.test.owed ?? 99)); } ok('机器动着的时候，显卡欠的画面不超过三帧', owed <= 3, `欠 ${owed} 帧`); const st = await still(); ok('画面静止 3 秒，一帧都不重画（首页、机器停下以后的站点）', home === 0 && st === 0, `首页 ${home} 帧，站点 ${st} 帧`);
     const calls = await p.evaluate(async () => { window.__city.go(''); await new Promise((r) => { setTimeout(r, 50); }); await window.__city.world.test.settle(); return window.__city.world.test.calls; }); ok('全城一帧的绘制次数不超过 120', calls <= 120, String(calls));
   },
   async 旧链接(p, ok) {

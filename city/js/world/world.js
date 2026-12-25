@@ -22,7 +22,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; // 系统设了“减弱动态效果”：只淡入淡出
   const scene = new THREE.Scene(); scene.background = new THREE.Color(BG); scene.fog = new THREE.Fog(BG, 260, 520);
   Object.assign(renderer, { outputColorSpace: THREE.SRGBColorSpace, toneMapping: THREE.NeutralToneMapping });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, lite ? 1.5 : 2));
+  const crisp = Math.min(devicePixelRatio, lite ? 1.5 : 2); renderer.setPixelRatio(crisp);
   Object.assign(renderer.shadowMap, { enabled: !lite, type: THREE.PCFSoftShadowMap, autoUpdate: false });
   const labels = new CSS2DRenderer(); labels.domElement.className = 'labels'; canvas.after(labels.domElement);
   const veil = document.createElement('canvas'); veil.className = 'veil'; veil.setAttribute('aria-hidden', 'true'); labels.domElement.after(veil);
@@ -60,6 +60,16 @@ export function createWorld({ canvas, baked, ui, motion }) {
   Object.assign(controls, { enableDamping: true, dampingFactor: 0.22, rotateSpeed: 0.32, zoomSpeed: 1.1, minDistance: 4, maxDistance: 760, maxPolarAngle: Math.PI * 0.46, screenSpacePanning: false, zoomToCursor: true });
   controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }; controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
   const focus = createFocus(renderer, scene, camera, BG), draw = () => focus.render();
+
+  /* ---------- 不让显卡欠账 ---------- */
+  // 每画一帧插一个记号，显卡欠着两帧没画完就先不画新的。不然慢机器上旧画面越排越长：人已经点了别处、按了刷新，还得等它把旧的全画完
+  const gl = renderer.getContext(), owed = []; let since = 0, trust = true;
+  function mark() { const s = trust && gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!s) return; if (!owed.length) since = performance.now(); owed.push(s); gl.flush(); }
+  function behind(most = 1) {
+    while (owed.length && gl.getSyncParameter(owed[0], gl.SYNC_STATUS) !== gl.UNSIGNALED) { gl.deleteSync(owed.shift()); since = performance.now(); }
+    if (owed.length > most && performance.now() - since > 10000) { trust = false; owed.length = 0; } // 十秒没有动静，多半是这台机器的记号不灵，不等了
+    return owed.length > most;
+  }
   const off = { x: 0, y: 0, tx: 0, ty: 0 }; let W = 0, H = 0, fly = null, here = { did: null, i: 0, beat: 0, step: null }, turn = 0, landed = null;
   const shift = (x, y) => { off.x = x; off.y = y; camera.setViewOffset(W, H, x, y, W, H); };
 
@@ -131,12 +141,12 @@ export function createWorld({ canvas, baked, ui, motion }) {
   async function load(did, soon) { // soon：趁空闲提前搭，不和画面抢时间
     const s = V[did]; if (!soon) hurry.add(did); if (s.full) return s.full;
     return (s.loading ||= (async () => {
-      const rest = () => new Promise((r) => { (function go() { if (hurry.has(did)) setTimeout(r); else if (fly) setTimeout(go, 120); else if (window.requestIdleCallback) requestIdleCallback((d) => r(d.timeRemaining()), { timeout: 300 }); else setTimeout(r, 16); })(); }); // 镜头在动就先停手
-      if (!env) env = import('three/addons/environments/RoomEnvironment.js').then(async ({ RoomEnvironment }) => { await rest(); const p = new THREE.PMREMGenerator(renderer); scene.environment = p.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.35; });
+      const rest = () => new Promise((r) => { (function go() { if (hurry.has(did)) setTimeout(r); else if (fly) setTimeout(go, 120); else if (behind(0)) setTimeout(go, 40); else if (window.requestIdleCallback) requestIdleCallback((d) => r(d.timeRemaining()), { timeout: 300 }); else setTimeout(r, 16); })(); }); // 镜头在动、显卡在忙，就先停手
+      if (!env) env = import('three/addons/environments/RoomEnvironment.js').then(async ({ RoomEnvironment }) => { await rest(); const p = new THREE.PMREMGenerator(renderer); scene.environment = p.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.35; mark(); });
       const [full] = await Promise.all([buildDistrict(did, baked.d[did], { edge, edgeMin: lite ? 2.6 : 1.6, rest }), env]);
-      await renderer.compileAsync(full.group, camera, scene).catch(() => {});
+      await renderer.compileAsync(full.group, camera, scene).catch(() => {}); mark(); await rest();
       const pics = new Set(); full.group.traverse((o) => { for (const m of [o.material || []].flat()) for (const k of ['map', 'emissiveMap']) if (m[k]) pics.add(m[k]); }); let n = 0;
-      for (const t of pics) { renderer.initTexture(t); if (++n % 6 === 0) await rest(); } // 贴图先送进显卡，露面那一帧就不会卡
+      for (const t of pics) { renderer.initTexture(t); if (++n % 6 === 0) { mark(); await rest(); } } // 贴图先送进显卡，露面那一帧就不会卡
       return (s.full = full);
     })().catch((e) => { s.loading = null; ui.failed(e); return null; }));
   }
@@ -222,7 +232,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
   });
 
   /* ---------- 循环：有事才转 ---------- */
-  let raf = 0, inside = false, again = false, last = 0, until = 0, live = 0, speed = 0, animT = 0, on = motion, wasMoving = false, shadowT = 0, sum = 0, cnt = 0, frames = 0;
+  let raf = 0, inside = false, again = false, last = 0, until = 0, live = 0, speed = 0, animT = 0, on = motion, wasMoving = false, shadowT = 0, frames = 0, pace = 16; const took = [];
   // 正在画这一帧时又有人喊“再画”，只记一笔，画完再排下一帧；直接排会同时跑起好几条循环，同一帧画好几遍
   function wake(ms = 0) { until = Math.max(until, performance.now() + ms); if (inside) again = true; else if (!raf) { last = 0; raf = requestAnimationFrame(loop); } }
   function clampTarget() {
@@ -234,16 +244,23 @@ export function createWorld({ canvas, baked, ui, motion }) {
     scene.fog.near = Math.max(260, d * 1.3); scene.fog.far = Math.max(520, d * 2.6); if (Math.abs(n - camera.near) > 0.05) { camera.near = n; camera.updateProjectionMatrix(); }
   }
   function loop(now) {
-    raf = 0; inside = true; again = false; let busy = false; try { busy = tick(now); } finally { inside = false; }
-    if (busy || again || now < until) raf = requestAnimationFrame(loop); else { sum = cnt = 0; nearby(); }
+    raf = 0; if (behind(pace < 40 ? 2 : 1)) { raf = requestAnimationFrame(loop); return; } // 画得快的机器多排一帧，不影响流畅
+    inside = true; again = false; let busy = false; try { busy = tick(now); } finally { inside = false; }
+    if (busy || again || now < until) raf = requestAnimationFrame(loop); else { took.length = 0; if (renderer.getPixelRatio() < crisp) { clarity(crisp); draw(); mark(); } nearby(); }
+  }
+  // 显卡吃力时，动着的画面降一档清晰度，一停下就按最清楚的补一张。看最近这些帧的中间值，偶尔卡一下不算；走到一半不换，免得闪
+  let lean = crisp; const clarity = (x) => { if (renderer.getPixelRatio() !== x) { renderer.setPixelRatio(x); focus.touch(); } };
+  function tune(step) {
+    took.push(step); const n = took.length; if (fly || n < 8 || (n < 45 && took.reduce((x, y) => x + y) < 3000)) return;
+    const mid = took.sort((x, y) => x - y)[n >> 1], floor = mid > 120 ? 0.6 : mid > 40 ? 0.8 : 1; took.length = 0; if (mid > 21 && lean > floor) lean = Math.max(floor, lean * 0.8);
   }
   function tick(now) {
-    const step = last ? now - last : 16; last = now; const dt = Math.min(0.1, step / 1000); frames++;
-    if (step < 400) { sum += step; cnt++; } // 显卡吃力时降一档清晰度，只在镜头停下时换，免得走到一半闪一下
-    if (cnt >= 45) { const avg = sum / cnt, pr = renderer.getPixelRatio(), floor = avg > 40 ? 0.8 : 1; if (avg <= 21 || pr <= floor) sum = cnt = 0; else if (!fly) { renderer.setPixelRatio(Math.max(floor, pr * 0.8)); focus.touch(); sum = cnt = 0; } }
+    const step = last ? now - last : 16; if (last) tune(step); last = now; frames++; if (fly || speed || wheel.left || now < until) clarity(lean);
+    // 偶尔卡一下，动作只是慢一点，不会突然跳一截；一直都慢的机器按它平时的速度走，不会变成慢动作
+    const usual = pace, dt = Math.min(step, Math.max(100, usual)) / 1000; pace = pace * 0.7 + Math.min(step, 500) * 0.3;
     let busy = false;
-    if (fly) { // 按画出来的帧累计时间：偶尔卡一下也只是慢一点，不会突然跳一截
-      fly.t += Math.min(dt, 0.07) * 1000; fly.k = Math.min(1, fly.t / fly.dur); const e = fly.ease(fly.k), o1 = fly.o1 || [off.tx, off.ty];
+    if (fly) { // 按画出来的帧累计时间
+      fly.t += Math.min(step, Math.max(70, usual)); fly.k = Math.min(1, fly.t / fly.dur); const e = fly.ease(fly.k), o1 = fly.o1 || [off.tx, off.ty];
       fly.at(e, camera.position, target); shift(fly.o0[0] + (o1[0] - fly.o0[0]) * e, fly.o0[1] + (o1[1] - fly.o0[1]) * e); busy = true;
       if (fly.k >= 1) { fly = fly.next ? fly.next() : null; if (!fly) land(); }
     } else if (off.x !== off.tx || off.y !== off.ty) { const near = Math.abs(off.x - off.tx) + Math.abs(off.y - off.ty) < 0.5, k = 1 - Math.exp(-dt * 6); shift(near ? off.tx : off.x + (off.tx - off.x) * k, near ? off.ty : off.y + (off.ty - off.y) * k); busy = true; }
@@ -254,7 +271,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
     const f = active && V[active].full, goal = on && now < live && here.did && f?.res.update ? 1 : 0; speed = Math.abs(goal - speed) < 0.01 ? goal : speed + (goal - speed) * (1 - Math.exp(-dt * 2.5)); animT += Math.min(dt, 0.05) * speed; busy ||= speed > 0;
     const moving = !!f?.res.moving?.(); if (f?.res.update) try { f.res.update(animT); } catch (e) { f.res.update = null; console.error(e); }
     if ((moving && now - shadowT > 160) || (wasMoving && !moving)) { shadowT = now; focus.shadows(); } if (moving) focus.touch(); wasMoving = moving; busy ||= moving;
-    draw(); labels.render(scene, camera);
+    draw(); mark(); labels.render(scene, camera);
     if (!fly) { ui.eye?.(target); if (tidy || !busy || frames % 9 === 0) declutter(); }
     return busy;
   }
@@ -267,7 +284,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
   function resize() {
     W = innerWidth; H = innerHeight; camera.fov = ui.narrow() ? 50 : 40; camera.aspect = W / H; renderer.setSize(W, H, false); labels.setSize(W, H); focus.resize(W, H); shift(off.x, off.y); placeSigns(); wake();
   }
-  canvas.addEventListener('webglcontextlost', (e) => e.preventDefault()); canvas.addEventListener('webglcontextrestored', () => { focus.touch(); focus.shadows(); wake(); });
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); owed.length = 0; }); canvas.addEventListener('webglcontextrestored', () => { focus.touch(); focus.shadows(); wake(); });
 
   /* ---------- 对外 ---------- */
   function sync(dur) {
@@ -296,7 +313,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
         const A = aims(s.did, s.i); return { dots: s.step ? [] : A.slice(1).map((a) => at(a.dot || a.p)), main: at(s.step ? (A[s.step.at] || A[0]).p : w.tgt), free: ui.free() };
       },
       renderer, camera, target, focus, get frames() { return frames; }, get calls() { return renderer.info.render.calls; }, get state() { return { ...here, active, fly: !!fly, focus: focus.amount, picked, speed }; },
-      async settle() { for (let n = 0; n < 1200 && (fly || (here.did && active !== here.did)); n++) { if (fly) { fly.at(1, camera.position, target); fly = fly.next ? fly.next() : null; if (!fly) { shift(off.tx, off.ty); camera.lookAt(target); await land(); } } else await new Promise((r) => { setTimeout(r, 30); }); } for (let k = 0; k < 3; k++) { setFocus(); focus.finish(); } wake(); await new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }); } },
+      async settle() { for (let n = 0; n < 1200 && (fly || (here.did && active !== here.did)); n++) { if (fly) { fly.at(1, camera.position, target); fly = fly.next ? fly.next() : null; if (!fly) { shift(off.tx, off.ty); camera.lookAt(target); await land(); } } else await new Promise((r) => { setTimeout(r, 30); }); } for (let k = 0; k < 3; k++) { setFocus(); focus.finish(); } const n = frames, beat = () => new Promise((r) => { requestAnimationFrame(r); }); wake(); do await beat(); while (frames === n); const s = owed.at(-1); while (owed.includes(s)) { behind(); await beat(); } }, get owed() { return owed.length; } },
   };
   return api;
 }
