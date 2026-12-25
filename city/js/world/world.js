@@ -64,7 +64,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
   /* ---------- 不让显卡欠账 ---------- */
   // 每画一帧插一个记号，显卡欠着两帧没画完就先不画新的。不然慢机器上旧画面越排越长：人已经点了别处、按了刷新，还得等它把旧的全画完
   const gl = renderer.getContext(), owed = []; let since = 0, trust = true;
-  function mark() { const s = trust && gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!s) return; if (!owed.length) since = performance.now(); owed.push(s); gl.flush(); }
+  function mark(send) { const s = trust && gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!s) return; if (!owed.length) since = performance.now(); owed.push(s); if (send) gl.flush(); } // send：后台准备的东西不上屏，要主动送出去
   function behind(most = 1) {
     while (owed.length && gl.getSyncParameter(owed[0], gl.SYNC_STATUS) !== gl.UNSIGNALED) { gl.deleteSync(owed.shift()); since = performance.now(); }
     if (owed.length > most && performance.now() - since > 10000) { trust = false; owed.length = 0; } // 十秒没有动静，多半是这台机器的记号不灵，不等了
@@ -142,11 +142,11 @@ export function createWorld({ canvas, baked, ui, motion }) {
     const s = V[did]; if (!soon) hurry.add(did); if (s.full) return s.full;
     return (s.loading ||= (async () => {
       const rest = () => new Promise((r) => { (function go() { if (hurry.has(did)) setTimeout(r); else if (fly) setTimeout(go, 120); else if (behind(0)) setTimeout(go, 40); else if (window.requestIdleCallback) requestIdleCallback((d) => r(d.timeRemaining()), { timeout: 300 }); else setTimeout(r, 16); })(); }); // 镜头在动、显卡在忙，就先停手
-      if (!env) env = import('three/addons/environments/RoomEnvironment.js').then(async ({ RoomEnvironment }) => { await rest(); const p = new THREE.PMREMGenerator(renderer); scene.environment = p.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.35; mark(); });
+      if (!env) env = import('three/addons/environments/RoomEnvironment.js').then(async ({ RoomEnvironment }) => { await rest(); const p = new THREE.PMREMGenerator(renderer); scene.environment = p.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.35; mark(true); });
       const [full] = await Promise.all([buildDistrict(did, baked.d[did], { edge, edgeMin: lite ? 2.6 : 1.6, rest }), env]);
-      await renderer.compileAsync(full.group, camera, scene).catch(() => {}); mark(); await rest();
+      await renderer.compileAsync(full.group, camera, scene).catch(() => {}); mark(true); await rest();
       const pics = new Set(); full.group.traverse((o) => { for (const m of [o.material || []].flat()) for (const k of ['map', 'emissiveMap']) if (m[k]) pics.add(m[k]); }); let n = 0;
-      for (const t of pics) { renderer.initTexture(t); if (++n % 6 === 0) { mark(); await rest(); } } // 贴图先送进显卡，露面那一帧就不会卡
+      for (const t of pics) { renderer.initTexture(t); if (++n % 6 === 0) { mark(true); await rest(); } } // 贴图先送进显卡，露面那一帧就不会卡
       return (s.full = full);
     })().catch((e) => { s.loading = null; ui.failed(e); return null; }));
   }

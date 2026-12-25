@@ -20,7 +20,15 @@ function matcher(did) {
 }
 export function linker(did) {
   const seen = new Set(), { map, re } = matcher(did);
-  return (text) => { let out = '', at = 0; const t = String(text ?? ''); for (const m of t.matchAll(re)) { const i = map.get(m[0]); if (i === undefined || seen.has(i)) continue; seen.add(i); out += esc(t.slice(at, m.index)) + `<button type="button" class="term" data-g="${i}">${esc(m[0])}</button>`; at = m.index + m[0].length; } return out + esc(t.slice(at)); };
+  return (text) => {
+    let out = '', at = 0; const t = String(text ?? '');
+    for (const m of t.matchAll(re)) {
+      const i = map.get(m[0]); if (i === undefined || seen.has(i)) continue; seen.add(i);
+      const end = m.index + m[0].length, open = /[（(“‘《]*$/.exec(t.slice(at, m.index))[0], shut = /^[，。、；：！？）)”’》]*/.exec(t.slice(end))[0], b = `<button type="button" class="term" data-g="${i}">${esc(m[0])}</button>`; // 标点跟着名词走，不会单独掉到下一行开头
+      out += esc(t.slice(at, m.index - open.length)) + (open || shut ? `<span class="nb">${esc(open)}${b}${esc(shut)}</span>` : b); at = end + shut.length;
+    }
+    return out + esc(t.slice(at));
+  };
 }
 /* 出处：refs.js 里的短名 → 能点开的链接 */
 export const refs = (keys, word = '出处') => { const l = [keys].flat().filter((k) => REF[k]); return l.map((k, i) => `<a class="ref" href="${esc(REF[k][1])}" target="_blank" rel="noopener" title="${esc(REF[k][0])}">${word}${l.length > 1 ? i + 1 : ''}</a>`).join(''); };

@@ -99,7 +99,7 @@ blockquote b { display: block; font-size: 13px; color: var(--tan-d); }
 .hard { margin-top: 10px; padding: 14px 17px 15px; border-radius: 12px; background: #fbf1ee; }
 .p-body .hard h3 { margin: 0 0 4px; }
 .term { border-bottom: 1px dashed var(--tan); line-height: 1.3; cursor: help; }
-.term:hover { color: var(--red); }
+.term:hover { color: var(--red); } .nb { white-space: nowrap; }
 .ref { margin-left: 5px; padding: 0 5px; border-radius: 5px; background: var(--card); color: var(--tan-d); font-size: 11.5px; font-weight: 400; line-height: 1.6; text-decoration: none; white-space: nowrap; }
 .ref:hover { background: var(--tan-l); color: var(--ink); }
 .loading { padding: 20px 0; color: var(--mute); }
