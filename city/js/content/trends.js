@@ -1,0 +1,30 @@
+// 关键数字的历年走势（只有数据）。v 对应 2021–2025 五年，null = 没查到可靠的数；src 指向 refs.js；at = 放在哪几站的“数字”页
+export const YEARS = [2021, 2022, 2023, 2024, 2025];
+export const TRENDS = [
+  { id: 'chip', name: '全球芯片销售额', unit: '亿美元', v: [5559, 5741, 5268, 6305, 7917], note: '2026 年预计约 1.8 万亿美元，主要是 AI 和存储涨价拉动', src: ['sia21', 'sia23', 'sia25', 'wsts26'], at: ['design/gate', 'fab/overview'] },
+  { id: 'eqw', name: '全球芯片设备销售额', unit: '亿美元', v: [1026, 1076, 1063, 1171, 1351], note: '2026 年预计 1820 亿，2027 年 2400 亿', src: ['semieq21', 'semieq22', 'semieq23', 'semieq24', 'semieq25', 'semieqf'], at: ['equip/overview'] },
+  { id: 'eqcn', name: '中国大陆买的芯片设备', unit: '亿美元', v: [296, 283, 366, 496, 493], note: '2020 年以来大多数年份是全球最大买家；2025 年第二是台湾 315 亿，第三是韩国 258 亿', src: ['semieq21', 'semieq22', 'semieq23', 'semieq24', 'semieq25'], at: ['equip/overview'] },
+  { id: 'mat', name: '全球芯片材料销售额', unit: '亿美元', v: [668, 727, 667, 675, 732], note: '2025 年：晶圆制造材料 458 亿，封装材料 274 亿', src: ['semimat22', 'semimat25'], at: ['materials/overview'] },
+  { id: 'warea', name: '全球硅片出货面积', unit: '百万平方英寸', v: [14165, 14713, 12602, 12266, 12973], note: '2023 年客户清库存，出货比上一年少 14%，2025 年才回升', src: ['semiwf24', 'semiwf25'], at: ['materials/wafer'] },
+  { id: 'wrev', name: '全球硅片销售额', unit: '亿美元', v: [126, 138, 123, 115, 114], note: '面积回升、金额没涨，说明价格还在跌', src: ['semiwf24', 'semiwf25'], at: ['materials/wafer'] },
+  { id: 'cnout', name: '中国集成电路产量', unit: '亿块', v: [3594.3, 3241.9, 3514.4, 4514.2, 4842.8], src: ['stat21', 'stat22', 'stat23', 'stat24', 'stat25'], at: ['fab/overview'] },
+  { id: 'cnin', name: '中国集成电路进口额', unit: '亿元', v: [27935, 27663, 24591, 27445, 30355], note: '进口额仍是出口额的两倍多', src: ['stat21', 'stat22', 'stat23', 'stat24', 'stat25'], at: ['fab/overview'] },
+  { id: 'cnex', name: '中国集成电路出口额', unit: '亿元', v: [9930, 10254, 9568, 11352, 14442], src: ['stat21', 'stat22', 'stat23', 'stat24', 'stat25'], at: ['fab/overview', 'packaging/shipping'] },
+  { id: 'tsrev', name: '台积电营收', unit: '亿美元', v: [568.2, 758.8, 693.0, 900.8, 1224.2], src: ['tsar21', 'tsar22', 'tstf24', 'tsq425'], at: ['fab/adv'] },
+  { id: 'tsgm', name: '台积电毛利率', unit: '%', v: [51.6, 59.6, 54.4, 56.1, 59.9], note: '满产、涨价、先进工艺占比高，三样都推高毛利率', src: ['tsar21', 'tsar22', 'tstf24', 'tsq425'], at: ['fab/adv'] },
+  { id: 'tscap', name: '台积电资本开支', unit: '亿美元', v: [300, 362.9, 304.5, 297.6, 409], note: '2026 年计划 600 亿–640 亿美元', src: ['tsar21', 'tstf24', 'tsq425', 'tsq326'], at: ['fab/adv'] },
+  { id: 'smrev', name: '中芯国际营收', unit: '亿美元', v: [54.4, 72.7, 63.2, 80.3, 93.3], src: ['smic22', 'smic23', 'smic24', 'smic25'], at: ['fab/mature'] },
+  { id: 'smgm', name: '中芯国际毛利率', unit: '%', v: [30.8, 38.0, 19.3, 18.0, 21.0], note: '营收创新高、毛利率却没回到 2022 年：新厂折旧多、成熟工艺竞争激烈', src: ['smic22', 'smic23', 'smic24', 'smic25'], at: ['fab/mature'] },
+  { id: 'smut', name: '中芯国际产能利用率', unit: '%', v: [null, 92, 75, 85.6, 93.5], note: '2021 年只有按季度的数，在 98.7%–100.4% 之间', src: ['smic22', 'smic23', 'smic24', 'smic25'], at: ['fab/mature'] },
+  { id: 'hhut', name: '华虹产能利用率', unit: '%', v: [107.5, 107.4, 94.3, 99.5, 106.1], note: '超过 100% 是因为按设计产能算，加班加点能多做一些', src: ['hh22', 'hh24', 'hh25'], at: ['fab/special'] },
+  { id: 'hhgm', name: '华虹毛利率', unit: '%', v: [27.7, 34.1, 21.3, 10.2, 11.8], note: '厂是满的，毛利率却只有高点的三分之一：看工厂不能只看开工率', src: ['hh22', 'hh24', 'hh25'], at: ['fab/special'] },
+  { id: 'hyop', name: 'SK 海力士营业利润', unit: '万亿韩元', v: [12.41, 7.01, -7.73, 23.47, 47.2], note: '两年时间从大亏到历史最高，存储就是这样大起大落', src: ['hynix22', 'hynix24', 'hynix25'], at: ['fab/dram', 'design/memchip'] },
+  { id: 'asml', name: 'ASML 净销售额', unit: '亿欧元', v: [186, 212, 275.6, 282.6, 326.7], src: ['asml21', 'asml22', 'asml24', 'asml25'], at: ['equip/scanner'] },
+  { id: 'naura', name: '北方华创营收', unit: '亿元', v: [96.8, 146.9, 220.8, 298.4, 393.5], src: ['naura22', 'naura25'], at: ['equip/depo', 'equip/furnace'] },
+  { id: 'amec', name: '中微公司营收', unit: '亿元', v: [31.1, 47.4, 62.6, 90.7, 123.9], note: '2025 年研发投入占营收三成', src: ['amec22', 'amec25'], at: ['equip/etch'] },
+  { id: 'jcet', name: '长电科技营收', unit: '亿元', v: [305.0, 337.6, 296.6, 359.6, 388.7], src: ['jcet22', 'jcet25'], at: ['packaging/overview'] },
+  { id: 'snps', name: '新思科技营收（财年）', unit: '亿美元', v: [42.0, 50.8, 53.2, 61.3, 70.5], note: '2023 年起按持续经营业务算；2025 年并入 Ansys', src: ['snps22', 'snps25'], at: ['design/eda'] },
+  { id: 'emp', name: '华大九天营收', unit: '亿元', v: [5.79, 7.98, 10.10, 12.22, 13.25], src: ['emp22', 'emp25'], at: ['design/eda'] },
+  { id: 'veri', name: '芯原股份营收', unit: '亿元', v: [21.39, 26.79, 23.38, 23.22, 31.52], note: '2025 年是业绩快报数', src: ['veri24', 'veri25'], at: ['design/ip', 'design/asic'] },
+];
+export const trendsOf = (key) => TRENDS.filter((t) => t.at.includes(key));

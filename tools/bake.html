@@ -1,0 +1,87 @@
+<!DOCTYPE html><meta charset="utf-8"><title>烘焙简化全城</title>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.min.js","three/addons/":"../vendor/addons/"}}</script>
+<script type="module">
+// 由 tools/bake.mjs 打开：把五个小区真的搭一遍，量出每一站的取景和看点位置，再把模型简化成一堆方块、圆柱、球
+import * as THREE from 'three';
+import { assemble, fetchDistrict, dynamicOf } from '../city/js/world/district.js';
+import { ORDER, ROADS, byId } from '../city/js/content/map.js';
+import { road, tree } from '../city/js/kit.js';
+
+const R = (v, k = 100) => Math.round(v * k), V = (v) => [R(v.x), R(v.y), R(v.z)], arr = (v) => v.map((n) => R(n));
+const pal = [], palOf = (c) => { const h = c.getHex(); let i = pal.indexOf(h); if (i < 0) i = pal.push(h) - 1; return i; };
+const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+const MIN = 0.26; // 比这还小的零件，远看不到一个像素，不要了
+
+// 一个网格 → 一条记录。盒子 [色,x,y,z,半宽,半高,半深,朝向]；圆柱 [色,x,y,z,上半径,下半径,高,边数,(四元数)]；球 [色,x,y,z,rx,ry,rz,0 整球 1 上半球 2 树冠]；其他存三角面（顶点和序号都只记和前一个的差）
+function shrink(root, out) {
+  const m = new THREE.Matrix4(), im = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), re = new THREE.Matrix4(), e = new THREE.Euler();
+  root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    if (!o.isMesh || !shown(o)) return;
+    const mat = Array.isArray(o.material) ? o.material[0] : o.material, g = o.geometry, P = g.parameters || {};
+    if (g.type === 'PlaneGeometry' && (mat.map || mat.transparent)) return; // 牌子上的字远看认不出来
+    if (mat.transparent && mat.opacity < 0.45) return; // 玻璃
+    if (g.type === 'PlaneGeometry') { const up = new THREE.Vector3(0, 0, mat.side === THREE.BackSide ? -1 : 1).applyQuaternion(o.getWorldQuaternion(new THREE.Quaternion())).y; if (mat.side !== THREE.DoubleSide && up < -0.5) return; } // 只从下面看得见的吊顶
+    if (!g.boundingBox) g.computeBoundingBox(); if (!g.boundingSphere) g.computeBoundingSphere();
+    const n = o.isInstancedMesh ? o.count : 1;
+    for (let i = 0; i < n; i++) {
+      m.copy(o.matrixWorld); if (o.isInstancedMesh) { o.getMatrixAt(i, im); m.multiply(im); }
+      m.decompose(p, q, s); const k = Math.max(Math.abs(s.x), Math.abs(s.y), Math.abs(s.z)), r = g.boundingSphere.radius * k;
+      if (r < MIN) continue;
+      const c = mat.color.clone(); if (o.isInstancedMesh && o.instanceColor) { const t = new THREE.Color(); o.getColorAt(i, t); c.multiply(t); } if (mat.map) c.set(0xb9bfc6);
+      const col = palOf(c), exact = re.compose(p, q, s).elements.every((v, j) => Math.abs(v - m.elements[j]) < 1e-3), ctr = g.boundingBox.getCenter(new THREE.Vector3()), size = g.boundingBox.getSize(new THREE.Vector3()).multiply(s);
+      const flat = Math.abs(q.x) + Math.abs(q.z) < 1e-3; e.setFromQuaternion(q, 'YXZ');
+      const w = ctr.clone().applyMatrix4(m), Q = [R(q.x, 1000), R(q.y, 1000), R(q.z, 1000), R(q.w, 1000)];
+      if (exact && /Box|Plane/.test(g.type) && g.attributes.position.count > 3) { // 盒子（含圆角的）
+        const rec = [col, ...V(w), R(size.x / 2), R(size.y / 2), R(size.z / 2)];
+        if (flat) out.box.push([...rec, R(e.y, 1000)]); else out.tilt.push([...rec, ...Q]);
+      } else if (exact && /Cylinder|Cone|Circle/.test(g.type) && (P.thetaLength ?? 6.283) > 6.2) {
+        const rt = P.radiusTop ?? P.radius ?? 0, rb = P.radiusBottom ?? P.radius ?? 0, rr = Math.max(rt, rb) * k;
+        out.cyl.push([col, ...V(w), R(rt * k), R(rb * k), R(size.y), Math.min(P.radialSegments || 12, rr > 2 ? 28 : rr > 0.8 ? 16 : rr > 0.3 ? 10 : 6), ...(flat ? [] : Q)]);
+      } else if (exact && /Sphere/.test(g.type)) {
+        const half = (P.thetaLength ?? 3.2) < 1.7, b = m.clone(); out.sph.push([col, ...V(half ? w.setY(w.y - size.y / 2) : w), R(size.x / 2), R(half ? size.y : size.y / 2), R(size.z / 2), half ? 1 : 0]);
+      } else if (exact && /Icosahedron/.test(g.type) && g.attributes.position.count === 60) { out.sph.push([col, ...V(w), ...arr(s.toArray().map((k) => k * (P.radius || 1))), 2]);
+      } else { // 其他形状：顶点并到格子上，去掉重复的面
+        if (r < 0.45) continue;
+        const cell = Math.min(0.5, Math.max(0.14, r * 0.17)), a = g.attributes.position, idx = g.index, N = idx ? idx.count : a.count, map = new Map(), vs = [], of = [];
+        for (let j = 0; j < a.count; j++) { p.fromBufferAttribute(a, j).applyMatrix4(m); const key = [p.x, p.y, p.z].map((x) => Math.round(x / cell)).join(); let id = map.get(key); if (id === undefined) { id = vs.length; map.set(key, id); vs.push(V(p)); } of.push(id); }
+        const seen = new Set(), tri = [];
+        for (let j = 0; j < N; j += 3) { const [x, y, z] = [0, 1, 2].map((k) => of[idx ? idx.getX(j + k) : j + k]); if (x === y || y === z || x === z) continue; const key = [x, y, z].sort((u, v) => u - v).join(); if (seen.has(key)) continue; seen.add(key); tri.push(x, y, z); }
+        const diff = (l, k) => l.map((v, j) => v - (l[j - k] || 0)); if (tri.length) out.tri.push([col, diff(vs.flat(), 3), diff(tri, 1)]);
+      }
+    }
+  });
+}
+const empty = () => ({ box: [], tilt: [], cyl: [], sph: [], tri: [] });
+const result = { pal, base: empty(), d: {} }, stat = {};
+{ // 路和行道树
+  const g = new THREE.Group();
+  for (const r of ROADS) g.add(road(...r, 7));
+  for (const [x0, z0, x1, z1] of ROADS) { const h = z0 === z1, L = Math.abs(h ? x1 - x0 : z1 - z0); for (let t = 2.5; t < L - 1; t += 4.5) for (const s of [-1, 1]) g.add(tree(h ? Math.min(x0, x1) + t : x0 + s * 6.2, h ? z0 + s * 6.2 : Math.min(z0, z1) + t, 1.15)); }
+  shrink(g, result.base);
+}
+const box3 = new THREE.Box3(), size = new THREE.Vector3();
+for (const id of ORDER) {
+  const a = assemble(await fetchDistrict(id), id), { group: g, res } = a, objs = []; g.traverse((o) => objs.push(o));
+  const dyn = dynamicOf(a), D = { n: objs.length, dyn: [...dyn].map((o) => objs.indexOf(o)).sort((x, y) => x - y), foot: [], st: [], low: empty() };
+  res.setActive?.(null);
+  const M = g.matrixWorld, w = (v) => new THREE.Vector3(...v).applyMatrix4(M);
+  // 每一站的整体范围：用来把整台设备摆进画面
+  const boxes = {}, turned = {}, yaw = Object.fromEntries(res.stations.filter((s) => s.front).map((s) => [s.id, Math.atan2(s.front[0], s.front[2])])), rm = new THREE.Matrix4(); g.traverse((o) => { if (!o.isMesh || !shown(o)) return; let p = o; while (p && !p.userData.cityStation) p = p.parent; if (!p) return; const k = p.userData.cityStation; (boxes[k] ||= new THREE.Box3()).union(box3.setFromObject(o)); if (k in yaw) { if (o.isInstancedMesh) o.computeBoundingBox(); else o.geometry.computeBoundingBox(); (turned[k] ||= new THREE.Box3()).union(box3.copy(o.isInstancedMesh ? o.boundingBox : o.geometry.boundingBox).applyMatrix4(rm.makeRotationY(-yaw[k]).multiply(o.matrixWorld))); } });
+  const want = byId[id].stations.map((s) => s.id).join(), got = res.stations.map((s) => s.id).join(); if (want !== got) throw new Error(`${id} 的站点和 map.js 对不上：${got}`);
+  D.st = res.stations.map((s) => {
+    const o = { w: V(w(s.focus)), dir: arr(new THREE.Vector3(...(s.dir || [0.3, 0.7, 1])).normalize().toArray()), dist: R(s.dist) }, b = boxes[s.id];
+    if (turned[s.id]) o.box = [...V(turned[s.id].getCenter(size).applyMatrix4(rm.makeRotationY(yaw[s.id]))), ...arr(turned[s.id].getSize(size).multiplyScalar(0.5).toArray()), R(yaw[s.id], 1000)]; // 斜着放的厂房，按它自己的朝向量
+    else if (s.fit) o.box = [...V(w(s.fit.mid)), ...arr(s.fit.half)]; else if (b && id !== 'fab' && s.id !== byId[id].stations[0].id) o.box = [...V(b.getCenter(size)), ...arr(b.getSize(size).multiplyScalar(0.5).toArray())];
+    if (s.base) o.base = V(w(s.base)); for (const k of ['front', 'routeDir']) if (s[k]) o[k] = arr(new THREE.Vector3(...s[k]).normalize().toArray());
+    if (s.at && Object.keys(s.at).length) o.at = Object.fromEntries(Object.entries(s.at).map(([k, v]) => [k, V(w(v))])); return o;
+  });
+  D.marks = (res.marks || []).map((m) => ({ text: m.text, w: V(w(m.pos)), station: m.station }));
+  // 小地图上的建筑轮廓
+  const foot = []; g.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !shown(o)) return; box3.setFromObject(o); box3.getSize(size); if (size.y < 0.6 || size.x * size.z < 2.5 || size.x > 60 || size.z > 60) return; foot.push([box3.min.x, box3.min.z, size.x, size.z]); });
+  D.foot = foot.sort((x, y) => y[2] * y[3] - x[2] * x[3]).slice(0, 60).map((f) => f.map((n) => R(n, 10)));
+  shrink(a.frame, D.low); shrink(g, D.low); result.d[id] = D;
+  stat[id] = Object.fromEntries(Object.entries(D.low).map(([k, v]) => [k, v.length]));
+}
+window.__bake = { result, stat };
+</script>

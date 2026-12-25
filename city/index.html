@@ -2,79 +2,69 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>半导体城 · 整城 3D 地图</title>
-<meta name="description" content="把半导体产业链做成一座 3D 城市：设计、制造、设备、材料、封测跟着一颗芯片，从画图纸一路参观到出厂。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>半导体城：在 3D 城市里看懂一颗芯片</title>
+<meta name="description" content="把半导体产业链做成一座 3D 城市。跟着一颗芯片，从画图纸、备料、光刻刻蚀，一路参观到封装出厂；每一站都有原理、操作步骤、难点、设备材料清单、关键数字和公司。">
+<meta name="theme-color" content="#ece7de">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="canonical" href="https://universelj.github.io/SC-model/city/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="半导体城：在 3D 城市里看懂一颗芯片">
+<meta property="og:description" content="跟着一颗芯片，走完设计、制造、设备、材料、封测五个小区。">
+<meta property="og:image" content="https://universelj.github.io/SC-model/city/assets/share.jpg">
+<meta property="og:url" content="https://universelj.github.io/SC-model/city/">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="city.css">
-<script type="importmap">
-{
-  "imports": {
-    "three": "../vendor/three.module.min.js",
-    "three/addons/": "../vendor/addons/"
-  }
-}
-</script>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.min.js", "three/addons/": "../vendor/addons/" } }</script>
+<link rel="preload" href="assets/overview.json" as="fetch" crossorigin>
+<link rel="modulepreload" href="../vendor/three.module.min.js">
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/world/world.js">
+<script type="module" src="js/main.js"></script>
 </head>
 <body>
-<canvas id="scene"></canvas>
-
-<!-- 顶部：品牌 + 五个小区导航，一点就飞过去 -->
-<header class="top">
-  <button class="back" id="back" hidden><i>‹</i><span></span></button>
-  <button class="brand" aria-label="回到全城"><span class="dot"></span><span class="title">半导体城</span></button>
-  <nav class="dnav" id="dnav" aria-label="小区导航"></nav>
+<header id="top">
+  <button type="button" id="back" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>全城</span></button>
+  <h1><button type="button" id="brand">半导体城</button></h1>
+  <nav id="dnav" aria-label="五个小区"><button type="button" data-d="" class="on" aria-current="page">全城</button><button type="button" data-d="design">设计</button><button type="button" data-d="fab">制造</button><button type="button" data-d="equip">设备</button><button type="button" data-d="materials">材料</button><button type="button" data-d="packaging">封测</button></nav>
+  <button type="button" id="look" data-hash="find" data-type="1" aria-label="查一查：搜站点、公司、名词、专题"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5"/></svg><span>查一查</span></button>
 </header>
-
-<!-- 小地图：模型区左上角，标出现在在哪，点哪去哪 -->
-<div class="mini" id="mini" aria-label="小地图"></div>
-
-<!-- 讲解牌：浮在模型旁边，用引线指着正在讲的部件；手机上贴在底部 -->
-<section class="call" id="call" aria-live="polite" hidden></section>
-<!-- 底部导轨：全城入口 / 本小区站点 / 参观进度 -->
-<nav class="rail" id="rail" aria-label="参观导轨"></nav>
-
-<!-- 资料册：厂商、数字、投资视角的长文，点“资料册”才打开；电脑从右边滑出，手机在下半屏 -->
-<aside class="panel" id="panel" aria-label="资料册">
-  <div class="p-head">
-    <div class="p-crumb"><span id="pDistrict"></span><span class="p-links"><button class="p-link" id="pList">全部站点</button><button class="p-link" id="pGloss">名词表</button></span><button class="c-ico" id="pClose" aria-label="关闭资料册" title="关闭">×</button></div>
-    <div class="p-title"><span class="no" id="pNo"></span><h2 id="pName"></h2>
-      <span class="p-ctrl"><button class="c-ico say" id="pSpeak" hidden></button><button class="c-ico" id="pPrev" aria-label="上一站" title="上一站">‹</button><button class="c-ico" id="pNext" aria-label="下一站" title="下一站">›</button></span></div>
-    <div class="p-tabs" id="pTabs" role="tablist"></div>
-  </div>
-  <div class="p-body" id="pBody"></div>
-  <div class="p-resize" id="pResize" title="左右拖动，调整宽度；双击恢复默认" aria-hidden="true"></div>
-</aside>
-<!-- 模型区右下角：放大、缩小、转向、回到本站视角 -->
-<div class="zoomer" id="zoomer" aria-label="视角">
-  <button id="zIn" title="放大" aria-label="放大">＋</button>
-  <button id="zOut" title="缩小" aria-label="缩小">－</button>
-  <button class="rot" id="zL" title="向左转" aria-label="向左转">⟲</button>
-  <button class="rot" id="zR" title="向右转" aria-label="向右转">⟳</button>
-  <button id="zMotion" aria-label="机器动画开关"></button>
-  <button class="home" id="zHome" title="回到这一站的视角" aria-label="回到这一站的视角">回位</button>
-</div>
-<div class="tip" id="tip" hidden></div>
-<div class="photo" id="photo" role="dialog" aria-label="实物照片" hidden></div>
-<div id="tear" role="dialog" aria-modal="true" aria-label="设备拆解图" hidden></div>
-<div class="gloss" id="gloss" hidden>
-  <div class="gbox" role="dialog" aria-label="名词表">
-    <div class="ghead"><b>名词表</b><input id="glossQ" type="search" placeholder="搜一个词，比如 光刻、CoWoS"><button class="p-link" id="glossClose">关闭</button></div>
-    <div class="glist" id="glossList"></div>
-  </div>
-</div>
-
-<nav class="menu" id="menu" hidden></nav>
-<div class="hint" id="hint">按住拖动 = 平移 · 右键拖动 = 转向 · 滚轮 = 缩放 · 点建筑进去看 · 点空白返回</div>
-<div class="loading" id="loading"><div class="spin"></div><div>正在搭建半导体城……</div><div class="err" id="err"></div></div>
-<script>
-  window.addEventListener('error', function (e) {
-    var el = document.getElementById('err');
-    if (!el) return;
-    el.innerHTML = '加载出错：' + String(e.message || '脚本没有加载成功').replace(/[<>&]/g, '') + '。'
-      + '<br>可以换个浏览器或刷新再试，也可以 <a href="cards.html" style="color:#8a7354">点这里看小区目录</a>。';
-    var sp = document.querySelector('.loading .spin'); if (sp) sp.style.display = 'none';
-  });
-</script>
-<script type="module" src="js/main.js"></script>
+<main>
+  <canvas id="scene" role="img" aria-label="半导体城的 3D 模型：设计、制造、设备、材料、封测五个小区。所有内容也能从右边的文字和“查一查”里看到。"></canvas>
+  <aside id="panel" aria-labelledby="pTitle">
+    <button type="button" class="grab" data-a="grab" aria-label="拉高或放低"><i></i></button>
+    <div class="p-body v-home" tabindex="0">
+      <h2 id="pTitle" tabindex="-1">跟着一颗芯片，走完整座城</h2>
+      <p class="key">一颗芯片要经过设计、制造、封测，还要靠设备和材料撑着。这座城把每个环节都摆了出来，点开就能看它怎么工作、难在哪、谁在做。</p>
+      <div class="h-go"><button type="button" class="btn main" data-tour="first">开始参观（35 步）</button><button type="button" class="btn" data-tour="last" hidden></button></div>
+      <p class="h-prog" hidden></p>
+      <button type="button" class="h-find" data-hash="find" data-type="1"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5"/></svg>搜公司、设备、名词</button>
+      <h3>自己逛</h3>
+      <ul class="h-d">
+        <li><button type="button" data-go="design/gate"><b>芯片设计小区</b><span>从一个想法到一份图纸</span></button></li>
+        <li><button type="button" data-go="fab/overview"><b>晶圆制造小区</b><span>芯片在这里被“印”出来</span></button></li>
+        <li><button type="button" data-go="equip/overview"><b>半导体设备园区</b><span>晶圆厂里每台机器是什么</span></button></li>
+        <li><button type="button" data-go="materials/overview"><b>半导体材料园区</b><span>八类材料怎么送进晶圆厂</span></button></li>
+        <li><button type="button" data-go="packaging/overview"><b>封装测试小区</b><span>出厂前的最后一站</span></button></li>
+      </ul>
+      <h3>按专题看</h3>
+      <div class="h-t"><button type="button" data-hash="topic/chain">产业链图</button><button type="button" data-hash="topic/cycle">行业周期</button><button type="button" data-hash="topic/control">出口管制时间线</button><button type="button" data-hash="topic/fabs">看晶圆厂项目</button><button type="button" data-hash="topic/local">国产化对比</button><button type="button" data-hash="topic/margin">设计毛利对比</button><button type="button" data-hash="topic/trends">五年走势</button><button type="button" data-hash="find/co">382 家公司</button></div>
+      <p class="legal">只作行业学习用，不构成投资建议。内容核对于 2026-12-25。</p>
+    </div>
+  </aside>
+  <div id="grip" role="separator" aria-orientation="vertical" aria-label="拖动改讲解的宽窄，双击恢复" tabindex="0"></div>
+  <button type="button" id="unfold" hidden>打开讲解</button>
+  <nav id="rail" aria-label="这里的站点" hidden></nav>
+  <div id="side"><div id="mini"></div><div id="zoomer" role="group" aria-label="看模型"><button type="button" data-z="in" aria-label="放大" title="放大">＋</button><button type="button" data-z="out" aria-label="缩小" title="缩小">－</button><button type="button" data-z="l" title="往左转">左转</button><button type="button" data-z="r" title="往右转">右转</button><button type="button" data-z="home" title="回到正面">回到正面</button><button type="button" data-z="motion" aria-pressed="true">动画</button></div></div>
+</main>
+<div id="find" class="dlg" role="dialog" aria-modal="true" aria-labelledby="fT" hidden><div class="f-box">
+  <header><h2 id="fT">查一查</h2><label class="f-in"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5"/></svg><input type="search" placeholder="公司、代码、设备、名词" aria-label="搜公司、代码、设备、名词" autocomplete="off" spellcheck="false"></label><button type="button" class="ico x" aria-label="关闭"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <div class="tabs" role="tablist" aria-label="查什么"><button type="button" role="tab" data-view="find" aria-controls="fB">站点</button><button type="button" role="tab" data-view="find/co" aria-controls="fB">公司</button><button type="button" role="tab" data-view="find/term" aria-controls="fB">名词</button><button type="button" role="tab" data-view="find/topic" aria-controls="fB">专题</button></div>
+  <div class="f-body" id="fB" role="tabpanel" tabindex="0"></div>
+</div></div>
+<div id="tear" class="dlg" role="dialog" aria-modal="true" aria-labelledby="tdT" hidden></div>
+<div id="tip" role="tooltip" hidden></div><div id="hint" hidden></div><div id="toast" role="status" hidden></div>
+<noscript><p class="nojs">这个页面要打开 JavaScript 才能看。</p></noscript>
 </body>
 </html>

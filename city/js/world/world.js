@@ -1,0 +1,285 @@
+// 3D 世界。一开始只有简化的全城（assets/overview.json），进哪个小区才把哪个小区的精细模型补上。
+// 画面只在有变化的时候才画：镜头停住、机器停下以后，一帧都不重画。
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { createFocus } from './focus.js';
+import { glide, ease, easeOut } from './flight.js';
+import { lowMesh, lowMaterial, lift } from './low.js';
+import { fetchDistrict, buildDistrict } from './district.js';
+import { DISTRICTS, ORDER, byId } from '../content/map.js';
+
+const BG = 0xece7de, UP = new THREE.Vector3(0, 1, 0), TURN = THREE.MathUtils.degToRad(50), LIVE = 14000; // 机器动画：到站或动手操作后再动 14 秒，然后慢慢停下
+const BOUND = { x0: -135, x1: 135, z0: -85, z1: 105 }; // 平移范围：镜头看的点不跑出城外
+const V3 = (a) => new THREE.Vector3(a[0] / 100, a[1] / 100, a[2] / 100);
+const el = (cls, html, fn) => { const d = document.createElement('button'); d.type = 'button'; d.className = cls; d.innerHTML = html; d.tabIndex = -1; d.addEventListener('pointerdown', (e) => e.stopPropagation()); d.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); return d; };
+
+/* ui：{ state() → {did, i, beat, step}, beats(did, i), free() → 没被面板挡住的范围, narrow(), go(did, i), beat(n), back(), flying(on), failed(e) } */
+export function createWorld({ canvas, baked, ui, motion }) {
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch { return null; }
+  const lite = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 760; // 手机：不算影子、清晰度低一档
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; // 系统设了“减弱动态效果”：只淡入淡出
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(BG); scene.fog = new THREE.Fog(BG, 260, 520);
+  Object.assign(renderer, { outputColorSpace: THREE.SRGBColorSpace, toneMapping: THREE.NeutralToneMapping });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, lite ? 1.5 : 2));
+  Object.assign(renderer.shadowMap, { enabled: !lite, type: THREE.PCFSoftShadowMap, autoUpdate: false });
+  const labels = new CSS2DRenderer(); labels.domElement.className = 'labels'; canvas.after(labels.domElement);
+  const veil = document.createElement('canvas'); veil.className = 'veil'; veil.setAttribute('aria-hidden', 'true'); labels.domElement.after(veil);
+
+  /* ---------- 光和地面 ---------- */
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xd9cfbf, 0.75));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.8), fill = new THREE.DirectionalLight(0xfff3e2, 0.35);
+  sun.castShadow = !lite; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; fill.position.set(-60, 40, -40);
+  scene.add(sun, sun.target, fill);
+  // 影子只算看得到的那一块：看全城算全城，进小区只算这个小区，边缘清楚得多
+  function sunOver(p) {
+    sun.target.position.set(p.x, 0, p.z); sun.position.set(p.x + 60, 110, p.z + 70); const r = Math.hypot(p.w, p.d) / 2 + 8;
+    Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 10, far: 360 }); sun.shadow.camera.updateProjectionMatrix(); focus.shadows();
+  }
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), lift(new THREE.MeshLambertMaterial({ color: 0xd8d0c2 }), 0.5));
+  ground.rotation.x = -Math.PI / 2; ground.position.z = 10; ground.receiveShadow = true; scene.add(ground);
+
+  /* ---------- 简化全城 + 名牌 ---------- */
+  const soft = lowMaterial(), edge = new THREE.LineBasicMaterial({ color: 0x9a8262, transparent: true, opacity: 0.22 });
+  scene.add(lowMesh(baked.base, baked.pal, soft));
+  const V = {}, tag = (o, p) => { o.position.copy(p); scene.add(o); return o; };
+  for (const d of DISTRICTS) {
+    const b = baked.d[d.id], low = lowMesh(b.low, baked.pal, soft); low.userData.cityDistrict = d.id; scene.add(low);
+    const st = b.st.map((s) => ({ p: V3(s.w), dir: V3(s.dir).normalize(), dist: s.dist / 100, box: s.box && { c: V3(s.box), q: V3(s.box.slice(3)), r: (s.box[6] || 0) / 1000 }, at: s.at || {}, base: s.base && V3(s.base), front: s.front && V3(s.front), route: s.routeDir && V3(s.routeDir) }));
+    st[0].box = { c: new THREE.Vector3(d.plot.x, 0, d.plot.z), q: new THREE.Vector3(d.plot.w / 2, 0.5, d.plot.d / 2) };
+    const sign = el('dsign', `<i>${d.tier}</i>${d.name}`, () => ui.go(d.id, 0)), so = tag(new CSS2DObject(sign), new THREE.Vector3());
+    const pills = d.stations.slice(1).map((s) => { const e = el('pill', `<i>${s.no}</i>${s.name}`, () => ui.go(d.id, s.index)), o = tag(new CSS2DObject(e), st[s.index].p.clone().setY(st[s.index].p.y + 1.8)); o.visible = false; return { o, e }; });
+    for (const m of b.marks) { const e = el('pill mark', m.text, () => ui.go(d.id, 0)), o = tag(new CSS2DObject(e), V3(m.w)); o.visible = false; pills.push({ o, e }); }
+    V[d.id] = { d, low, st, sign, so, pills, full: null };
+  }
+  const placeSigns = () => { for (const { d, so, sign } of Object.values(V)) { const { x, z, w, d: dd } = d.plot, n = ui.narrow(); sign.innerHTML = n ? d.short : `<i>${d.tier}</i>${d.name}`; if (n) so.position.set(x - w / 2 - 4, 1.2, z); else so.position.set(x, 1.2, z + (d.id === 'materials' ? dd / 2 + 3 : -dd / 2 - 3)); } };
+
+  /* ---------- 镜头和操作 ---------- */
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.3, 1600), controls = new OrbitControls(camera, canvas), target = controls.target;
+  Object.assign(controls, { enableDamping: true, dampingFactor: 0.22, rotateSpeed: 0.32, zoomSpeed: 1.1, minDistance: 4, maxDistance: 760, maxPolarAngle: Math.PI * 0.46, screenSpacePanning: false, zoomToCursor: true });
+  controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }; controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
+  const focus = createFocus(renderer, scene, camera, BG), draw = () => focus.render();
+  const off = { x: 0, y: 0, tx: 0, ty: 0 }; let W = 0, H = 0, fly = null, here = { did: null, i: 0, beat: 0, step: null }, turn = 0, landed = null;
+  const shift = (x, y) => { off.x = x; off.y = y; camera.setViewOffset(W, H, x, y, W, H); };
+
+  // 把一个方框摆进空位的正中间，返回镜头位置和画面要挪多少
+  const probe = new THREE.PerspectiveCamera(), v = new THREE.Vector3();
+  function frame(pts, c, dir, pad, max) {
+    const f = ui.free(), fw = Math.max(80, f.x1 - f.x0) * pad, fh = Math.max(80, f.y1 - f.y0) * pad; let lo = 3, hi = max, mid = [0, 0];
+    probe.fov = camera.fov; probe.aspect = W / H; probe.near = 0.5; probe.far = 2000; probe.updateProjectionMatrix();
+    for (let k = 0; k < 24; k++) {
+      const d = (lo + hi) / 2; probe.position.copy(c).addScaledVector(dir, d); probe.lookAt(c); probe.updateMatrixWorld(); let x0 = 9, x1 = -9, y0 = 9, y1 = -9, bad = false;
+      for (const p of pts) { v.copy(p).applyMatrix4(probe.matrixWorldInverse); if (v.z > -0.6) bad = true; v.copy(p).project(probe); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
+      if (!bad && ((x1 - x0) * W) / 2 <= fw && ((y1 - y0) * H) / 2 <= fh) { hi = d; mid = [((x0 + x1) * W) / 4, (-(y0 + y1) * H) / 4]; } else lo = d;
+    }
+    return { pos: c.clone().addScaledVector(dir, hi), tgt: c.clone(), d: hi, off: [mid[0] - (f.x0 + f.x1 - W) / 2, mid[1] - (f.y0 + f.y1 - H) / 2] };
+  }
+  const corners = ({ c, q, r = 0 }) => [0, 1, 2, 3, 4, 5, 6, 7].map((j) => new THREE.Vector3(j & 1 ? q.x : -q.x, j & 2 ? q.y : -q.y, j & 4 ? q.z : -q.z).applyAxisAngle(UP, r).add(c));
+  // 镜头对着一个点：b 是在空位里看着舒服的距离
+  function point(c, dir, b) {
+    const f = ui.free(), room = Math.max(80, Math.min((f.x1 - f.x0) / 1.35, f.y1 - f.y0)), d = Math.min(b * 2.4, (0.255 * b * (H / 2)) / (Math.tan((camera.fov * Math.PI) / 360) * 0.45 * room));
+    return { pos: c.clone().addScaledVector(dir, d), tgt: c.clone(), d, near: true, off: [-(f.x0 + f.x1 - W) / 2, -(f.y0 + f.y1 - H) / 2] };
+  }
+  function cityView() { // 电脑从南往北看；竖屏从东往西看，整座城才放得下
+    const n = ui.narrow(), dir = n ? new THREE.Vector3(0.6, 0.8, 0) : new THREE.Vector3(0, 0.82, 0.57), pts = [];
+    for (const { plot: p } of DISTRICTS) for (const a of [-1, 1]) for (const b of [-1, 1]) for (const y of [0, 7]) pts.push(new THREE.Vector3(p.x + (a * p.w) / 2, y, p.z + (b * p.d) / 2));
+    return frame(pts, new THREE.Vector3(0, 0, 10), dir.normalize(), n ? 0.92 : 0.95, 1100);
+  }
+  // 每个看点指着哪里、从哪边看
+  function aims(did, i) {
+    const s = V[did].st[i], o = byId[did].at;
+    return (s.aims ||= ui.beats(did, i).map((b, k) => {
+      if (!k) return { p: s.p, dir: s.dir };
+      const a = b.a || b.id, p = b.at ? new THREE.Vector3(o[0] + b.at[0], b.at[1], o[1] + b.at[2]) : b.o && s.base ? s.base.clone().add(new THREE.Vector3(...b.o)) : s.at[a] ? V3(s.at[a]) : null;
+      if (!p) { console.warn('看点缺位置', did, byId[did].stations[i].id, b.t); return { p: s.p, dir: s.dir, lost: true }; }
+      const dir = b.dir ? new THREE.Vector3(...b.dir).normalize() : (b.f && s.front) || (/^(road|door)$/.test(b.a) && s.route) || s.dir;
+      return { p, dir: dir.clone().normalize(), d: b.d, wide: b.a === 'line', road: /^(road|door)$/.test(b.a), dot: /^(road|door)$/.test(b.a) && s.at.gate && V3(s.at.gate) }; // 讲运输路线的圆点放在厂区门口
+    }));
+  }
+  function viewOf({ did, i, beat, step }) {
+    if (!did) return cityView();
+    const s = V[did].st[i], A = aims(did, i), whole = () => (s.box ? frame(corners(s.box), s.box.c, s.dir, i ? 0.86 : 0.97, i ? 110 : 260) : { ...point(s.p, s.dir, s.dist), near: false });
+    if (step && !beat) { // 参观：设备站整台机器摆正中，红点标出正在讲的部件；别的站直接看讲到的地方，个别步骤在 tour-data.js 里单独写了取景
+      const a = A[step.at] || A[0], w = step.view; if (w === 'whole' || (!w && (did === 'equip' || !step.at || a.wide))) return whole();
+      return w ? point(new THREE.Vector3(byId[did].at[0] + w.p[0], w.p[1], byId[did].at[1] + w.p[2]), new THREE.Vector3(...w.dir).normalize(), w.d) : point(a.p, a.dir, a.d || s.dist);
+    }
+    const a = A[beat]; return !beat || !a || a.wide ? whole() : point(a.p, a.dir, a.d || s.dist);
+  }
+
+  /* ---------- 飞过去 ---------- */
+  function dissolve() { // 同一帧里截下旧画面，盖在上面再慢慢变透明
+    if (!W) return; draw(); const k = Math.min(1, 1100 / canvas.width);
+    veil.width = canvas.width * k; veil.height = canvas.height * k; veil.getContext('2d').drawImage(canvas, 0, 0, veil.width, veil.height);
+    Object.assign(veil.style, { transition: 'none', opacity: 1 }); void veil.offsetWidth; Object.assign(veil.style, { transition: 'opacity .7s ease', opacity: 0 });
+  }
+  function flyTo(w, quick) {
+    [off.tx, off.ty] = w.off || [off.tx, off.ty]; const g = glide(camera.position.clone(), target.clone(), w.pos, w.tgt), o0 = [off.x, off.y], run = (o) => ({ t: 0, k: 0, ease, o0, ...o }); wake();
+    if (calm && !quick) { dissolve(); fly = null; camera.position.copy(w.pos); target.copy(w.tgt); shift(off.tx, off.ty); land(); return; }
+    if (g.turn > TURN) { // 转向很大：旧画面往后退着淡出，新画面从稍远处推近，不在画面里转圈
+      const back = camera.position.clone().sub(target).multiplyScalar(1.14).add(target);
+      fly = run({ ...glide(camera.position.clone(), target.clone(), back, target.clone()), dur: 420, ease: (k) => k * k, o1: o0, next() {
+        dissolve(); const far = w.pos.clone().sub(w.tgt).multiplyScalar(1.3).add(w.tgt); camera.position.copy(far); target.copy(w.tgt);
+        return run({ ...glide(far, w.tgt.clone(), w.pos, w.tgt), dur: 1300, ease: easeOut, o0: [off.tx, off.ty] });
+      } });
+    } else fly = run({ ...g, dur: quick || g.dur });
+  }
+  function jump(w) { fly = null; camera.position.copy(w.pos); target.copy(w.tgt); [off.tx, off.ty] = w.off; shift(off.tx, off.ty); camera.lookAt(target); }
+
+  /* ---------- 精细模型：到了哪个小区补哪个 ---------- */
+  let env = null, active = null;
+  async function load(did) {
+    const s = V[did]; if (s.full) return s.full;
+    return (s.loading ||= (async () => {
+      if (!env) env = import('three/addons/environments/RoomEnvironment.js').then(({ RoomEnvironment }) => { const p = new THREE.PMREMGenerator(renderer); scene.environment = p.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.35; });
+      const [full] = await Promise.all([buildDistrict(did, baked.d[did], { edge, edgeMin: lite ? 2.6 : 1.6 }), env]);
+      await renderer.compileAsync(full.group, camera, scene).catch(() => {}); return (s.full = full);
+    })().catch((e) => { s.loading = null; ui.failed(e); return null; }));
+  }
+  // 只有当前小区是精细的，其他小区用简化的
+  function show(did) {
+    if (active === did) return; const was = active && V[active]; active = did;
+    if (was) { was.full.res.setActive?.(null); was.full.res.showWafer?.(null); scene.remove(was.full.group, was.full.frame); was.low.visible = true; }
+    const now = did && V[did]; if (now) { scene.add(now.full.group, now.full.frame); now.low.visible = false; }
+    sunOver(now ? now.d.plot : { x: 0, z: 10, w: 250, d: 170 });
+  }
+  function pose(animate = true) { // 掀屋顶、晶圆走到哪、开哪台机器
+    const f = active && V[active].full; if (!f || active !== here.did) return;
+    f.res.setActive?.(byId[here.did].stations[here.i].id); f.res.showWafer?.(here.step ? here.step.st : null, animate);
+  }
+  async function land() { // 到站：该补精细模型的补上
+    const { did } = here, my = turn; tidy = true; ui.flying(false); live = performance.now() + LIVE;
+    if (landed === my) return; landed = my;
+    if (!did) { show(null); return; }
+    if (active === did) { pose(); return; }
+    const f = await load(did); if (!f || my !== turn) return;
+    dissolve(); show(did); pose(); wake();
+  }
+
+  /* ---------- 聚焦：选中的清楚，周围虚化。总览、讲运输路线的看点要看周围，不虚化 ---------- */
+  let picked = '';
+  function setFocus() {
+    const { did, i, beat, step } = here, f = did && active === did && V[did].full, a = f && i ? aims(did, i)[step && !beat ? step.at || 0 : beat] : null;
+    const list = a && !a.road ? f.parts[byId[did].stations[i].id] : null, key = list ? `${did}/${i}` : '';
+    document.body.classList.toggle('focus', !!list); if (key === picked) return; wake();
+    if (!list) { picked = key; focus.pick(null); return; }
+    if (focus.amount > 0.02) { focus.pick(null); return; } // 先让上一台退回背景，再虚化新的
+    if (fly && fly.k < 0.45) return; // 快到了再虚化
+    picked = key; focus.pick(f.res.hero ? [...list, ...f.res.hero()] : list);
+  }
+
+  /* ---------- 模型上的数字圆点 ---------- */
+  const dots = []; let close = false;
+  function setDots() {
+    const { did, i } = here, key = did ? `${did}/${i}` : ''; if (dots.key === key) return; dots.key = key;
+    for (const d of dots.splice(0)) scene.remove(d.o), d.e.remove();
+    if (did) aims(did, i).forEach((a, n) => { if (!n || a.lost) return; const t = ui.beats(did, i)[n].t, e = el('spot', String(n), () => ui.beat(n)); e.title = t; e.setAttribute('aria-label', `看点 ${n}：${t}`); const o = new CSS2DObject(e); o.position.copy(a.dot || a.p); scene.add(o); dots.push({ o, e, n }); });
+  }
+  const paintDots = () => { const { beat, step } = here, on = step && !beat ? step.at : beat; for (const d of dots) { d.e.classList.toggle('on', d.n === on); d.e.classList.toggle('near', d.n === on && close); } }; // 凑近看某一处时，它自己的圆点先收起，免得挡住
+
+  /* ---------- 名牌防重叠：挤在一起时往上错开，最多错三格，还挤就暂时藏起来 ---------- */
+  const UP1 = 30, up = new WeakMap(); let tidy = true;
+  function declutter() {
+    tidy = false; const cur = here.did, list = []; if (cur) for (const p of V[cur].pills) if (p.o.visible) list.push(p.e); for (const id of ORDER) if (V[id].so.visible) list.push(V[id].sign);
+    const placed = [...ui.solid(), ...dots.map((d) => d.e)].map((e) => e?.getBoundingClientRect()).filter((r) => r?.width), hit = (r) => placed.some((q) => r.left < q.right + 3 && r.right > q.left - 3 && r.top < q.bottom + 2 && r.bottom > q.top - 2);
+    const at = list.map((e) => { const r = e.getBoundingClientRect(), k = parseFloat(getComputedStyle(e).marginTop) || 0; return [e, { left: r.left, right: r.right, top: r.top - k, bottom: r.bottom - k }]; }).filter(([, r]) => r.right > r.left);
+    for (const [e, r0] of at) {
+      const out = cur && (r0.left < 0 || r0.right > W), max = cur ? 3 : 1; let n = 0, r = r0; while (!out && hit(r) && n < max) { n++; r = { ...r0, top: r0.top - n * UP1, bottom: r0.bottom - n * UP1 }; }
+      const hide = out || hit(r); if (hide) n = 0; if (up.get(e) !== n) { up.set(e, n); e.style.setProperty('--up', n); } e.classList.toggle('hide', hide); if (!hide) placed.push(r);
+    }
+  }
+
+  /* ---------- 点模型 ---------- */
+  const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); ray.layers.enable(1); ray.layers.enable(2); let down = null;
+  const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+  const wheel = { left: 0, x: 0, y: 0 }, grab = () => { if (fly) { fly = null; shift(off.tx, off.ty); land(); } live = performance.now() + LIVE; wake(400); };
+  canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; grab(); });
+  canvas.addEventListener('pointermove', (e) => { if (e.buttons) wake(400); });
+  canvas.addEventListener('wheel', (e) => { // 滚轮一格一格的，拆成平滑的小步
+    if (e.soft) return; grab(); if (e.ctrlKey || Math.abs(e.deltaY) < 40) return; e.preventDefault(); e.stopImmediatePropagation();
+    wheel.left = THREE.MathUtils.clamp(wheel.left + e.deltaY * (e.deltaMode === 1 ? 33 : 1), -600, 600); wheel.x = e.clientX; wheel.y = e.clientY;
+  }, { passive: false, capture: true });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('pointerup', (e) => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+    const r = canvas.getBoundingClientRect(); ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2); ray.setFromCamera(ptr, camera);
+    const pool = [...ORDER.map((id) => V[id].low), ...(active ? V[active].full.picks : [])], hit = ray.intersectObjects(pool, false).find((h) => shown(h.object)), { cityDistrict: did, cityStation: sid } = hit?.object.userData || {};
+    if (!did) return ui.back(); // 点空白 = 退回上一层
+    if (!here.did) return ui.go(did, 0); // 从全城点进去先看总览
+    const i = byId[did].stations.findIndex((x) => x.id === sid);
+    if (picked && !(here.did === did && i === here.i)) return ui.back(); // 虚化的地方都算空白
+    if (here.did === did && i === here.i) { // 点到当前站的机器，跳到最近的看点
+      const near = aims(did, i).slice(1).map((a, k) => [a.p.distanceTo(hit.point), k + 1]).sort((a, b) => a[0] - b[0])[0]; if (near?.[0] < 2.5) ui.beat(near[1]); return;
+    }
+    if (i < 0 && did === here.did) return ui.back(); // 点到地面、围墙，也算空白
+    if (!here.step) ui.go(did, Math.max(0, i)); // 参观途中误点别的楼，不打断路线
+  });
+
+  /* ---------- 循环：有事才转 ---------- */
+  let raf = 0, last = 0, until = 0, live = 0, speed = 0, animT = 0, on = motion, wasMoving = false, shadowT = 0, sum = 0, cnt = 0, frames = 0;
+  function wake(ms = 0) { until = Math.max(until, performance.now() + ms); if (!raf) { last = 0; raf = requestAnimationFrame(loop); } }
+  function clampTarget() {
+    const x = THREE.MathUtils.clamp(target.x, BOUND.x0, BOUND.x1), y = THREE.MathUtils.clamp(target.y, 0, 12), z = THREE.MathUtils.clamp(target.z, BOUND.z0, BOUND.z1);
+    v.set(x - target.x, y - target.y, z - target.z); if (v.lengthSq() > 1e-8) { target.add(v); camera.position.add(v); }
+  }
+  function tuneNear() { // 近裁剪面、雾、小零件跟着镜头远近调
+    const d = camera.position.distanceTo(target), n = THREE.MathUtils.clamp(d * 0.02, 0.3, 4); if (here.did || d < 130) camera.layers.enable(1); else camera.layers.disable(1);
+    scene.fog.near = Math.max(260, d * 1.3); scene.fog.far = Math.max(520, d * 2.6); if (Math.abs(n - camera.near) > 0.05) { camera.near = n; camera.updateProjectionMatrix(); }
+  }
+  function loop(now) {
+    raf = 0; const step = last ? now - last : 16; last = now; const dt = Math.min(0.1, step / 1000); frames++;
+    if (step < 400) { sum += step; cnt++; } // 显卡吃力时降一档清晰度，只在镜头停下时换，免得走到一半闪一下
+    if (cnt >= 45) { const avg = sum / cnt, pr = renderer.getPixelRatio(), floor = avg > 40 ? 0.8 : 1; if (avg <= 21 || pr <= floor) sum = cnt = 0; else if (!fly) { renderer.setPixelRatio(Math.max(floor, pr * 0.8)); focus.touch(); sum = cnt = 0; } }
+    let busy = false;
+    if (fly) { // 按画出来的帧累计时间：偶尔卡一下也只是慢一点，不会突然跳一截
+      fly.t += Math.min(dt, 0.07) * 1000; fly.k = Math.min(1, fly.t / fly.dur); const e = fly.ease(fly.k), o1 = fly.o1 || [off.tx, off.ty];
+      fly.at(e, camera.position, target); shift(fly.o0[0] + (o1[0] - fly.o0[0]) * e, fly.o0[1] + (o1[1] - fly.o0[1]) * e); busy = true;
+      if (fly.k >= 1) { fly = fly.next ? fly.next() : null; if (!fly) land(); }
+    } else if (off.x !== off.tx || off.y !== off.ty) { const near = Math.abs(off.x - off.tx) + Math.abs(off.y - off.ty) < 0.5, k = 1 - Math.exp(-dt * 6); shift(near ? off.tx : off.x + (off.tx - off.x) * k, near ? off.ty : off.y + (off.ty - off.y) * k); busy = true; }
+    if (Math.abs(wheel.left) > 1) { const d = wheel.left * (1 - Math.exp(-dt * 14)); wheel.left -= d; busy = true; const e = new WheelEvent('wheel', { deltaY: d, clientX: wheel.x, clientY: wheel.y, cancelable: true }); e.soft = true; canvas.dispatchEvent(e); }
+    if (fly) camera.lookAt(target); else { busy = controls.update() || busy; clampTarget(); }
+    ui.flying(!!fly); tuneNear(); setFocus(); focus.step(dt); busy ||= focus.fading || !!(picked === '' && focus.goal);
+    // 机器：先正常动，时间到了或者关掉动画，就慢慢停住
+    const f = active && V[active].full, goal = on && now < live && here.did && f?.res.update ? 1 : 0; speed = Math.abs(goal - speed) < 0.01 ? goal : speed + (goal - speed) * (1 - Math.exp(-dt * 2.5)); animT += Math.min(dt, 0.05) * speed; busy ||= speed > 0;
+    const moving = !!f?.res.moving?.(); if (f?.res.update) try { f.res.update(animT); } catch (e) { f.res.update = null; console.error(e); }
+    if ((moving && now - shadowT > 160) || (wasMoving && !moving)) { shadowT = now; focus.shadows(); } if (moving) focus.touch(); wasMoving = moving; busy ||= moving;
+    draw(); labels.render(scene, camera);
+    if (!fly) { ui.eye?.(target); if (tidy || !busy || frames % 9 === 0) declutter(); }
+    if (busy || now < until) raf = requestAnimationFrame(loop); else { sum = cnt = 0; nearby(); }
+  }
+  // 在全城里自己放大到某个小区跟前：把它补成精细的
+  async function nearby() {
+    if (here.did || fly || camera.position.distanceTo(target) > 95) return; const my = turn;
+    const d = DISTRICTS.find(({ plot: p }) => Math.abs(target.x - p.x) < p.w / 2 && Math.abs(target.z - p.z) < p.d / 2); if (!d || active === d.id) return;
+    if (await load(d.id) && my === turn && !here.did) { dissolve(); show(d.id); wake(); }
+  }
+  function resize() {
+    W = innerWidth; H = innerHeight; camera.fov = ui.narrow() ? 50 : 40; camera.aspect = W / H; renderer.setSize(W, H, false); labels.setSize(W, H); focus.resize(W, H); shift(off.x, off.y); placeSigns(); wake();
+  }
+  canvas.addEventListener('webglcontextlost', (e) => e.preventDefault()); canvas.addEventListener('webglcontextrestored', () => { focus.touch(); focus.shadows(); wake(); });
+
+  /* ---------- 对外 ---------- */
+  function sync(dur) {
+    const s = ui.state(), moved = s.did !== here.did || s.i !== here.i || !s.step !== !here.step || s.step?.st !== here.step?.st; here = { ...s }; if (moved || landed !== turn) turn++; else landed = null;
+    for (const [id, d] of Object.entries(V)) { d.so.visible = s.did !== id; d.sign.classList.toggle('dim', !!s.did); for (const p of d.pills) p.o.visible = s.did === id && !s.i && !s.step; }
+    const w = viewOf(here); close = !!w.near; setDots(); paintDots(); if (active && active === s.did) pose(); live = performance.now() + LIVE; flyTo(w, dur);
+  }
+  const api = {
+    sync, wake, resize,
+    async start() { // 直接打开某一站的链接：先搭好再露面；打开首页：直接显示简化全城
+      here = { ...ui.state() }; resize(); if (here.did) { await load(here.did); here = { ...ui.state() }; }
+      if (here.did && V[here.did].full) show(here.did); else sunOver({ x: 0, z: 10, w: 250, d: 170 });
+      sync(); const w = viewOf(here); if (here.did) jump(w); else { jump({ ...w, pos: w.pos.clone().sub(w.tgt).multiplyScalar(calm ? 1 : 1.12).add(w.tgt) }); flyTo(w, 900); }
+      pose(false); wake();
+    },
+    relayout(dur = 420) { if (W !== innerWidth || H !== innerHeight) resize(); flyTo(viewOf(here), dur); },
+    home: () => flyTo(viewOf(here), 900),
+    zoom(k) { const o = camera.position.clone().sub(target); flyTo({ pos: target.clone().add(o.setLength(THREE.MathUtils.clamp(o.length() * k, 4, 760))), tgt: target.clone() }, 420); },
+    orbit(a) { const o = camera.position.clone().sub(target); flyTo({ pos: target.clone().add(o.applyAxisAngle(UP, a)), tgt: target.clone() }, 900); },
+    setMotion(x) { on = x; live = performance.now() + LIVE; wake(); },
+    prefetch: (did) => fetchDistrict(did), prebuild: load,
+    test: { V, aims, camera, target, focus, get frames() { return frames; }, get calls() { return renderer.info.render.calls; }, get state() { return { ...here, active, fly: !!fly, focus: focus.amount, picked, speed }; },
+      async settle() { for (let n = 0; n < 200 && (fly || (here.did && active !== here.did)); n++) { if (fly) { fly.at(1, camera.position, target); fly = fly.next ? fly.next() : null; if (!fly) { shift(off.tx, off.ty); camera.lookAt(target); await land(); } } else await new Promise((r) => { setTimeout(r, 30); }); } for (let k = 0; k < 3; k++) { setFocus(); focus.finish(); } wake(); await new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }); } },
+  };
+  return api;
+}

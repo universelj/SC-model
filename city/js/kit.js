@@ -134,3 +134,19 @@ export function person(x, z, s = 1, rot = 0, y = 0) {
   g.position.set(x, y, z); g.rotation.y = rot; g.scale.setScalar(s);
   return g;
 }
+// 能掀开的房子：items[id] = { lid 盖子, inside 里面, up 升多高, on?(k) }；open(id) 选中哪座，tick() 每帧推进，moving() 说明还在动
+export function lifts(items, show = (F, k) => { F.inside.visible = k > 0.01; }) {
+  let want = null, last = 0;
+  return {
+    open(id) { want = items[id] ? id : null; },
+    moving: () => Object.entries(items).some(([id, F]) => (F.k || 0) !== (id === want ? 1 : 0)),
+    tick() {
+      const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
+      for (const [id, F] of Object.entries(items)) {
+        const to = id === want ? 1 : 0; F.k ||= 0; if (F.k === to) continue;
+        F.k = to ? Math.min(1, F.k + dt * 1.1) : Math.max(0, F.k - dt * 1.8);
+        F.lid.position.y = (F.y0 ??= F.lid.position.y) + F.k * F.k * (3 - 2 * F.k) * F.up; F.lid.visible = F.k < 0.97; show(F, F.k);
+      }
+    },
+  };
+}
