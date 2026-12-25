@@ -33,7 +33,7 @@
 | `city/index.html`、`city/city.css` | 页面和样式 |
 | `city/js/main.js` | 入口：地址栏、前进后退、参观进度、手机上拉面板 |
 | `city/js/ui/` | 讲解面板、查一查、拆解图、清单、图表、示意图、小测验、朗读、小地图 |
-| `city/js/world/` | 3D：镜头怎么走、怎么虚化、先显示简化全城再补精细模型 |
+| `city/js/world/` | 3D：镜头怎么走、怎么虚化、先显示简化全城再补精细模型、机器慢时怎么少画 |
 | `city/js/design/` 等五个文件夹 | 五个小区的模型，走到哪个才下载哪个 |
 | `city/assets/overview.json` | 简化全城，由 `tools/bake.mjs` 生成，不要手改 |
 | `vendor/` | three.js r170 |
