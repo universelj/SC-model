@@ -22,5 +22,5 @@ jobs:
         run: node tests/check.mjs
       - name: 装浏览器
         run: npm install --no-save --no-package-lock playwright@1.63.0 && npx playwright install --with-deps --only-shell chromium
-      - name: 功能（首页、参观、面板、前进后退、搜索、手机、平板、没有 3D、停着不重画、旧链接）
+      - name: 功能（首页、参观、面板、前进后退、搜索、手机、平板、没有 3D、贴在一起会闪的面、停着不重画、旧链接）
         run: node tests/smoke.mjs
