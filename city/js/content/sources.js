@@ -108,7 +108,7 @@ export const WEB = {
   'senju': ['千住金属官网：焊球', 'https://www.senju.com/en/products/ecosolder/ball/'],
   'shibuya': ['植球机介绍（EPP Europe）', 'https://epp-europe-news.com/allgemein/solder-ball-mounter-for-wafer-and-packaging-applications/'],
   'ncf': ['Resonac 扩产报道（Chemical Engineering）', 'https://www.chemengonline.com/resonac-to-expand-production-capacity-for-semiconductor-materials'],
-  'lapmaster': ['Precision Surfacing 产品手册：AC 2000 双面抛光机', 'https://precision-surface.com/assets/catalog/files/2018_AC2000-P3_EN.pdf'],
+  'lapmaster': ['Lapmaster Wolters 官网：AC 2000 双面抛光机', 'https://www.lapmaster-wolters.com/ac-2000-p3-2.html'],
   'ims': ['IMS 官网', 'https://www.ims.co.at/en/'],
   'nuflare': ['掩膜写版机报道（Semiconductor Engineering）', 'https://semiengineering.com/next-gen-mask-writer-race-begins'],
   'pellicle': ['三井化学官网：EUV 防尘膜', 'https://jp.mitsuichemicals.com/en/release/2021/2021_0526.htm'],

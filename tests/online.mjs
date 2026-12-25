@@ -1,6 +1,6 @@
 // 联网核对：node tests/online.mjs（一两分钟；每月自动跑一次，也可以手动跑）
 //   上市地：拿公司表里每个 A 股、港股、美股代码去问行情网站，看代码还在不在、名字对不对、美股在纳斯达克还是纽交所
-//   出处：把每个网址打开一次，只有“页面不存在”（404/410）才算坏；网站不让自动访问的只计数，不算错
+//   出处：把每个网址打开一次，“页面不存在”（404/410）和“域名没了”算坏；网站不让自动访问、一时连不上的列出来给人看，不算错
 // 只想看一部分：node tests/online.mjs venue   或   node tests/online.mjs links 域名,域名
 import path from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url';
 const C = path.join(path.dirname(fileURLToPath(import.meta.url)), '../city/js/content'), use = (f) => import(pathToFileURL(path.join(C, f)).href), [part = '', hosts = ''] = process.argv.slice(2);
@@ -17,8 +17,8 @@ if (!part || part === 'venue') {
 if (!part || part === 'links') {
   const SKIP = /(^|\.)(sec\.gov|stockanalysis\.com|investing\.com)$/, only = hosts ? hosts.split(',') : null, urls = new Map(); // SKIP：明说不让自动访问的网站
   for (const [t, u] of Object.values(REF)) urls.set(u, t); for (const [t, u] of Object.values(S.WEB || {})) urls.set(u, t); for (const [, l] of Object.entries(S.SRC || {})) for (const r of Object.values(l)) { const u = S.cite(r); if (u?.url) urls.set(u.url.split('#')[0], u.title || ''); }
-  const list = [...urls.keys()].map((u) => u.split('#')[0]).filter((u, i, a) => a.indexOf(u) === i && !SKIP.test(new URL(u).hostname) && (!only || only.includes(new URL(u).hostname))), dead = []; let shut = 0;
-  await pool(list, 8, async (u) => { for (const method of ['HEAD', 'GET']) { try { const r = await fetch(u, { method, headers: UA, redirect: 'follow', signal: AbortSignal.timeout(20000) }); r.body?.cancel?.(); if (r.ok) return; if (method === 'GET') { if (r.status === 404 || r.status === 410) dead.push(`${r.status} ${u}`); else shut++; } } catch { if (method === 'GET') shut++; } } });
-  console.log(`${dead.length ? '失败' : '通过'}  出处：打开了 ${list.length} 个网址，${dead.length} 个页面不存在，${shut} 个网站不让自动看${dead.length ? `\n${dead.map((x) => '      ' + x).join('\n')}` : ''}`); if (dead.length) bad++;
+  const list = [...urls.keys()].map((u) => u.split('#')[0]).filter((u, i, a) => a.indexOf(u) === i && !SKIP.test(new URL(u).hostname) && (!only || only.includes(new URL(u).hostname))), dead = [], shut = [];
+  await pool(list, 8, async (u) => { for (const method of ['HEAD', 'GET']) { try { const r = await fetch(u, { method, headers: UA, redirect: 'follow', signal: AbortSignal.timeout(20000) }); r.body?.cancel?.(); if (r.ok) return; if (method === 'GET') (r.status === 404 || r.status === 410 ? dead : shut).push(`${r.status} ${u}`); } catch (e) { const why = e.cause?.code || e.name; if (method === 'GET') (why === 'ENOTFOUND' ? dead : shut).push(`${why} ${u}`); } } });
+  console.log(`${dead.length ? '失败' : '通过'}  出处：打开了 ${list.length} 个网址，${dead.length} 个已经失效${dead.map((x) => '\n      ' + x).join('')}\n另有 ${shut.length} 个说不准（网站不让自动看，或一时连不上）${shut.sort().map((x) => '\n      ' + x).join('')}`); if (dead.length) bad++;
 }
 process.exit(bad ? 1 : 0);
