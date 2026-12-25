@@ -151,12 +151,14 @@ export function createWorld({ canvas, baked, ui, motion }) {
     const f = active && V[active].full; if (!f || active !== here.did) return;
     f.res.setActive?.(byId[here.did].stations[here.i].id); f.res.showWafer?.(here.step ? here.step.st : null, animate);
   }
+  let waits = 0; // 等了 0.6 秒精细模型还没搭好，就给一句提示
+  async function hinted(p) { let on = false; const t = setTimeout(() => { on = true; waits++; ui.busy(true); }, 600); try { return await p; } finally { clearTimeout(t); if (on) ui.busy(--waits > 0); } }
   async function land() { // 到站：该补精细模型的补上
     const { did } = here, my = turn; tidy = true; ui.flying(false); live = performance.now() + LIVE;
     if (landed === my) return; landed = my;
     if (!did) { show(null); return; }
     if (active === did) { pose(); return; }
-    const f = await load(did); if (!f || my !== turn) return;
+    const f = await hinted(load(did)); if (!f || my !== turn) return;
     dissolve(); show(did); pose(); wake();
   }
 
@@ -275,11 +277,12 @@ export function createWorld({ canvas, baked, ui, motion }) {
   }
   const api = {
     sync, wake, resize,
-    async start() { // 直接打开某一站的链接：先搭好再露面；打开首页：直接显示简化全城
-      here = { ...ui.state() }; resize(); if (here.did) { await load(here.did); here = { ...ui.state() }; }
-      if (here.did && V[here.did].full) show(here.did); else sunOver({ x: 0, z: 10, w: 250, d: 170 });
-      sync(); const w = viewOf(here); if (here.did) jump(w); else { jump({ ...w, pos: w.pos.clone().sub(w.tgt).multiplyScalar(calm ? 1 : 1.12).add(w.tgt) }); flyTo(w, 900); }
-      pose(false); wake();
+    start() { // 打开就先显示简化模型，不留空白
+      const { did } = ui.state(); here = { did, i: 0, beat: 0, step: null }; resize(); sunOver({ x: 0, z: 10, w: 250, d: 170 }); const w = viewOf(here);
+      if (!did) { sync(); jump({ ...w, pos: w.pos.clone().sub(w.tgt).multiplyScalar(calm ? 1 : 1.12).add(w.tgt) }); flyTo(w, 900); return; }
+      // 直接打开某一站的链接：先看到整个小区，精细的搭好了再推近；等的时候人又点了别处，就听他的
+      for (const [id, d] of Object.entries(V)) { d.so.visible = false; d.sign.classList.toggle('dim', id !== did); } jump(w); wake(); const my = turn;
+      hinted(load(did)).then((f) => { if (my !== turn) return; if (f) { dissolve(); show(did); } sync(); });
     },
     relayout(dur = 420) { if (W !== innerWidth || H !== innerHeight) resize(); flyTo(viewOf(here), dur); },
     home: () => flyTo(viewOf(here), 900),
@@ -293,7 +296,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
         const A = aims(s.did, s.i); return { dots: s.step ? [] : A.slice(1).map((a) => at(a.dot || a.p)), main: at(s.step ? (A[s.step.at] || A[0]).p : w.tgt), free: ui.free() };
       },
       renderer, camera, target, focus, get frames() { return frames; }, get calls() { return renderer.info.render.calls; }, get state() { return { ...here, active, fly: !!fly, focus: focus.amount, picked, speed }; },
-      async settle() { for (let n = 0; n < 200 && (fly || (here.did && active !== here.did)); n++) { if (fly) { fly.at(1, camera.position, target); fly = fly.next ? fly.next() : null; if (!fly) { shift(off.tx, off.ty); camera.lookAt(target); await land(); } } else await new Promise((r) => { setTimeout(r, 30); }); } for (let k = 0; k < 3; k++) { setFocus(); focus.finish(); } wake(); await new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }); } },
+      async settle() { for (let n = 0; n < 1200 && (fly || (here.did && active !== here.did)); n++) { if (fly) { fly.at(1, camera.position, target); fly = fly.next ? fly.next() : null; if (!fly) { shift(off.tx, off.ty); camera.lookAt(target); await land(); } } else await new Promise((r) => { setTimeout(r, 30); }); } for (let k = 0; k < 3; k++) { setFocus(); focus.finish(); } wake(); await new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }); } },
   };
   return api;
 }

@@ -190,7 +190,7 @@ const ui = {
   beats: (d, i) => P.beatsOf(d, i), narrow: () => narrow.matches,
   free() { const t = topH(), n = narrow.matches; return n ? { x0: 10, x1: innerWidth - 10, y0: t + 6, y1: innerHeight - (sheet === 'peek' ? PEEK : SNAP.half()) - 8 } : { x0: 20, x1: innerWidth - (fold ? 60 : panel.offsetWidth) - 20, y0: t + 8, y1: innerHeight - (S.did ? 78 : 24) }; },
   solid: () => [$('#top'), panel, rail, $('#zoomer'), $('#mini')], go: (d, i) => go(hashOf({ did: d, i, beat: 0, tour: null })), beat: toBeat, back: goBack,
-  flying: (on) => body.classList.toggle('flying', on), eye: (p) => mini?.eye(p), failed(e) { console.error(e); toast('这个小区的模型没有加载出来，先看简化的。'); },
+  flying: (on) => body.classList.toggle('flying', on), busy: (on) => { $('#soon').hidden = !on; }, eye: (p) => mini?.eye(p), failed(e) { console.error(e); toast('这个小区的模型没有加载出来，先看简化的。'); },
 };
 const paintMotion = () => { const b = $('#zoomer [data-z="motion"]'); b.setAttribute('aria-pressed', motion); b.title = motion ? '机器会动，点一下关掉' : '机器不动，点一下打开'; };
 $('#zoomer').addEventListener('click', (e) => {
@@ -221,7 +221,7 @@ async function start() {
   const [mod, baked] = await Promise.all([import('./world/world.js'), fetch(new URL('../assets/overview.json', import.meta.url)).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`overview.json ${r.status}`)))), deep ? pack() : null]).catch((e) => { console.error(e); return []; });
   if (deep) await apply();
   world = mod && baked ? mod.createWorld({ canvas: $('#scene'), baked, ui, motion }) : null;
-  if (world) { if (!narrow.matches) { const { createMinimap } = await import('./ui/minimap.js'); mini = createMinimap($('#mini'), baked, { state: () => S, go }); mini.render(); } await world.start(); } else { body.classList.add('nogl'); await pack(); if (deep) render(); }
+  if (world) { if (!narrow.matches) { const { createMinimap } = await import('./ui/minimap.js'); mini = createMinimap($('#mini'), baked, { state: () => S, go }); mini.render(); } world.start(); } else { body.classList.add('nogl'); await pack(); if (deep) render(); }
   body.classList.add('ready'); window.__city = { S, world, go, advance, setSheet, get P() { return P; } };
   if (over) openOver(over);
   idle(async () => { await pack(); if (!world || navigator.connection?.saveData || /2g|3g/.test(navigator.connection?.effectiveType || '')) return; for (const d of ORDER) await world.prefetch(d).catch(() => {}); for (const d of ORDER) await world.prebuild(d); });

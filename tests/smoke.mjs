@@ -17,7 +17,7 @@ const GROUPS = {
     await p.click('[data-a="next"]'); await at(p, 'tour/2'); await p.keyboard.press('ArrowRight'); await at(p, 'tour/3'); ok('“下一步”和方向键都能往下走', true);
     await settle(p); await p.locator('.dots button:not(.on)').last().click(); await p.waitForFunction(() => document.querySelector('#back span').textContent === '回到这一步'); await p.click('#back'); await at(p, 'tour/3'); ok('参观中点别的看点，能回到这一步', await p.locator('#back span').innerText() === '退出参观');
     await p.click('.where'); const steps = await p.locator('.p-list button').count(); await p.locator('.p-list button').nth(19).click(); await at(p, 'tour/20'); ok('参观目录列全、点了能跳过去', steps === +where.match(/\/ (\d+)/)[1], `${steps} 步`);
-    await p.reload({ waitUntil: 'commit' }); await ready(p); ok('刷新后还在这一步', await hash(p) === 'tour/20' && (await p.locator('.where').innerText()).includes('第 20 /'));
+    await settle(p); await p.reload({ waitUntil: 'commit' }); await ready(p); ok('刷新后还在这一步', await hash(p) === 'tour/20' && (await p.locator('.where').innerText()).includes('第 20 /'));
     await p.click('#back'); await at(p, ''); ok('退出后首页能接着上次走', (await p.locator('[data-tour="last"]').innerText()).includes('第 20 步'));
   },
   async 站点面板(p, ok) {
@@ -38,7 +38,8 @@ const GROUPS = {
     await p.goBack(); await at(p, 'equip/etch'); await p.goBack(); await at(p, 'equip'); await p.goBack(); await at(p, ''); await p.goForward(); await at(p, 'equip'); ok('浏览器后退一级级往上，前进也对', true);
     await go(p, 'equip/depo/2'); await p.keyboard.press('Escape'); await at(p, 'equip/depo'); await p.keyboard.press('Escape'); await at(p, 'equip'); await p.keyboard.press('Escape'); await at(p, ''); ok('Esc 一级级退回', true);
     await go(p, 'equip/etch'); await settle(p); await p.mouse.click(60, 380); await at(p, 'equip'); await settle(p); ok('虚化的地方点一下，退回上一级', true);
-    await p.goto(`${site.base}city/#packaging/cowos/2`); await p.reload({ waitUntil: 'commit' }); await ready(p); for (const h of ['packaging/cowos', 'packaging', '']) { await p.click('#back'); await at(p, h); } ok('直接打开深层链接，左上角也能一级级退到首页', true);
+    await link(p, 'packaging/cowos/2'); await settle(p); const s = await p.evaluate(() => ({ ...window.__city.world.test.state, soon: document.querySelector('#soon').hidden })); ok('直接打开深层链接，精细模型到位、镜头推到那一处', s.active === 'packaging' && s.i === 10 && s.beat === 2 && !s.fly && s.soon, JSON.stringify(s));
+    for (const h of ['packaging/cowos', 'packaging', '']) { await p.click('#back'); await at(p, h); } ok('直接打开深层链接，左上角也能一级级退到首页', true);
     await go(p, 'fab/dram'); await go(p, 'fab/nand'); await p.goBack(); await at(p, 'fab'); ok('同级换站后再后退，回到所在小区', true);
   },
   async 查一查(p, ok) {
@@ -50,7 +51,7 @@ const GROUPS = {
     await p.click('.tabs [data-view="find/term"]'); ok('名词表有 100 条以上', await p.locator('.terms li').count() >= 100);
     await p.click('.tabs [data-view="find/topic"]'); const ids = await p.locator('.topics [data-view]').evaluateAll((l) => l.map((e) => e.dataset.view)), short = []; for (const id of ids) { await p.click(`.topics [data-view="${id}"]`); if ((await p.locator('#find .f-body').innerText()).length < 300) short.push(id); await p.goBack(); await p.waitForSelector('.topics'); } ok('每个专题都能打开、后退回到专题目录', ids.length >= 7 && !short.length, `${ids.length} 个 ${short}`);
     await p.click('#find .x'); await p.waitForSelector('#find', { state: 'hidden' }); ok('关掉后回到首页', await hash(p) === '');
-    await p.goto(`${site.base}city/#topic/control`); await p.reload({ waitUntil: 'commit' }); await ready(p); await p.waitForSelector('#find:not([hidden]) .f-body h2, #find:not([hidden]) .f-body h3'); ok('专题链接能直接打开', (await hash(p)) === 'topic/control');
+    await link(p, 'topic/control'); await p.waitForSelector('#find:not([hidden]) .f-body h2, #find:not([hidden]) .f-body h3'); ok('专题链接能直接打开', (await hash(p)) === 'topic/control');
   },
   async 手机(p, ok) {
     const fits = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#dnav button')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }));
@@ -97,6 +98,8 @@ const OPT = { 手机: PHONE, 手机圆点: PHONE, 竖屏平板: PAD }, INIT = { 
 const hash = (p) => p.evaluate(() => location.hash.slice(1)), ready = (p) => p.waitForFunction(() => window.__city, null, { timeout: 45000 });
 const at = (p, h) => p.waitForFunction((x) => location.hash.slice(1) === x && !document.querySelector('.loading'), h).catch(async () => { throw new Error(`应该到 #${h}，现在是 #${await hash(p)}`); });
 const go = async (p, h) => { await p.evaluate((x) => window.__city.go(x), h); await at(p, h); }, open = async (p, h) => { await go(p, h); await settle(p); };
+// 像别人发来的链接那样，从头打开某一站（先等手头的画面画完，慢机器上才不会卡住）
+const link = async (p, h) => { await settle(p); await p.goto('about:blank'); await p.goto(`${site.base}city/#${h}`, { waitUntil: 'commit' }); await ready(p); };
 const settle = (p) => p.evaluate(() => new Promise((r) => { setTimeout(r, 30); }).then(() => window.__city.world.test.settle())), width = (p) => p.evaluate(() => document.querySelector('#panel').offsetWidth);
 const outside = (p) => p.evaluate(() => { const q = (s) => document.querySelector(s).getBoundingClientRect(), b = q('#panel'), t = q('#top'), low = b.width > innerWidth * 0.9; return [...document.querySelectorAll('.spot')].filter((e) => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return x < 8 || y < t.bottom || (low ? x > innerWidth - 8 || y > b.top : x > b.left); }).map((e) => e.textContent); });
 // 每一站的圆点、参观每一步正在讲的地方，是不是都落在没被面板和按钮挡住的空位里（只算位置，不用一站站画出来）
