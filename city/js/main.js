@@ -176,10 +176,11 @@ function setSheet(k, move = true) { const was = sheet; sheet = k; root.style.set
 }
 const PW = [340, () => Math.min(720, innerWidth * 0.55)];
 const setPW = (w) => { if (w) root.style.setProperty('--pw', `${Math.round(Math.max(PW[0], Math.min(PW[1](), w)))}px`); else root.style.removeProperty('--pw'); const g = $('#grip'); g.setAttribute('aria-valuemax', Math.round(PW[1]())); g.setAttribute('aria-valuenow', panel.offsetWidth); };
-{ // 拖左边那条线改宽窄；双击恢复；键盘左右键也行
-  const g = $('#grip'); let x0 = 0, w0 = 0, on = false; setPW(store.get('sc-pw2', 0)); const done = () => { store.set('sc-pw2', panel.offsetWidth); world?.relayout(); fade(); };
-  g.addEventListener('pointerdown', (e) => { on = true; x0 = e.clientX; w0 = panel.offsetWidth; g.setPointerCapture(e.pointerId); body.classList.add('drag'); });
-  g.addEventListener('pointermove', (e) => { if (on) setPW(w0 + x0 - e.clientX); }); for (const t of ['pointerup', 'pointercancel']) g.addEventListener(t, () => { if (on) { on = false; body.classList.remove('drag'); done(); } });
+{ // 拖左边中间那个小把手改宽窄；双击恢复；键盘左右键也行
+  const g = $('#grip'); let x0 = 0, w0 = 0, on = false; setPW(store.get('sc-pw2', 0)); const done = () => { store.set('sc-pw2', panel.offsetWidth); world?.relayout(); fade(); }, stop = () => { if (on) { on = false; body.classList.remove('drag'); done(); } };
+  g.addEventListener('pointerdown', (e) => { if (e.button) return; on = true; x0 = e.clientX; w0 = panel.offsetWidth; g.setPointerCapture(e.pointerId); body.classList.add('drag'); });
+  g.addEventListener('pointermove', (e) => { if (on && !e.buttons) stop(); else if (on) setPW(w0 + x0 - e.clientX); });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture', 'contextmenu']) g.addEventListener(t, stop); addEventListener('blur', stop); // 右键弹菜单、切走窗口时收不到“松手”，也要停下，不然鼠标会一直是拖动的样子
   g.addEventListener('dblclick', () => { setPW(0); store.set('sc-pw2', null); world?.relayout(); }); g.addEventListener('keydown', (e) => { if (/^Arrow(Left|Right)$/.test(e.key)) { e.stopPropagation(); setPW(panel.offsetWidth + (e.key === 'ArrowLeft' ? 24 : -24)); done(); } });
 }
 

@@ -292,8 +292,8 @@ body.in #mini { bottom: calc(80px + env(safe-area-inset-bottom)); }
 #mini .pg:hover .plot, #mini .pg.on .plot { fill: var(--tan-l); stroke: var(--tan-d); } #mini .nm rect { fill: rgba(255, 255, 255, .86); stroke: var(--tan-l); stroke-width: .8; } #mini .nm:hover text { fill: var(--red); } #mini .nm.on rect { fill: var(--tan-d); stroke: none; } #mini .nm.on text { fill: #fff; font-weight: 700; }
 #mini .st { fill: #fff; stroke: var(--tan-d); stroke-width: 1.2; cursor: pointer; } #mini .st.on { fill: var(--red); stroke: #fff; } #mini .st:hover { fill: var(--tan); } #mini .eye { fill: none; stroke: var(--red); stroke-width: 1.4; pointer-events: none; }
 /* 面板的宽窄、收起 */
-#grip { position: fixed; z-index: 31; top: 0; bottom: 0; right: calc(var(--pw) - 6px); width: 12px; cursor: col-resize; touch-action: none; }
-#grip::after { content: ''; position: absolute; left: 4px; top: 50%; width: 4px; height: 46px; margin-top: -23px; border-radius: 2px; background: rgba(140, 112, 74, .5); } #grip:hover::after, body.drag #grip::after { background: var(--tan-b); }
+#grip { position: fixed; z-index: 31; top: calc(50% - 30px); right: calc(var(--pw) - 7px); width: 14px; height: 60px; cursor: col-resize; touch-action: none; } /* 只有中间这个小把手能拖：以前整条边都能，鼠标一路过就变样子 */
+#grip::after { content: ''; position: absolute; left: 5px; top: 7px; width: 4px; height: 46px; border-radius: 2px; background: rgba(140, 112, 74, .5); } #grip:hover::after, body.drag #grip::after { background: var(--tan-b); }
 body.drag, body.drag * { cursor: col-resize !important; user-select: none; }
 #unfold { position: fixed; z-index: 30; right: 0; top: 50%; width: 38px; padding: 17px 11px; transform: translateY(-50%); border-radius: 20px 0 0 20px; font-size: 15px; line-height: 1.35; word-break: break-all; text-align: center; color: var(--tan-d); }
 body.folded { --pw: 0px !important; } body.folded :is(#panel, #grip) { display: none; } body.folded #zoomer { right: 62px; }
