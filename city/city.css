@@ -257,9 +257,9 @@ blockquote b { display: block; font-size: 13px; color: var(--tan-d); }
 .r-arrow::before { content: ''; display: block; width: 8px; height: 8px; margin: auto; border: solid var(--tan-d); border-width: 2px 0 0 2px; transform: translateX(2px) rotate(-45deg); } .r-arrow.r::before { transform: translateX(-2px) rotate(135deg); }
 #rail.ml .l, #rail.mr .r { display: block; }
 .r-ch { display: flex; gap: 10px; flex: 1; min-width: 0; width: 760px; margin: 0 8px; }
-.r-ch > div { flex: 1 1 auto; min-width: 0; } .r-ch span { display: block; font-size: 12.5px; line-height: 1.5; color: var(--mute); white-space: nowrap; } .r-ch .on > span { color: var(--red); font-weight: 700; }
-.r-ch p { display: flex; gap: 2px; } .r-ch button { flex: 1; min-width: 7px; height: 20px; padding: 7px 0; } .r-ch button::before { content: ''; display: block; height: 6px; border-radius: 3px; background: var(--tan-l); }
-.r-ch button:hover::before, .r-ch .done::before { background: var(--tan); } .r-ch button.on::before { background: var(--red); }
+.r-ch > div { flex: 1 1 auto; min-width: max-content; } .r-ch button { display: block; width: 100%; min-height: 24px; font-size: 12.5px; line-height: 24px; color: var(--mute); white-space: nowrap; } .r-ch button:hover { color: var(--red); } .r-ch .on > button { color: var(--red); font-weight: 700; }
+.r-ch p { display: flex; gap: 2px; } .r-ch i { flex: 1; min-width: 7px; padding: 3px 0 7px; cursor: pointer; } .r-ch i::before { content: ''; display: block; height: 6px; border-radius: 3px; background: var(--tan-l); }
+.r-ch i:hover::before, .r-ch .done::before { background: var(--tan); } .r-ch i.on::before { background: var(--red); }
 #zoomer { position: fixed; z-index: 15; right: calc(var(--pw) + 14px); bottom: calc(14px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 38px 38px; gap: 1px; border-radius: 13px; overflow: hidden; background: var(--line); box-shadow: var(--lift); }
 body.in #zoomer { bottom: calc(80px + env(safe-area-inset-bottom)); }
 #zoomer button { height: 36px; background: rgba(255, 255, 255, .97); font-size: 13px; line-height: 1; color: var(--text); text-align: center; } #zoomer :is([data-z="in"], [data-z="out"]) { font-size: 17px; }
@@ -326,7 +326,7 @@ g.tl .m { display: none; } g.tl .m circle { fill: #fff; stroke: var(--tan); stro
 #tip { position: fixed; z-index: 70; width: min(330px, calc(100vw - 24px)); padding: 12px 16px 13px; border: 1px solid var(--tan-l); border-radius: 12px; background: #fff; box-shadow: 0 10px 34px rgba(50, 38, 20, .22); line-height: 1.65; } #tip b { font-size: 16px; color: var(--ink); } #tip i { margin-left: 8px; font-size: 13px; color: var(--mute); } #tip p { font-size: 14.5px; }
 #hint { position: fixed; z-index: 71; padding: 4px 11px; border-radius: 8px; background: #35302a; color: #fff; font-size: 13px; line-height: 1.6; white-space: nowrap; pointer-events: none; }
 #toast { position: fixed; z-index: 72; left: 50%; bottom: 96px; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 10px 18px; border-radius: 12px; background: #35302a; color: #fff; font-size: 14.5px; box-shadow: var(--lift); }
-.nojs { position: fixed; z-index: 90; inset: auto 0 0; padding: 14px; background: var(--red); color: #fff; text-align: center; }
+.nojs { position: fixed; z-index: 90; inset: auto 0 0; padding: 14px; background: var(--red); color: #fff; text-align: center; } :is(.nojs.lost, .nojs.old) { display: none; } html.lost .nojs.lost, html.old .nojs.old { display: block; }
 
 /* ---------- 宽屏，但左边不够宽 ---------- */
 @media (min-width: 761px) and (max-width: 1180px) { body.in #top h1 { display: none; } #dnav button { padding: 0 9px; } .r-ch { width: 560px; } }

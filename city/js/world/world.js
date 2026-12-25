@@ -287,7 +287,12 @@ export function createWorld({ canvas, baked, ui, motion }) {
     orbit(a) { const o = camera.position.clone().sub(target); flyTo({ pos: target.clone().add(o.applyAxisAngle(UP, a)), tgt: target.clone() }, 900); },
     setMotion(x) { on = x; live = performance.now() + LIVE; wake(); },
     prefetch: (did) => fetchDistrict(did), prebuild: (did) => (lite ? null : load(did, true)), // 手机内存小，只搭正在看的
-    test: { V, aims, load, renderer, camera, target, focus, get frames() { return frames; }, get calls() { return renderer.info.render.calls; }, get state() { return { ...here, active, fly: !!fly, focus: focus.amount, picked, speed }; },
+    test: { V, aims, load,
+      where(s) { // 只算不画：摆正以后每个圆点落在屏幕哪里，参观时正在讲的那处落在哪里（自动检查用）
+        const w = viewOf(s), c = camera.clone(), at = (p) => { v.copy(p).project(c); return [Math.round(((v.x + 1) * W) / 2), Math.round(((1 - v.y) * H) / 2)]; }; c.position.copy(w.pos); c.lookAt(w.tgt); c.setViewOffset(W, H, ...w.off, W, H); c.updateMatrixWorld();
+        const A = aims(s.did, s.i); return { dots: s.step ? [] : A.slice(1).map((a) => at(a.dot || a.p)), main: at(s.step ? (A[s.step.at] || A[0]).p : w.tgt), free: ui.free() };
+      },
+      renderer, camera, target, focus, get frames() { return frames; }, get calls() { return renderer.info.render.calls; }, get state() { return { ...here, active, fly: !!fly, focus: focus.amount, picked, speed }; },
       async settle() { for (let n = 0; n < 200 && (fly || (here.did && active !== here.did)); n++) { if (fly) { fly.at(1, camera.position, target); fly = fly.next ? fly.next() : null; if (!fly) { shift(off.tx, off.ty); camera.lookAt(target); await land(); } } else await new Promise((r) => { setTimeout(r, 30); }); } for (let k = 0; k < 3; k++) { setFocus(); focus.finish(); } wake(); await new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }); } },
   };
   return api;

@@ -42,6 +42,7 @@ addEventListener('popstate', () => {
   if (onPop()) return; let h = location.hash.slice(1);
   if (after !== null) { h = after; after = null; history.replaceState(history.state, '', url(h)); return enter(h); }
   if (OVER.test(h)) return openOver(h);
+  if (OLD[h]) { h = OLD[h]; history.replaceState(history.state, '', url(h)); }
   const from = hashOf(S); if (levelOf(h) === levelOf(from) - 1 && h !== parentOf(from)) { h = parentOf(from); history.replaceState(history.state, '', url(h)); } // 同级换过站，上一层要跟着换
   enter(h);
 });
@@ -138,9 +139,9 @@ document.addEventListener('pointerover', (e) => { const t = e.target.closest?.('
 function renderRail() {
   rail.hidden = !S.did || narrow.matches; if (rail.hidden) { rail.innerHTML = ''; return; } const T = S.tour != null, d = byId[S.did];
   const head = `<button type="button" class="btn r-auto${auto ? ' on' : ''}" data-r="auto" aria-pressed="${auto}">${auto ? '停止自动讲解' : '自动讲解'}</button>`;
-  rail.innerHTML = T ? `${head}<div class="r-ch">${P.CHAPTERS.map((c, n) => `<div class="${n === P.TOUR[S.tour].ch ? 'on' : ''}"><span>${c}</span><p>${P.TOUR.map((x, k) => (x.ch === n ? `<button type="button" data-hash="tour/${k + 1}" class="${k === S.tour ? 'on' : k < S.tour ? 'done' : ''}" title="第 ${k + 1} 步：${x.t}" aria-label="第 ${k + 1} 步：${x.t}"${k === S.tour ? ' aria-current="step"' : ''}></button>` : '')).join('')}</p></div>`).join('')}</div><button type="button" class="btn r-exit" data-r="exit">退出参观</button>`
+  rail.innerHTML = T ? `${head}<div class="r-ch">${P.CHAPTERS.map((c, n) => { const now = n === P.TOUR[S.tour].ch; return `<div class="${now ? 'on' : ''}"><button type="button" data-hash="tour/${P.TOUR.findIndex((x) => x.ch === n) + 1}"${now ? ' aria-current="step"' : ''}>${c}</button><p aria-hidden="true">${P.TOUR.map((x, k) => (x.ch === n ? `<i data-hash="tour/${k + 1}" class="${k === S.tour ? 'on' : k < S.tour ? 'done' : ''}" title="第 ${k + 1} 步：${x.t}"></i>` : '')).join('')}</p></div>`; }).join('')}</div><button type="button" class="btn r-exit" data-r="exit">退出参观</button>`
     : `${head}<button type="button" class="r-arrow l" data-r="l" aria-label="往左看更多站点"></button><div class="r-st" tabindex="-1">${d.stations.map((s) => `<button type="button" data-go="${d.id}/${s.id}" class="${s.index === S.i ? 'on' : ''}${s.index && store.seen(`${d.id}/${s.id}`) ? ' seen' : ''}"${s.index === S.i ? ' aria-current="page"' : ''}><i>${s.no}</i>${s.index ? s.name : '总览'}</button>`).join('')}</div><button type="button" class="r-arrow r" data-r="r" aria-label="往右看更多站点"></button>`;
-  const st = rail.querySelector('.r-st'); if (!st) return; const on = st.querySelector('.on'); if (on) st.scrollLeft = on.offsetLeft - st.clientWidth / 2 + on.offsetWidth / 2; st.addEventListener('scroll', fade, { passive: true }); fade();
+  const st = rail.querySelector('.r-st'); if (!st) return; const on = st.querySelector('.on'); if (on) st.scrollLeft = on.offsetLeft - st.offsetLeft - st.clientWidth / 2 + on.offsetWidth / 2; st.addEventListener('scroll', fade, { passive: true }); fade();
 }
 function fade() { const s = rail.querySelector('.r-st'); if (!s) return; const l = s.scrollLeft > 4, r = s.scrollLeft < s.scrollWidth - s.clientWidth - 4; rail.classList.toggle('ml', l); rail.classList.toggle('mr', r); }
 rail.addEventListener('click', (e) => { const r = e.target.closest('[data-r]')?.dataset.r; if (r === 'auto') setAuto(!auto); else if (r === 'exit') visit(''); else if (r) rail.querySelector('.r-st').scrollBy({ left: (r === 'l' ? -1 : 1) * 320, behavior: 'smooth' }); });
@@ -174,7 +175,7 @@ function setSheet(k, move = true) { const was = sheet; sheet = k; root.style.set
   panel.addEventListener('click', (e) => { if (e.target.closest('.grab')) setSheet(sheet === 'full' ? 'half' : sheet === 'half' ? 'full' : 'half'); });
 }
 const PW = [340, () => Math.min(720, innerWidth * 0.55)];
-const setPW = (w) => { if (w) root.style.setProperty('--pw', `${Math.round(Math.max(PW[0], Math.min(PW[1](), w)))}px`); else root.style.removeProperty('--pw'); };
+const setPW = (w) => { if (w) root.style.setProperty('--pw', `${Math.round(Math.max(PW[0], Math.min(PW[1](), w)))}px`); else root.style.removeProperty('--pw'); const g = $('#grip'); g.setAttribute('aria-valuemax', Math.round(PW[1]())); g.setAttribute('aria-valuenow', panel.offsetWidth); };
 { // 拖左边那条线改宽窄；双击恢复；键盘左右键也行
   const g = $('#grip'); let x0 = 0, w0 = 0, on = false; setPW(store.get('sc-pw2', 0)); const done = () => { store.set('sc-pw2', panel.offsetWidth); world?.relayout(); fade(); };
   g.addEventListener('pointerdown', (e) => { on = true; x0 = e.clientX; w0 = panel.offsetWidth; g.setPointerCapture(e.pointerId); body.classList.add('drag'); });

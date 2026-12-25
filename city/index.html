@@ -21,7 +21,7 @@
 <link rel="modulepreload" href="../vendor/three.module.min.js">
 <link rel="modulepreload" href="js/main.js">
 <link rel="modulepreload" href="js/world/world.js">
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js" onerror="document.documentElement.classList.add('lost')"></script>
 </head>
 <body>
 <header id="top">
@@ -53,7 +53,7 @@
       <p class="legal">只作行业学习用，不构成投资建议。内容核对于 2026-12-25。</p>
     </div>
   </aside>
-  <div id="grip" role="separator" aria-orientation="vertical" aria-label="拖动改讲解的宽窄，双击恢复" tabindex="0"></div>
+  <div id="grip" role="separator" aria-orientation="vertical" aria-valuemin="340" aria-valuemax="720" aria-valuenow="430" aria-label="拖动改讲解的宽窄，双击恢复" tabindex="0"></div>
   <button type="button" id="unfold" hidden>打开讲解</button>
   <nav id="rail" aria-label="这里的站点" hidden></nav>
   <div id="side"><div id="mini"></div><div id="zoomer" role="group" aria-label="看模型"><button type="button" data-z="in" aria-label="放大" title="放大">＋</button><button type="button" data-z="out" aria-label="缩小" title="缩小">－</button><button type="button" data-z="l" title="往左转">左转</button><button type="button" data-z="r" title="往右转">右转</button><button type="button" data-z="home" title="回到正面">回到正面</button><button type="button" data-z="motion" aria-pressed="true">动画</button></div></div>
@@ -66,5 +66,8 @@
 <div id="tear" class="dlg" role="dialog" aria-modal="true" aria-labelledby="tdT" hidden></div>
 <div id="tip" role="tooltip" hidden></div><div id="hint" hidden></div><div id="toast" role="status" hidden></div>
 <noscript><p class="nojs">这个页面要打开 JavaScript 才能看。</p></noscript>
+<p class="nojs lost">没有加载完，请检查网络后刷新页面。</p>
+<p class="nojs old">这个浏览器版本太旧，打不开 3D 和讲解。请升级，或换用新版的 Chrome、Edge、Safari（16.4 以上）。</p>
+<script>if (!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'))) document.documentElement.className += ' old';</script>
 </body>
 </html>

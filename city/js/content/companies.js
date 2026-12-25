@@ -24,7 +24,7 @@ onsemi|安森美|美国|OQ:ON|onsemi|
 wolfspeed|Wolfspeed|美国|N:WOLF||2025-09-29 走出破产重整，仍在纽交所交易
 lattice|莱迪思|美国|OQ:LSCC|Lattice|
 synopsys|新思科技|美国|OQ:SNPS|Synopsys|
-cadence|楷登电子|美国|OQ:CDNS|Cadence、楷登|
+cadence|楷登电子|美国|OQ:CDNS|Cadence、楷登、铿腾电子|
 gf|格芯|美国|OQ:GFS|GlobalFoundries|
 amat|应用材料|美国|OQ:AMAT|Applied Materials|
 lam|泛林|美国|OQ:LRCX|Lam Research|
@@ -37,7 +37,7 @@ teradyne|泰瑞达|美国|OQ:TER|Teradyne|
 cohu|科休|美国|OQ:COHU|Cohu|
 aehr|Aehr|美国|OQ:AEHR||
 ks|库力索法|美国|OQ:KLIC|K&S、Kulicke & Soffa|
-amkor|安靠|美国|OQ:AMKR|Amkor|
+amkor|安靠|美国|OQ:AMKR|Amkor、艾马克技术|
 entegris|英特格|美国|OQ:ENTG|Entegris|
 airproducts|空气化工|美国|N:APD|Air Products|
 dupont|杜邦|美国|N:DD|DuPont|2025-11-01 把电子材料业务分拆为 Qnity
@@ -47,7 +47,7 @@ solstice|Solstice|美国|OQ:SOLS|Solstice Advanced Materials|原霍尼韦尔先�
 materion|Materion|美国|N:MTRN||
 photronics|Photronics|美国|OQ:PLAB|福尼克斯|
 mks|MKS|美国|OQ:MKSI|MKS Instruments、万机仪器|
-aei|AE|美国|OQ:AEIS|Advanced Energy、先进能源|
+aei|AE|美国|OQ:AEIS|Advanced Energy、先进能源、先进能源工业|
 mmm|3M|美国|N:MMM||
 agilent|安捷伦|美国|N:A|Agilent|
 thermo|赛默飞|美国|N:TMO|Thermo Fisher|
