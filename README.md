@@ -52,7 +52,7 @@ node tests/check.mjs
 node tests/smoke.mjs
 ```
 
-一分多钟，要装 Playwright：开浏览器把首页、参观、面板、前进后退、搜索、手机、平板、没有 3D、停着不重画、旧链接都点一遍。
+一分多钟，要装 Playwright：开浏览器把首页、参观、面板、前进后退、搜索、手机、平板、没有 3D、停着不重画、旧链接都点一遍，再查模型里有没有贴在一起的面（贴在一起会一闪一闪）。
 
 ```bash
 node tests/online.mjs
