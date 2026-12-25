@@ -112,6 +112,18 @@ async function places(p, ok) {
 }
 async function drag(p, y0, y1) { const c = await p.context().newCDPSession(p), pt = (y) => [{ x: 190, y }]; await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(y0) }); for (let k = 1; k <= 8; k++) await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(y0 + ((y1 - y0) * k) / 8) }); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
 
+// 某一步等满 30 秒时，报告卡在哪：最近几步各花多久、哪个进程在忙、页面这段时间在执行什么
+async function watch(b, p, t) {
+  const acts = [], sys = await b.newBrowserCDPSession(), c = await p.context().newCDPSession(p), wait = (ms) => new Promise((r) => { setTimeout(r, ms); }), or = (f, ms, x) => Promise.race([f.catch((e) => x + e.message.slice(0, 80)), wait(ms).then(() => x)]);
+  await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 20000 }); await c.send('Profiler.start');
+  for (const k of ['goto', 'reload', 'goBack', 'evaluate', 'waitForFunction', 'click']) { const f = p[k].bind(p); p[k] = async (...a) => { const s = { k, at: Date.now() - t }; acts.push(s); try { return await f(...a); } finally { s.ms = Date.now() - t - s.at; } }; }
+  return async () => {
+    const last = acts.slice(-6).map((s) => `${(s.at / 1000).toFixed(1)}s ${s.k} ${s.ms ?? '没完'}`).join(' → '), cpu = async () => (await sys.send('SystemInfo.getProcessInfo')).processInfo, a = await cpu(); await wait(2000);
+    const busy = (await cpu()).map((x) => `${x.type} ${Math.round(((x.cpuTime - (a.find((y) => y.id === x.id)?.cpuTime || 0)) / 2) * 100)}%`).join('、'), alive = await or(p.evaluate(() => '有反应'), 5000, '没反应');
+    const r = await or(c.send('Profiler.stop'), 40000, null); let js = '拿不到'; if (r?.profile) { const { nodes, samples, timeDeltas } = r.profile, by = new Map(nodes.map((x) => [x.id, x])), up = new Map(); for (const x of nodes) for (const k of x.children || []) up.set(k, x.id); const sum = {}; let left = 40e6; for (let i = samples.length - 1; i >= 0 && left > 0; i--) { left -= timeDeltas[i]; const st = []; for (let k = samples[i]; k && st.length < 5; k = up.get(k)) st.push(by.get(k).callFrame.functionName || '(匿名)'); const key = st.join(' < '); sum[key] = (sum[key] || 0) + timeDeltas[i]; } js = Object.entries(sum).sort((x, y) => y[1] - x[1]).slice(0, 8).map(([k, v]) => `\n        ${(v / 1e6).toFixed(1)} 秒  ${k}`).join(''); }
+    return `\n      最近几步：${last}\n      进程：${busy}\n      页面：${alive}\n      最后 40 秒在执行：${js}`;
+  };
+}
 const todo = Object.keys(GROUPS).filter((g) => g.includes(only));
 async function worker() {
   const b = await chromium.launch(LAUNCH);
@@ -120,7 +132,8 @@ async function worker() {
     const ok = (name, yes, more = '') => { n++; if (!yes) bad++; log.push(`${yes ? '通过' : '失败'}  ${g}：${name}${yes || !more ? '' : `（${more}）`}`); };
     p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if ((m.type() === 'error' && !/404|503|WebGL context/.test(m.text())) || /看点缺位置|Computed radius/.test(m.text())) errs.push(m.text()); }); p.on('response', (r) => { if (r.status() >= 400 && !/nothing\/here|\?[ab]$|js\/main\.js/.test(r.url())) errs.push(`${r.status()} ${r.url()}`); });
     if (INIT[g]) await p.addInitScript(INIT[g]);
-    try { if (g !== '旧链接') { await p.goto(`${site.base}city/`); await ready(p); } await GROUPS[g](p, ok); } catch (e) { ok('走到一半停了', false, e.message.split('\n')[0]); }
+    const why = await watch(b, p, t);
+    try { if (g !== '旧链接') { await p.goto(`${site.base}city/`); await ready(p); } await GROUPS[g](p, ok); } catch (e) { ok('走到一半停了', false, e.message.split('\n')[0] + await why()); }
     ok('没有报错', !errs.length, [...new Set(errs)].slice(0, 3).join(' | ')); console.log(`${log.join('\n')}\n      ${((Date.now() - t) / 1000).toFixed(0)} 秒`); await c.close();
   }
   await b.close();
