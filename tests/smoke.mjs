@@ -80,7 +80,7 @@ const GROUPS = {
     const calls = await p.evaluate(async () => { window.__city.go(''); await new Promise((r) => { setTimeout(r, 50); }); await window.__city.world.test.settle(); return window.__city.world.test.calls; }); ok('全城一帧的绘制次数不超过 120', calls <= 120, String(calls));
   },
   async 旧链接(p, ok) {
-    for (const [u, h] of [['', ''], ['#equip/etch', 'equip/etch'], ['districts/fab.html', 'fab'], ['districts/packaging.html#bond', 'packaging/bonding'], ['equipment.html', 'equip'], ['city/#packaging/bond', 'packaging/bonding'], ['city/#equip/anneal', 'equip/furnace']]) { await p.goto(site.base + u); await p.waitForURL(/\/city\//); await ready(p); if (await hash(p) !== h) ok(`旧地址 ${u} 应该到 ${h || '首页'}`, false, await hash(p)); } ok('旧地址都能自动跳到新页面', true);
+    for (const [u, h] of [['', ''], ['#equip/etch', 'equip/etch'], ['districts/design/', 'design'], ['districts/fab/', 'fab'], ['districts/materials/', 'materials'], ['districts/packaging/', 'packaging'], ['districts/packaging/#final-test', 'packaging/final-test'], ['equipment.html', 'equip'], ['city/#packaging/bond', 'packaging/bonding'], ['city/#equip/anneal', 'equip/furnace']]) { await p.goto(site.base + u); await p.waitForURL(/\/city\//); await ready(p); if (await hash(p) !== h) ok(`旧地址 ${u} 应该到 ${h || '首页'}`, false, await hash(p)); } ok('旧地址都能自动跳到新页面', true);
     const r = await p.goto(`${site.base}nothing/here`); ok('打错地址有说明页，能回首页', r.status() === 404 && await p.locator('a[href*="city/"]').count() > 0);
   },
 };

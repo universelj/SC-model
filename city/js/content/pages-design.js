@@ -82,7 +82,7 @@ export default {
       ['可以外包吗', '这里多数属于设计公司自己，也有公司只做架构，把写代码和后端交给设计服务公司。'],
     ],
     figs: [
-      { label: '设计一颗 2 纳米大芯片要花', value: '约 7.25 亿美元', year: '2023', note: 'IBS 估算，写软件和做验证占了大半', src: 'ibs2nm' },
+      { label: '设计一颗 2 纳米大芯片要花', value: '约 7.25 亿美元', note: 'IBS 估算，按从零开始设计算；写软件和做验证占了大半', src: 'ibs2nm' },
     ],
     co: [
       ['仿真验证工具', 'synopsys', 'cadence', 'siemens', 's2c'],
@@ -188,7 +188,11 @@ export default {
       ['主要类型', 'DRAM（电脑内存、手机内存、显存、HBM）、NAND 闪存、NOR 闪存，还有管它们的控制芯片和内存接口芯片。'],
       ['谁设计谁制造', '大容量存储多由大厂自己设计、自己制造；国内设计公司多做小容量存储、控制芯片和接口芯片。'],
     ],
-    figs: [],
+    figs: [
+      { label: '全球存储芯片销售额', value: '2231 亿美元', year: '2025', note: '比上一年多 34.8%，占全部芯片的 28%', src: 'sia25' },
+      { label: 'DRAM 前三家合计份额', value: '87.1%', year: '2026Q3', note: '三星、SK 海力士、美光，按收入算', src: 'tfdram' },
+      { label: '澜起科技的内存接口芯片份额', value: '36.8%', year: '2024', note: '全球第一，主要对手是瑞萨和 Rambus', src: 'montage24' },
+    ],
     co: [
       ['大厂（自己设计、自己制造）', 'samsung', 'skhynix', 'micron', 'kioxia', 'sandisk', 'cxmt', 'ymtc'],
       ['国内设计公司', 'gigadevice', 'puya', 'ingenic', ['montage', '内存接口芯片']],

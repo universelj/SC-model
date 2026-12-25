@@ -109,6 +109,7 @@ export const REF = {
   cansemi: ['粤芯半导体上市（东方财富）', 'https://finance.eastmoney.com/a/202610133894312893.html', '2026-10-13'],
   tfdram: ['TrendForce：2026 年第三季度 DRAM 收入排名', 'https://www.trendforce.com/presscenter/news/20261201-13333.html', '2026-12-01'],
   cxmtcp: ['Wccftech 引用 Counterpoint：长鑫第三季度份额 9%', 'https://wccftech.com/chinese-memory-chip-manufacturer-cxmt-struggles-in-q3-as-share-drops-to-9-amidst-aggressive-ramp-from-samsung-says-research/', '2026-11'],
+  montage24: ['东海证券《澜起科技公司深度》，第 17 页', pdf('H3_AP202605201822487813_1', 17), '2026-05-20'],
   tfnand: ['TrendForce：2026 年第三季度 NAND 收入排名', 'https://www.trendforce.com/presscenter/news/20261202-13336.html', '2026-12-02'],
   nand321: ['TrendForce：SK 海力士量产 321 层 NAND', 'https://www.trendforce.com/news/2024/11/21/news-sk-hynix-begins-mass-production-of-worlds-first-321-layer-nand-flash/', '2024-11-21'],
   xylem: ['Xylem：半导体用超纯水常见问题', 'https://www.xylem.com/en-lv/resources/faqs/ultrapure-water-for-microelectronics-faqs/', '2026-12 查阅'],
@@ -134,7 +135,7 @@ export const REF = {
   hbmcp: ['Counterpoint：2026–2027 年 HBM 出货份额', 'https://counterpointresearch.com/en/insights/hbm-2027-samsung-shipment-share-lead', '2026'],
   hbmth: ['TrendForce：HBM 堆叠厚度', 'https://trendforce.com/news/2026/03/06/news-industry-weigh-825-900-%CE%BCm-hbm-thickness-for-20-high-stacks-potentially-slowing-hybrid-bonding', '2026-03-06'],
   // —— 补：设计费用、流片、碳化硅、周期 ——
-  ibs2nm: ['Tom’s Hardware 引用 IBS：设计一颗 2 纳米芯片约 7.25 亿美元', 'https://www.tomshardware.com/news/firm-estimates-a-2nm-chip-now-costs-dollar725-million-to-design', '2023'],
+  ibs2nm: ['Tom’s Hardware 引用 IBS：设计一颗 2 纳米芯片约 7.25 亿美元', 'https://www.tomshardware.com/news/firm-estimates-a-2nm-chip-now-costs-dollar725-million-to-design'],
   wilson26: ['西门子 EDA：2026 年芯片验证调查', 'https://blogs.sw.siemens.com/verificationhorizons/2026/09/08/the-2026-functional-verification-study/', '2026-09-08'],
   mask14: ['天风证券《半导体材料行业深度》引用 IBS，第 14 页', pdf('H3_AP202209191578513774_1', 14), '2022-09-19'],
   sicsub: ['TrendForce：2024 年碳化硅衬底收入排名', 'https://www.trendforce.com/presscenter/news/20250512-12574.html', '2025-05-12'],

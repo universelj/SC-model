@@ -6,6 +6,8 @@ import { TOUR, CHAPTERS } from '../content/tour-data.js';
 import { TRENDS, trendsOf } from '../content/trends.js';
 import { CHECKED } from '../content/companies.js';
 import { QUIZ } from '../content/quiz.js';
+import { KPI } from '../content/kpi.js';
+import { topicsOf } from '../content/topics.js';
 import design from '../content/pages-design.js';
 import fab from '../content/pages-fab.js';
 import equip from '../content/pages-equip.js';
@@ -28,6 +30,8 @@ export function stepBeat(n) { const T = TOUR[n]; if (T.at === undefined) return 
 const stepOf = (did, sid) => TOUR.findIndex((T) => T.d === did && T.s === sid);
 const drawing = (n) => xsec(TOUR[n].from === undefined ? TOUR[n - 1]?.st : TOUR[n].from, TOUR[n].st);
 
+const related = (key) => { const l = topicsOf(key); return l.length ? `<div class="rel"><b>相关专题</b>${l.map((t) => `<button type="button" data-hash="topic/${t.id}">${esc(t.name)}</button>`).join('')}</div>` : ''; };
+
 /* ---------- 讲解 ---------- */
 const deep = (d, hl, H = 'h3') => (d ? `<section class="deep"><${H}>工作原理</${H}><p>${hl(d.how)}</p><${H}>怎么操作</${H}><ol>${d.steps.map((x) => `<li>${hl(x)}</li>`).join('')}</ol><div class="hard"><${H}>难在哪</${H}><p>${hl(d.hard)}</p></div></section>` : '');
 const item = ([t, x, src], hl) => `<h3>${esc(t)}</h3><p>${hl(x)}${src ? refs(src) : ''}</p>`;
@@ -45,7 +49,7 @@ function talk({ did, i, beat, tour }) {
   if (tour != null && !beat) { const T = TOUR[tour], b = stepBeat(tour); return `<p class="key">${hl(T.x)}</p>${drawing(tour)}${deep(depthOf(did, s.id, b) || depthOf(did, s.id, 0), hl)}`; }
   if (beat) { const [a, rest] = splitLead(B[beat].x); return `<p class="key">${hl(a)}</p>${rest ? `<p>${hl(rest)}</p>` : ''}${B[beat].more ? `<p>${hl(B[beat].more)}</p>` : ''}${deep(depthOf(did, s.id, beat), hl)}`; }
   const [a, rest] = splitLead(pg.lead), k = stepOf(did, s.id), pic = i && k >= 0 && (did === 'equip' || did === 'packaging') ? drawing(k) : '';
-  return `<p class="key">${hl(a)}</p>${rest ? `<p>${hl(rest)}</p>` : ''}${pg.like ? `<blockquote><b>打个比方</b>${hl(pg.like)}</blockquote>` : ''}${pic}${pg.learn.map((r) => item(r, hl)).join('')}${deep(depthOf(did, s.id, 0), hl)}${i ? '' : stations(did)}${quizHTML(`${did}/${s.id}`)}`;
+  return `<p class="key">${hl(a)}</p>${rest ? `<p>${hl(rest)}</p>` : ''}${pg.like ? `<blockquote><b>打个比方</b>${hl(pg.like)}</blockquote>` : ''}${pic}${pg.learn.map((r) => item(r, hl)).join('')}${deep(depthOf(did, s.id, 0), hl)}${i ? '' : stations(did)}${quizHTML(`${did}/${s.id}`)}${related(`${did}/${s.id}`)}`;
 }
 /* ---------- 拆解图 ---------- */
 const card = ({ id, t }) => `<li><button type="button" data-tear="${id}"><span aria-hidden="true">${tearSVG(id)}</span><b>${esc(t.name)}</b><i>${esc(t.one)}</i></button></li>`;
@@ -56,12 +60,12 @@ function tear({ did, i }) {
 /* ---------- 数字 ---------- */
 function nums({ did, i }) {
   const s = byId[did].stations[i], f = PAGES[did][s.id].figs || NONE, tr = trendsOf(`${did}/${s.id}`), keys = [...new Set([...f.flatMap((x) => x.src || []), ...tr.flatMap((x) => x.src)])];
-  return `${f.length ? `<ul class="figs">${f.map(figure).join('')}</ul>` : ''}${tr.length ? `<h3>五年走势</h3>${tr.map((t) => trendChart(t)).join('')}` : ''}${keys.length ? `<details class="srcs"><summary>出处（${keys.length} 处，点开能看原文）</summary><ul>${refText(keys).map((x) => `<li>${x}</li>`).join('')}</ul></details>` : ''}<p class="more">${i ? `<button type="button" class="link" data-go="${did}/${byId[did].stations[0].id}" data-tab="num">看${esc(byId[did].name)}的整体数字</button>` : ''}<button type="button" class="link" data-hash="topic/trends">看全部 ${TRENDS.length} 条五年走势</button></p>`;
+  return `${f.length ? `<ul class="figs">${f.map(figure).join('')}</ul>` : ''}${KPI[`${did}/${s.id}`] ? `<h3>比好坏看什么</h3><p>${linker(did)(KPI[`${did}/${s.id}`])}</p>` : ''}${tr.length ? `<h3>五年走势</h3>${tr.map((t) => trendChart(t)).join('')}` : ''}${keys.length ? `<details class="srcs"><summary>出处（${keys.length} 处，点开能看原文）</summary><ul>${refText(keys).map((x) => `<li>${x}</li>`).join('')}</ul></details>` : ''}<p class="more">${i ? `<button type="button" class="link" data-go="${did}/${byId[did].stations[0].id}" data-tab="num">看${esc(byId[did].name)}的整体数字</button>` : ''}<button type="button" class="link" data-hash="topic/trends">看全部 ${TRENDS.length} 条五年走势</button></p>`;
 }
 /* ---------- 公司 ---------- */
 function cos({ did, i }) {
   const pg = PAGES[did][byId[did].stations[i].id], hl = linker(did);
-  return `${(pg.co || NONE).map(([g, ...l]) => `<h3>${esc(g)}</h3><ul class="cos">${l.map((c) => (Array.isArray(c) ? coRow(c[0], c[1]) : coRow(c))).join('')}</ul>`).join('')}<p class="note">上市地和代码核对于 ${CHECKED}。按谁在做来列，不是排名。点公司名看它出现在哪几站。</p>${pg.inv?.length ? `<section class="inv"><h3>投资怎么看</h3>${pg.inv.map(([t, x, src]) => `<h4>${esc(t)}</h4><p>${hl(x)}${src ? refs(src) : ''}</p>`).join('')}</section>` : ''}${FOOT}`;
+  return `${(pg.co || NONE).map(([g, ...l]) => `<h3>${esc(g)}</h3><ul class="cos">${l.map((c) => (Array.isArray(c) ? coRow(c[0], c[1]) : coRow(c))).join('')}</ul>`).join('')}<p class="note">上市地和代码核对于 ${CHECKED}。按谁在做来列，不是排名。点公司名看它出现在哪几站。</p>${pg.inv?.length ? `<section class="inv"><h3>投资怎么看</h3>${pg.inv.map(([t, x, src]) => `<h4>${esc(t)}</h4><p>${hl(x)}${src ? refs(src) : ''}</p>`).join('')}</section>` : ''}${related(`${did}/${byId[did].stations[i].id}`)}${FOOT}`;
 }
 const VIEW = { talk, tear, list: ({ did, i }) => bomHTML(did, byId[did].stations[i]), num: nums, co: cos };
 
@@ -70,7 +74,7 @@ export const title = ({ did, i, beat, tour }) => (tour != null && !beat ? TOUR[t
 export function render(el, S, { voice }) {
   const { did, i, beat, tour, tab } = S, d = byId[did], s = d.stations[i], B = beatsOf(did, i), n = B.length - 1, nt = tearsOf(did, s.id).length;
   const where = tour != null ? `第 ${tour + 1} / ${TOUR.length} 步 · ${CHAPTERS[TOUR[tour].ch]}` : i ? `${d.short} ${i} / ${d.stations.length - 1} 站` : d.name;
-  const nx = d.stations[i + 1]?.name, after = tour != null ? (tour + 1 < TOUR.length ? '下一步' : '走完了') : beat < n && tab === 'talk' ? '下一处' : nx ? `下一站：${nx}` : '下一个小区';
+  const nx = d.stations[i + 1]?.name, after = tour != null ? (tour + 1 < TOUR.length ? '下一步' : '走完了') : beat < n && tab === 'talk' ? '下一处' : nx ? (nx.length < 5 && n < 4 ? `下一站：${nx}` : '下一站') : '下一个小区';
   el.innerHTML = `<button type="button" class="grab" data-a="grab" aria-label="拉高或放低讲解"><i></i></button>
   <header class="p-head"><div class="p-top"><button type="button" class="where" data-a="list" title="${tour != null ? '看全部步骤' : '看全部站点'}">${esc(where)}${ICON.next}</button>${voice ? '<button type="button" class="ico say" data-a="say"></button>' : ''}<button type="button" class="ico fold" data-a="fold" aria-label="收起讲解" title="收起讲解，看完整画面">${ICON.side}</button></div>
   <h2 id="pTitle" tabindex="-1">${beat ? `<i>${beat}</i>` : ''}${esc(title(S))}</h2>${beat || tour != null ? `<p class="p-sub">${esc(s.name)}</p>` : ''}
