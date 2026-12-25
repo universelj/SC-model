@@ -34,15 +34,15 @@ const base = R(14, 84, 132, 10, c.sub), die = R(56, 66, 48, 18, c.si) + R(56, 66
 const wires = [[60, 30], [66, 40], [94, 120], [100, 130]].map(([a, b]) => `<path d="M${a} 66Q${(a + b) / 2} 40 ${b} 84" stroke="${c.gold}" stroke-width="1.8" fill="none"/>`).join('');
 const legs = [22, 44, 66, 88, 110, 132].map((x) => R(x, 94, 7, 5, '#a9adb1')).join('');
 const blocks = (fine) => {
-  const b = [[14, 14, 62, 40, 'AI 计算'], [82, 14, 30, 40, 'CPU'], [118, 14, 28, 40, '接口'], [14, 60, 84, 36, '缓存'], [104, 60, 42, 36, '内存接口']];
+  const b = [[14, 14, 62, 40, 'AI 计算'], [82, 14, 30, 40, 'CPU'], [118, 14, 28, 40, '接口'], [14, 60, 64, 36, '缓存'], [84, 60, 62, 36, '内存接口']];
   return b.map(([x, y, w, h, t], i) => {
     let s = R(x, y, w, h, i ? c.sub : c.tan, 'rx="3"');
     if (fine) for (let k = 4; k < w - 2; k += 5) s += R(x + k, y + 3, 1.6, h - 6, [c.film, c.metal, c.dope][(k + i) % 3], 'opacity=".75"');
-    else s += `<text x="${x + w / 2}" y="${y + h / 2 + 4}" text-anchor="middle" font-size="10.5" fill="#313131">${t}</text>`;
+    else s += `<text x="${x + w / 2}" y="${y + h / 2 + 4}" text-anchor="middle" font-size="12.5" fill="#313131">${t}</text>`;
     return s;
   }).join('');
 };
-const txt = (x, y, t, s = 11, f = '#313131') => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${s}" fill="${f}">${t}</text>`;
+const txt = (x, y, t, s = 13, f = '#313131') => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${s}" fill="${f}">${t}</text>`;
 
 // 状态 → [图, 图下说明, 图例]
 const S = {
@@ -50,7 +50,7 @@ const S = {
   blocks: [blocks(false), '功能模块图', ''],
   code: [R(12, 8, 136, 94, '#1f2328', 'rx="4"') + [['#7f8a96', 74], ['#c792ea', 52], ['#e8e2d6', 88], ['#e8e2d6', 80], ['#f0a45d', 60], ['#c792ea', 96], ['#8fc7a2', 70], ['#e8e2d6', 84]].map(([f, w], i) => R(20 + (i > 0 && i < 7 ? 8 : 0), 17 + i * 10, w, 4, f, 'rx="2"')).join(''), '描述电路的代码', ''],
   layout: [blocks(true), '晶体管和连线版图', ''],
-  gds: ['<path d="M34 10h72l20 20v70H34z" fill="#fff" stroke="#B09673" stroke-width="1.5"/>' + `<g transform="translate(44 36) scale(.45)">${blocks(true)}</g>` + txt(80, 96, 'GDSII 文件', 10.5, '#8a7354'), '定稿的图纸文件', ''],
+  gds: ['<path d="M34 10h72l20 20v70H34z" fill="#fff" stroke="#B09673" stroke-width="1.5"/>' + `<g transform="translate(44 36) scale(.45)">${blocks(true)}</g>` + txt(80, 95, 'GDSII 文件', 12.5, '#7a6446'), '定稿的图纸文件', ''],
   mask: [R(24, 12, 112, 86, '#dfe9ec', 'rx="4" stroke="#8fa5ad"') + Array.from({ length: 9 }, (_, i) => R(34 + (i % 3) * 32, 20 + Math.floor(i / 3) * 24, 26, 16, '#3f4850') + R(38 + (i % 3) * 32, 24 + Math.floor(i / 3) * 24, 18, 3, '#dfe9ec') + R(38 + (i % 3) * 32, 30 + Math.floor(i / 3) * 24, 10, 3, '#dfe9ec')).join(''), '玻璃底片（掩膜版）', ''],
   bare: [wafer({}), '光秃秃的硅片', 'si'],
   dirty: [wafer({ extra: [18, 41, 63, 86, 109, 137].map((x, i) => `<circle cx="${x}" cy="${70 - (i % 2) * 1.5}" r="${2 + (i % 3) * 0.8}" fill="#6b4f3a"/>`).join('') }), '有灰尘和金属杂质', 'si'],
@@ -71,12 +71,12 @@ const S = {
   stack: [R(10, 92, 140, 12, c.si) + HOLES.map(([x, w]) => R(x, 92, w, 5, c.dope)).join('') + [0, 1, 2, 3, 4].map((l) => { const y = 78 - l * 15.5, w = 6 + l * 3.2; return R(10, y, 140, 13.5, c.film, 'opacity=".45"') + Array.from({ length: 7 - l }, (_, i) => R(14 + i * (138 / (7 - l)), y, w, 7, c.metal) + R(14 + i * (138 / (7 - l)) + w / 2 - 1.5, y + 7, 3, 8.5, c.metal)).join(''); }).join(''), '几十层叠在一起', 'si film dope metal'],
   map: [disc({ bad: 1 }), '一片上几百颗芯片', 'good bad'],
   probe: [disc({ bad: 1 }) + '<path d="M80 2V34M66 2L76 34M94 2L84 34" stroke="#313131" stroke-width="1.6"/>', '坏的已标出', 'good bad'],
-  thin: [R(10, 50, 140, 5, c.tan) + R(10, 55, 140, 7, c.si) + '<path d="M10 62H150V96H10z" fill="none" stroke="#b9b2a6" stroke-dasharray="4 3"/>' + txt(80, 83, '磨掉的部分', 11, '#8a7354'), '只剩薄薄一片', 'si'],
+  thin: [R(10, 50, 140, 5, c.tan) + R(10, 55, 140, 7, c.si) + '<path d="M10 62H150V96H10z" fill="none" stroke="#b9b2a6" stroke-dasharray="4 3"/>' + txt(80, 83.5, '磨掉的部分', 12.5, '#7a6446'), '只剩薄薄一片', 'si'],
   diced: [disc({ bad: 1, cut: 1 }), '一颗颗分开了', 'good bad'],
   attach: [base + die, '芯片粘在底座上', 'si sub'],
   bond: [base + die + wires, '金线接好', 'si sub gold'],
   mold: [base + legs + R(18, 32, 124, 52, c.mold, 'rx="4"') + `<g opacity=".38">${die}${wires}</g>`, '黑色外壳包好', 'sub mold'],
-  cowos: [R(8, 88, 144, 12, c.sub) + R(18, 76, 124, 9, '#a9b3be') + R(56, 54, 48, 20, c.si) + R(56, 54, 48, 4, c.tan) + [24, 110].map((x) => Array.from({ length: 6 }, (_, i) => R(x, 70 - i * 5, 26, 3.8, i % 2 ? c.tan : c.film)).join('')).join('') + txt(80, 45, 'GPU', 10.5) + txt(37, 38, 'HBM', 10) + txt(123, 38, 'HBM', 10) + txt(80, 84, '中介层', 8.5), '芯片和内存拼在一起', ''],
+  cowos: [R(6, 92, 148, 12, c.sub) + R(16, 73, 128, 17, '#b4bdc7') + R(56, 51, 48, 20, c.si) + R(56, 51, 48, 4, c.tan) + [24, 110].map((x) => Array.from({ length: 6 }, (_, i) => R(x, 67 - i * 5, 26, 3.8, i % 2 ? c.tan : c.film)).join('')).join('') + txt(80, 45, 'GPU', 12.5) + txt(37, 35, 'HBM', 12.5) + txt(123, 35, 'HBM', 12.5) + txt(80, 86, '中介层', 12.5), '芯片和内存拼在一起', ''],
   test: [R(30, 30, 100, 56, c.mold, 'rx="5"') + [38, 54, 70, 86, 102, 118].map((x) => R(x, 86, 6, 9, '#a9adb1') + R(x, 21, 6, 9, '#a9adb1')).join('') + '<path d="M62 58l12 12 24-26" stroke="#e8d3ad" stroke-width="5" fill="none"/>', '测试通过', ''],
   ship: [R(6, 34, 148, 42, '#e9e2d5', 'rx="3"') + [0, 1, 2, 3].map((i) => R(14 + i * 35, 42, 26, 26, c.mold, 'rx="2"')).join('') + Array.from({ length: 12 }, (_, i) => `<circle cx="${13 + i * 12.2}" cy="38" r="1.7" fill="#a89a84"/>`).join(''), '装带，发给客户', ''],
 };
