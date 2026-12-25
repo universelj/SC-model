@@ -131,8 +131,8 @@ export function createWorld({ canvas, baked, ui, motion }) {
   async function load(did, soon) { // soon：趁空闲提前搭，不和画面抢时间
     const s = V[did]; if (!soon) hurry.add(did); if (s.full) return s.full;
     return (s.loading ||= (async () => {
-      const rest = () => new Promise((r) => { if (hurry.has(did) || !window.requestIdleCallback) setTimeout(r); else requestIdleCallback(r, { timeout: 300 }); });
-      if (!env) env = import('three/addons/environments/RoomEnvironment.js').then(({ RoomEnvironment }) => { const p = new THREE.PMREMGenerator(renderer); scene.environment = p.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.35; });
+      const rest = () => new Promise((r) => { (function go() { if (hurry.has(did)) setTimeout(r); else if (fly) setTimeout(go, 120); else if (window.requestIdleCallback) requestIdleCallback((d) => r(d.timeRemaining()), { timeout: 300 }); else setTimeout(r, 16); })(); }); // 镜头在动就先停手
+      if (!env) env = import('three/addons/environments/RoomEnvironment.js').then(async ({ RoomEnvironment }) => { await rest(); const p = new THREE.PMREMGenerator(renderer); scene.environment = p.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.35; });
       const [full] = await Promise.all([buildDistrict(did, baked.d[did], { edge, edgeMin: lite ? 2.6 : 1.6, rest }), env]);
       await renderer.compileAsync(full.group, camera, scene).catch(() => {});
       const pics = new Set(); full.group.traverse((o) => { for (const m of [o.material || []].flat()) for (const k of ['map', 'emissiveMap']) if (m[k]) pics.add(m[k]); }); let n = 0;

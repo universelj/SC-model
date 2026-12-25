@@ -26,8 +26,8 @@ function* steps(mod, id) {
 export const assemble = (mod, id) => run(steps(mod, id)); // 一口气搭完，烘焙工具用
 export const dynamicOf = ({ res, group }) => findDynamic(group, { update: res.update, setActive: res.setActive, stationIds: res.stations.map((s) => s.id) });
 
-// 每干 8 毫秒就歇一下（rest），让页面有空画画面、接点击
-async function sliced(it, rest) { let t = performance.now(); for (;;) { const r = it.next(); if (r.done) { await rest(); return r.value; } if (performance.now() - t > 8) { await rest(); t = performance.now(); } } }
+// 每干几毫秒就歇一下，让页面有空画画面、接点击。rest() 会说下一段最多能干多久
+async function sliced(it, rest) { let t = performance.now(), most = 6; for (;;) { const r = it.next(); if (r.done) { await rest(); return r.value; } if (performance.now() - t > most) { const free = await rest(); most = free === undefined ? 8 : Math.max(2, Math.min(12, free)); t = performance.now(); } } }
 // baked.dyn：烘焙时量好的“哪些零件会动”，省得每次打开都现量一遍；对不上就现量
 export async function buildDistrict(id, baked, { edge, edgeMin, rest }) {
   const mod = await fetchDistrict(id); await rest();
