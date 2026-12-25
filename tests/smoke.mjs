@@ -1,0 +1,111 @@
+// 功能检查：node tests/smoke.mjs [只跑名字含这个词的组]
+// 自己起本地服务器，开三个浏览器并行点一遍：首页、参观、面板、前进后退、查一查、手机、平板、没有 3D、停着不重画、旧链接
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { serve, LAUNCH } from './serve.mjs';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), only = process.argv[2] || '';
+const site = await serve(ROOT), T0 = Date.now(); let bad = 0, n = 0;
+const DESK = { viewport: { width: 1100, height: 680 } }, PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, PAD = { viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true };
+const NOGL = () => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function f(t, ...a) { return /webgl/.test(t) ? null : g.call(this, t, ...a); }; };
+
+const GROUPS = {
+  async 首页和参观(p, ok) {
+    ok('首页有标题和参观按钮', await p.locator('#panel h2').innerText() === '跟着一颗芯片，走完整座城' && await p.locator('[data-tour="first"]').isVisible());
+    await p.click('[data-tour="first"]'); await at(p, 'tour/1'); const where = await p.locator('.where').innerText(); ok('能开始参观', /第 1 \/ \d+ 步/.test(where), where);
+    await p.click('[data-a="next"]'); await at(p, 'tour/2'); await p.keyboard.press('ArrowRight'); await at(p, 'tour/3'); ok('“下一步”和方向键都能往下走', true);
+    await settle(p); await p.locator('.dots button:not(.on)').last().click(); await p.waitForFunction(() => document.querySelector('#back span').textContent === '回到这一步'); await p.click('#back'); await at(p, 'tour/3'); ok('参观中点别的看点，能回到这一步', await p.locator('#back span').innerText() === '退出参观');
+    await p.click('.where'); const steps = await p.locator('.p-list button').count(); await p.locator('.p-list button').nth(19).click(); await at(p, 'tour/20'); ok('参观目录列全、点了能跳过去', steps === +where.match(/\/ (\d+)/)[1], `${steps} 步`);
+    await p.reload(); await ready(p); ok('刷新后还在这一步', await hash(p) === 'tour/20' && (await p.locator('.where').innerText()).includes('第 20 /'));
+    await p.click('#back'); await at(p, ''); ok('退出后首页能接着上次走', (await p.locator('[data-tour="last"]').innerText()).includes('第 20 步'));
+  },
+  async 站点面板(p, ok) {
+    await open(p, 'equip/etch'); const seen = {};
+    for (const t of ['talk', 'tear', 'list', 'num', 'co']) { await p.click(`#tab-${t}`); seen[t] = (await p.locator('.p-body').innerText()).length; } ok('五个页签都有内容', Object.values(seen).every((x) => x > 60), JSON.stringify(seen));
+    await p.click('#tab-tear'); await p.locator('.tcards button').first().click(); await p.waitForSelector('#tear:not([hidden])'); ok('拆解图能打开', await p.locator('#tear svg').count() > 0);
+    ok('弹层打开时，后面的内容点不到', await p.evaluate(() => document.querySelector('main').inert && document.querySelector('#top').inert)); await p.keyboard.press('Escape'); await p.waitForSelector('#tear', { state: 'hidden' }); ok('按 Esc 关掉，焦点回到原来的卡片', await p.evaluate(() => !!document.activeElement.dataset.tear));
+    await p.click('#tab-talk'); const q = p.locator('.quiz fieldset'), total = await q.count(); for (let i = 0; i < total; i++) await q.nth(i).locator('button').first().click(); ok('小测验能答、能看结果', /答对 \d \/ \d/.test(await p.locator('.quiz h3').innerText()) && await p.locator('.quiz fieldset.over p').count() === total);
+    await p.click('[data-retry]'); ok('小测验能重做', await p.locator('.quiz fieldset.over').count() === 0);
+    await p.click('#tab-co'); await p.locator('.cos [data-co]').first().click(); await p.waitForSelector('#find:not([hidden])'); const other = p.locator('#find .hits [data-go]:not([data-go="equip/etch"])').first(), to = await other.getAttribute('data-go'); await other.click(); await at(p, to); ok('从公司页点到另一站，弹层自动关掉', await p.locator('#find').isHidden());
+    await p.goBack(); await at(p, 'equip/etch'); ok('浏览器后退回到原来的站', true); await settle(p);
+    await p.click('.fold'); ok('讲解能收起、能再打开', await p.locator('#panel').isHidden()); await p.click('#unfold'); await p.waitForFunction(() => document.querySelector('#panel').checkVisibility({ visibilityProperty: true }));
+    const w0 = await width(p); await p.focus('#grip'); await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft'); ok('讲解宽窄能调', await width(p) > w0 + 20, `${w0} → ${await width(p)}`);
+    await p.click('#tab-talk'); const g = p.locator('.p-body [data-g]').first(); await g.scrollIntoViewIfNeeded(); await g.click(); ok('点名词出解释', await p.locator('#tip').isVisible()); await p.keyboard.press('Escape'); ok('Esc 先关解释，不退站', await p.locator('#tip').isHidden() && await hash(p) === 'equip/etch');
+  },
+  async 前进后退(p, ok) {
+    await p.click('#dnav [data-d="equip"]'); await at(p, 'equip'); await settle(p); await p.locator('.stops [data-go="equip/etch"]').click(); await at(p, 'equip/etch'); await settle(p); await p.locator('.spot').first().click(); await at(p, 'equip/etch/1');
+    await p.goBack(); await at(p, 'equip/etch'); await p.goBack(); await at(p, 'equip'); await p.goBack(); await at(p, ''); await p.goForward(); await at(p, 'equip'); ok('浏览器后退一级级往上，前进也对', true);
+    await go(p, 'equip/depo/2'); await p.keyboard.press('Escape'); await at(p, 'equip/depo'); await p.keyboard.press('Escape'); await at(p, 'equip'); await p.keyboard.press('Escape'); await at(p, ''); ok('Esc 一级级退回', true);
+    await go(p, 'equip/etch'); await settle(p); await p.mouse.click(60, 420); await at(p, 'equip'); await settle(p); ok('虚化的地方点一下，退回上一级', true);
+    await p.goto(`${site.base}city/#packaging/cowos/2`); await p.reload(); await ready(p); for (const h of ['packaging/cowos', 'packaging', '']) { await p.click('#back'); await at(p, h); } ok('直接打开深层链接，左上角也能一级级退到首页', true);
+    await go(p, 'fab/dram'); await go(p, 'fab/nand'); await p.goBack(); await at(p, 'fab'); ok('同级换站后再后退，回到所在小区', true);
+  },
+  async 查一查(p, ok) {
+    const type = async (t) => { await p.fill('#find input', t); return p.locator('#find .f-body').innerText(); };
+    await p.keyboard.press('/'); await p.waitForSelector('#find:not([hidden])'); ok('按 / 打开，光标在搜索框', await p.evaluate(() => document.activeElement.type === 'search'));
+    ok('搜公司名', (await type('中微')).includes('中微公司')); ok('搜股票代码', (await type('688012')).includes('中微公司')); ok('搜设备', /站点/.test(await type('光刻机'))); ok('搜名词', (await type('良率')).includes('名词')); ok('搜不到时有提示', (await type('zzzz')).includes('没有找到'));
+    await type('北方华创'); await p.keyboard.press('Enter'); await p.waitForFunction(() => /^#co\//.test(location.hash)); ok('公司页列出它在哪几站', await p.locator('#find .hits [data-go]').count() > 3);
+    await p.click('#find [data-view="find/co"]'); const all = await p.locator('.colist li').count(); await p.click('[data-pick="hk"]'); const hk = await p.locator('.colist li').count(); ok('公司表能按上市地筛', all > 300 && hk > 5 && hk < all, `${all} 家，港股 ${hk} 家`);
+    await p.click('.tabs [data-view="find/term"]'); ok('名词表有 100 条以上', await p.locator('.terms li').count() >= 100);
+    await p.click('.tabs [data-view="find/topic"]'); const ids = await p.locator('.topics [data-view]').evaluateAll((l) => l.map((e) => e.dataset.view)), short = []; for (const id of ids) { await p.click(`.topics [data-view="${id}"]`); if ((await p.locator('#find .f-body').innerText()).length < 300) short.push(id); await p.goBack(); await p.waitForSelector('.topics'); } ok('每个专题都能打开、后退回到专题目录', ids.length >= 7 && !short.length, `${ids.length} 个 ${short}`);
+    await p.click('#find .x'); await p.waitForSelector('#find', { state: 'hidden' }); ok('关掉后回到首页', await hash(p) === '');
+    await p.goto(`${site.base}city/#topic/control`); await p.reload(); await ready(p); ok('专题链接能直接打开', await p.locator('#find').isVisible());
+  },
+  async 手机(p, ok) {
+    const fits = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#dnav button')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }));
+    ok('顶上六个按钮都放得下，不能左右晃', await fits()); await p.tap('[data-tour="first"]'); await at(p, 'tour/1'); await settle(p);
+    await drag(p, 460, 110); await p.waitForTimeout(400); const r = await p.evaluate(() => { const b = document.querySelector('.p-body').getBoundingClientRect(); return { s: document.querySelector('#panel').dataset.sheet, k: (Math.min(b.bottom, innerHeight) - b.top) / innerHeight }; }); ok('讲解能拉到顶，正文占屏幕六成以上', r.s === 'full' && r.k >= 0.6, JSON.stringify(r));
+    await p.evaluate(() => { document.querySelector('.p-body').scrollTop = 0; }); await drag(p, 300, 640); await p.waitForTimeout(400); ok('往下拉能放低', await p.evaluate(() => document.querySelector('#panel').dataset.sheet) !== 'full');
+    await p.evaluate(() => window.__city.setSheet('half')); for (let k = 2; k < 5; k++) { await p.tap('[data-a="next"]'); await at(p, `tour/${k}`); } ok('“下一步”能一路走', true);
+    await go(p, 'materials/wafer'); await settle(p); ok('手机上看点圆点都在画面里', !(await outside(p)).length, (await outside(p)).join('、'));
+    for (const t of ['tear', 'list', 'num', 'co', 'talk']) { await p.tap(`#tab-${t}`); if (!await fits()) ok(`页签 ${t} 不撑宽页面`, false); } await p.tap('#look'); await p.waitForSelector('#find:not([hidden])'); ok('查一查铺满屏幕', await p.evaluate(() => document.querySelector('.f-box').getBoundingClientRect().width >= innerWidth - 1)); await p.goBack(); await p.waitForSelector('#find', { state: 'hidden' }); ok('侧滑返回能关掉查一查，还在原来的站', await hash(p) === 'materials/wafer');
+    ok('没有禁止双指放大', !/user-scalable|maximum-scale/.test(await p.locator('meta[name=viewport]').getAttribute('content')));
+  },
+  async 竖屏平板(p, ok) {
+    await go(p, 'packaging/cowos'); await settle(p); const r = await p.evaluate(() => { const b = document.querySelector('#panel').getBoundingClientRect(), n = [...document.querySelectorAll('#dnav button')].map((x) => x.getBoundingClientRect()); return { top: b.top / innerHeight, w: b.width / innerWidth, nav: n.every((x) => x.right <= innerWidth && x.left >= 0) }; });
+    ok('讲解在下半屏，顶上按钮都在', r.top > 0.45 && r.w > 0.95 && r.nav, JSON.stringify(r)); ok('圆点都在画面里', !(await outside(p)).length, (await outside(p)).join('、'));
+  },
+  async 没有3D(p, ok) {
+    ok('打不开 3D 时，文字照样能看', await p.evaluate(() => document.body.classList.contains('nogl'))); await p.click('[data-go="fab/overview"]'); await at(p, 'fab'); await p.click('[data-go="fab/dram"]'); await at(p, 'fab/dram');
+    const bads = await p.evaluate(async () => { // 每一站、每个页签都画一遍
+      const { DISTRICTS } = await import(new URL('js/content/map.js', location.href)), out = [], P = window.__city.P, box = document.createElement('div');
+      for (const d of DISTRICTS) for (const s of d.stations) for (const [tab] of P.TABS) { P.render(box, { did: d.id, i: s.index, beat: 0, tour: null, tab }, {}); const t = box.querySelector('.p-body').textContent, h = [...box.querySelectorAll('.p-body h3, .p-body h4')].map((x) => x.textContent); if (t.length < 40 || /undefined|NaN|\[object/.test(t)) out.push(`${d.id}/${s.id} ${tab}`); const two = h.find((x, k) => h.indexOf(x) !== k); if (two) out.push(`${d.id}/${s.id} ${tab} 小标题“${two}”出现两次`); }
+      for (let k = 0; k < P.TOUR.length; k++) { const T = P.TOUR[k], i = DISTRICTS.find((d) => d.id === T.d).stations.findIndex((s) => s.id === T.s); P.render(box, { did: T.d, i, beat: 0, tour: k, tab: 'talk' }, {}); if (!box.querySelector('.xsec svg, svg.xsec')) out.push(`参观第 ${k + 1} 步没有示意图`); } return out; });
+    ok('每一站每个页签都有内容、没有重复小标题，参观每步都有示意图', !bads.length, bads.slice(0, 6).join('；'));
+  },
+  async 停着不重画(p, ok) {
+    const still = async () => { let a = -1; for (let k = 0; k < 40; k++) { const b = await p.evaluate(() => window.__city.world.test.frames); if (b === a) break; a = b; await p.waitForTimeout(700); } const x = await p.evaluate(() => window.__city.world.test.frames); await p.waitForTimeout(3000); return (await p.evaluate(() => window.__city.world.test.frames)) - x; };
+    const home = await still(); await go(p, 'equip/etch'); await settle(p); const st = await still(); ok('画面静止 3 秒，一帧都不重画（首页、机器停下以后的站点）', home === 0 && st === 0, `首页 ${home} 帧，站点 ${st} 帧`);
+    const calls = await p.evaluate(async () => { window.__city.go(''); await new Promise((r) => { setTimeout(r, 50); }); await window.__city.world.test.settle(); return window.__city.world.test.calls; }); ok('全城一帧的绘制次数不超过 120', calls <= 120, String(calls));
+  },
+  async 旧链接(p, ok) {
+    for (const [u, h] of [['', ''], ['#equip/etch', 'equip/etch'], ['districts/fab.html', 'fab'], ['districts/packaging.html#bond', 'packaging/bonding'], ['equipment.html', 'equip'], ['city/#packaging/bond', 'packaging/bonding'], ['city/#equip/anneal', 'equip/furnace']]) { await p.goto(site.base + u); await p.waitForURL(/\/city\//); await ready(p); if (await hash(p) !== h) ok(`旧地址 ${u} 应该到 ${h || '首页'}`, false, await hash(p)); } ok('旧地址都能自动跳到新页面', true);
+    const r = await p.goto(`${site.base}nothing/here`); ok('打错地址有说明页，能回首页', r.status() === 404 && await p.locator('a[href*="city/"]').count() > 0);
+  },
+};
+const OPT = { 手机: PHONE, 竖屏平板: PAD }, INIT = { 没有3D: NOGL };
+
+/* ---------- 小工具 ---------- */
+const hash = (p) => p.evaluate(() => location.hash.slice(1)), ready = (p) => p.waitForFunction(() => window.__city, null, { timeout: 45000 });
+const at = (p, h) => p.waitForFunction((x) => location.hash.slice(1) === x && !document.querySelector('.loading'), h, { timeout: 15000 }).catch(async () => { throw new Error(`应该到 #${h}，现在是 #${await hash(p)}`); });
+const go = async (p, h) => { await p.evaluate((x) => window.__city.go(x), h); await at(p, h); }, open = async (p, h) => { await go(p, h); await settle(p); };
+const settle = (p) => p.evaluate(() => new Promise((r) => { setTimeout(r, 30); }).then(() => window.__city.world.test.settle())), width = (p) => p.evaluate(() => document.querySelector('#panel').offsetWidth);
+const outside = (p) => p.evaluate(() => { const q = (s) => document.querySelector(s).getBoundingClientRect(), b = q('#panel'), t = q('#top'), low = b.width > innerWidth * 0.9; return [...document.querySelectorAll('.spot')].filter((e) => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return x < 8 || y < t.bottom || (low ? x > innerWidth - 8 || y > b.top : x > b.left); }).map((e) => e.textContent); });
+async function drag(p, y0, y1) { const c = await p.context().newCDPSession(p), pt = (y) => [{ x: 190, y }]; await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(y0) }); for (let k = 1; k <= 8; k++) await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(y0 + ((y1 - y0) * k) / 8) }); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
+
+const todo = Object.keys(GROUPS).filter((g) => g.includes(only));
+async function worker() {
+  const b = await chromium.launch(LAUNCH);
+  for (let g; (g = todo.shift());) {
+    const c = await b.newContext(OPT[g] || DESK), p = await c.newPage(), errs = [], log = [], t = Date.now(); p.setDefaultTimeout(15000);
+    const ok = (name, yes, more = '') => { n++; if (!yes) bad++; log.push(`${yes ? '通过' : '失败'}  ${g}：${name}${yes || !more ? '' : `（${more}）`}`); };
+    p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if ((m.type() === 'error' && !/404|WebGL context/.test(m.text())) || /看点缺位置|Computed radius/.test(m.text())) errs.push(m.text()); }); p.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('nothing/here')) errs.push(`${r.status()} ${r.url()}`); });
+    if (INIT[g]) await p.addInitScript(INIT[g]);
+    try { if (g !== '旧链接') { await p.goto(`${site.base}city/`); await ready(p); } await GROUPS[g](p, ok); } catch (e) { ok('走到一半停了', false, e.message.split('\n')[0]); }
+    ok('没有报错', !errs.length, [...new Set(errs)].slice(0, 3).join(' | ')); console.log(`${log.join('\n')}\n      ${((Date.now() - t) / 1000).toFixed(0)} 秒`); await c.close();
+  }
+  await b.close();
+}
+await Promise.all([0, 1, 2].slice(0, todo.length).map(worker)); site.close();
+console.log(`\n${n - bad} 项通过，${bad} 项失败，用时 ${((Date.now() - T0) / 1000).toFixed(0)} 秒`); process.exit(bad ? 1 : 0);

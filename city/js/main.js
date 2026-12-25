@@ -28,22 +28,25 @@ function parse(h) {
 /* 往里走才新增历史记录，每次补齐中间的层级：这样浏览器后退永远是“退回上一层” */
 let after = null;
 const H = () => history.state?.n || 0;
-function visit(h) {
+const url = (h) => (h ? '#' + h : location.pathname + location.search);
+// jump：从“查一查”、公司页跳过来的，后退要回到原来的地方，所以另记一条，不顶掉原来那条
+function visit(h, jump) {
   const from = hashOf(S), a = levelOf(from), b = levelOf(h);
   if (h === from) return apply();
+  if (jump && a) { history.pushState({ n: H() + 1, jump: 1 }, '', url(h)); return enter(h); }
   if (b > a) { const chain = [h]; for (let p = parentOf(h); levelOf(p) > a; p = parentOf(p)) chain.unshift(p); if (a && b > a && parentOf(chain[0]) !== from) history.replaceState({ n: H() }, '', '#' + parentOf(chain[0])); for (const x of chain) history.pushState({ n: H() + 1 }, '', '#' + x); return enter(h); }
-  if (b < a && H() >= a - b) { after = h; history.go(b - a); return undefined; }
-  history.replaceState({ n: Math.min(H(), b) }, '', h ? '#' + h : location.pathname + location.search); return enter(h);
+  if (b < a && H() >= a - b && !history.state?.jump) { after = h; history.go(b - a); return undefined; }
+  history.replaceState(history.state?.jump ? history.state : { n: Math.min(H(), b) }, '', url(h)); return enter(h);
 }
 addEventListener('popstate', () => {
   if (onPop()) return; let h = location.hash.slice(1);
-  if (after !== null) { h = after; after = null; history.replaceState({ n: H() }, '', h ? '#' + h : location.pathname + location.search); return enter(h); }
+  if (after !== null) { h = after; after = null; history.replaceState(history.state, '', url(h)); return enter(h); }
   if (OVER.test(h)) return openOver(h);
-  const from = hashOf(S); if (levelOf(h) === levelOf(from) - 1 && h !== parentOf(from)) { h = parentOf(from); history.replaceState({ n: H() }, '', h ? '#' + h : location.pathname + location.search); } // 同级换过站，上一层要跟着换
+  const from = hashOf(S); if (levelOf(h) === levelOf(from) - 1 && h !== parentOf(from)) { h = parentOf(from); history.replaceState(history.state, '', url(h)); } // 同级换过站，上一层要跟着换
   enter(h);
 });
-const go = (h, tab) => leave(() => { if (tab) S.tab = tab; visit(h); });
-const goBack = () => { if (list) return setList(false); if (S.did) visit(S.tour != null && S.beat ? `tour/${S.tour + 1}` : parentOf(hashOf(S))); };
+const go = (h, tab) => { const jump = dialogs() > 0; leave(() => { if (tab) S.tab = tab; visit(h, jump); }); };
+const goBack = () => { if (list) return setList(false); if (S.tour != null && S.beat) { S.beat = 0; return apply(); } if (S.did) visit(parentOf(hashOf(S))); };
 const openOver = (h, o) => pack().then(() => (h.startsWith('term') ? P.openFind('find/term', o) : P.openFind(h, o)));
 
 /* ---------- 换地方 ---------- */
@@ -212,7 +215,7 @@ const idle = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeo
 async function start() {
   body.classList.toggle('narrow', narrow.matches); setSheet('half', false);
   let h = location.hash.slice(1), over = OVER.test(h) ? h : ''; if (over) h = ''; const t = parse(h); if (t.tour != null) { S.tour = t.tour; } else Object.assign(S, t);
-  history.replaceState({ n: 0 }, '', hashOf(S) || over ? '#' + hashOf(S) : location.pathname + location.search);
+  history.replaceState({ n: 0 }, '', url(hashOf(S)));
   const deep = S.did || S.tour != null; body.classList.toggle('in', !!deep); if (deep) wait(); else render();
   const [mod, baked] = await Promise.all([import('./world/world.js'), fetch(new URL('../assets/overview.json', import.meta.url)).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`overview.json ${r.status}`)))), deep ? pack() : null]).catch((e) => { console.error(e); return []; });
   if (deep) await apply();

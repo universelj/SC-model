@@ -30,7 +30,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
   /* ---------- 光和地面 ---------- */
   scene.add(new THREE.HemisphereLight(0xffffff, 0xd9cfbf, 0.75));
   const sun = new THREE.DirectionalLight(0xffffff, 1.8), fill = new THREE.DirectionalLight(0xfff3e2, 0.35);
-  sun.castShadow = !lite; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; fill.position.set(-60, 40, -40);
+  sun.castShadow = !lite; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; fill.position.set(-60, 40, -40);
   scene.add(sun, sun.target, fill);
   // 影子只算看得到的那一块：看全城算全城，进小区只算这个小区，边缘清楚得多
   function sunOver(p) {
@@ -216,8 +216,9 @@ export function createWorld({ canvas, baked, ui, motion }) {
   });
 
   /* ---------- 循环：有事才转 ---------- */
-  let raf = 0, last = 0, until = 0, live = 0, speed = 0, animT = 0, on = motion, wasMoving = false, shadowT = 0, sum = 0, cnt = 0, frames = 0;
-  function wake(ms = 0) { until = Math.max(until, performance.now() + ms); if (!raf) { last = 0; raf = requestAnimationFrame(loop); } }
+  let raf = 0, inside = false, again = false, last = 0, until = 0, live = 0, speed = 0, animT = 0, on = motion, wasMoving = false, shadowT = 0, sum = 0, cnt = 0, frames = 0;
+  // 正在画这一帧时又有人喊“再画”，只记一笔，画完再排下一帧；直接排会同时跑起好几条循环，同一帧画好几遍
+  function wake(ms = 0) { until = Math.max(until, performance.now() + ms); if (inside) again = true; else if (!raf) { last = 0; raf = requestAnimationFrame(loop); } }
   function clampTarget() {
     const x = THREE.MathUtils.clamp(target.x, BOUND.x0, BOUND.x1), y = THREE.MathUtils.clamp(target.y, 0, 12), z = THREE.MathUtils.clamp(target.z, BOUND.z0, BOUND.z1);
     v.set(x - target.x, y - target.y, z - target.z); if (v.lengthSq() > 1e-8) { target.add(v); camera.position.add(v); }
@@ -227,7 +228,11 @@ export function createWorld({ canvas, baked, ui, motion }) {
     scene.fog.near = Math.max(260, d * 1.3); scene.fog.far = Math.max(520, d * 2.6); if (Math.abs(n - camera.near) > 0.05) { camera.near = n; camera.updateProjectionMatrix(); }
   }
   function loop(now) {
-    raf = 0; const step = last ? now - last : 16; last = now; const dt = Math.min(0.1, step / 1000); frames++;
+    raf = 0; inside = true; again = false; let busy = false; try { busy = tick(now); } finally { inside = false; }
+    if (busy || again || now < until) raf = requestAnimationFrame(loop); else { sum = cnt = 0; nearby(); }
+  }
+  function tick(now) {
+    const step = last ? now - last : 16; last = now; const dt = Math.min(0.1, step / 1000); frames++;
     if (step < 400) { sum += step; cnt++; } // 显卡吃力时降一档清晰度，只在镜头停下时换，免得走到一半闪一下
     if (cnt >= 45) { const avg = sum / cnt, pr = renderer.getPixelRatio(), floor = avg > 40 ? 0.8 : 1; if (avg <= 21 || pr <= floor) sum = cnt = 0; else if (!fly) { renderer.setPixelRatio(Math.max(floor, pr * 0.8)); focus.touch(); sum = cnt = 0; } }
     let busy = false;
@@ -245,7 +250,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
     if ((moving && now - shadowT > 160) || (wasMoving && !moving)) { shadowT = now; focus.shadows(); } if (moving) focus.touch(); wasMoving = moving; busy ||= moving;
     draw(); labels.render(scene, camera);
     if (!fly) { ui.eye?.(target); if (tidy || !busy || frames % 9 === 0) declutter(); }
-    if (busy || now < until) raf = requestAnimationFrame(loop); else { sum = cnt = 0; nearby(); }
+    return busy;
   }
   // 在全城里自己放大到某个小区跟前：把它补成精细的
   async function nearby() {
@@ -260,7 +265,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
 
   /* ---------- 对外 ---------- */
   function sync(dur) {
-    const s = ui.state(), moved = s.did !== here.did || s.i !== here.i || !s.step !== !here.step || s.step?.st !== here.step?.st; here = { ...s }; if (moved || landed !== turn) turn++; else landed = null;
+    const s = ui.state(); here = { ...s }; turn++;
     for (const [id, d] of Object.entries(V)) { d.so.visible = s.did !== id; d.sign.classList.toggle('dim', !!s.did); for (const p of d.pills) p.o.visible = s.did === id && !s.i && !s.step; }
     const w = viewOf(here); close = !!w.near; setDots(); paintDots(); if (active && active === s.did) pose(); live = performance.now() + LIVE; flyTo(w, dur);
   }
@@ -278,7 +283,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
     orbit(a) { const o = camera.position.clone().sub(target); flyTo({ pos: target.clone().add(o.applyAxisAngle(UP, a)), tgt: target.clone() }, 900); },
     setMotion(x) { on = x; live = performance.now() + LIVE; wake(); },
     prefetch: (did) => fetchDistrict(did), prebuild: load,
-    test: { V, aims, camera, target, focus, get frames() { return frames; }, get calls() { return renderer.info.render.calls; }, get state() { return { ...here, active, fly: !!fly, focus: focus.amount, picked, speed }; },
+    test: { V, aims, renderer, camera, target, focus, get frames() { return frames; }, get calls() { return renderer.info.render.calls; }, get state() { return { ...here, active, fly: !!fly, focus: focus.amount, picked, speed }; },
       async settle() { for (let n = 0; n < 200 && (fly || (here.did && active !== here.did)); n++) { if (fly) { fly.at(1, camera.position, target); fly = fly.next ? fly.next() : null; if (!fly) { shift(off.tx, off.ty); camera.lookAt(target); await land(); } } else await new Promise((r) => { setTimeout(r, 30); }); } for (let k = 0; k < 3; k++) { setFocus(); focus.finish(); } wake(); await new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }); } },
   };
   return api;
