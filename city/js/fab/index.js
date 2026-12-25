@@ -1,6 +1,6 @@
 // 晶圆制造小区的模型：六座晶圆厂（屋顶能掀开）、中心广场的大晶圆、背后的厂务区。文字在 content/pages-fab.js
 import * as THREE from 'three';
-import { C, box, cyl, mat, textPlane, tagAll, tree, lifts } from '../kit.js';
+import { C, box, cyl, mat, road, textPlane, tagAll, tree, lifts } from '../kit.js';
 import { fabInside, device, lineColor, FLOOR } from './inside.js';
 import { utility } from './utility.js';
 
@@ -33,10 +33,10 @@ function fabBuilding({ w, d, h, wafer = 12, label, accent = C.tan }) {
 export function* build() {
   const group = new THREE.Group();
   const add = (o) => (group.add(o), o);
-  // 内部十字路
-  add(box(66, 0.05, 6, C.road, 0, 0.16, 0, { cast: false }));
-  add(box(6, 0.05, 54, C.road, 0, 0.16, -4, { cast: false }));
-  const plaza = cyl(5.2, 5.2, 0.08, C.tanPale, 0, 0.17, 0, { seg: 48, cast: false });
+  // 内部十字路：四段都从大门口接进来，中间是广场
+  for (const r of [[-33, 0, -5, 0], [5, 0, 33, 0], [0, -31, 0, -5], [0, 5, 0, 23]]) add(road(...r));
+  add(box(10, 0.05, 10, C.road, 0, 0.16, 0, { cast: false }));
+  const plaza = cyl(5.6, 5.6, 0.12, C.tanPale, 0, 0.16, 0, { seg: 56, cast: false });
   add(plaza);
   // 中心广场：一片巨大的晶圆雕塑（展示一片晶圆上几百颗芯片）
   const sculpt = new THREE.Group();
@@ -81,8 +81,8 @@ export function* build() {
   };
   const adv = B({ w: 24, d: 14, h: 6.5, wafer: 12, label: '先进逻辑 12英寸' }, -16.5, -12.5, 'adv'); yield;
   const mature = B({ w: 22, d: 14, h: 5.2, wafer: 12, label: '成熟逻辑 12英寸' }, 17, -12.5, 'mature'); yield;
-  const dram = B({ w: 13, d: 12, h: 5.6, wafer: 12, label: 'DRAM' }, -23.5, 13, 'dram'); yield;
-  const nand = B({ w: 13, d: 12, h: 6.2, wafer: 12, label: '3D NAND' }, -9, 13, 'nand'); yield;
+  const dram = B({ w: 13, d: 12, h: 5.6, wafer: 12, label: 'DRAM' }, -25.1, 13, 'dram'); yield;
+  const nand = B({ w: 13, d: 12, h: 6.2, wafer: 12, label: '3D NAND' }, -11.1, 13, 'nand'); yield;
   const special = B({ w: 13, d: 12, h: 4.2, wafer: 8, label: '特色工艺 8英寸' }, 10.5, 13, 'special'); yield;
   const compound = B({ w: 9, d: 10, h: 3.6, wafer: 6, label: 'SiC/GaN' }, 25, 13.5, 'compound'); yield;
 
@@ -99,13 +99,13 @@ export function* build() {
   // 厂务区：水、气、废气、空调、供电
   yield; const util = utility(); util.g.userData.dynamic = false; tagAll(util.g, 'utility'); add(util.g); util.trees.forEach(add);
   // 树
-  for (const [x, z] of [[-30, -4], [-26, -4], [-30, 4], [-4.5, -20], [4.5, -20], [-4.5, 21], [4.5, 21], [30, 4.5], [30, -4.5], [-14, 4], [14, 4]]) add(tree(x, z, 1.1));
+  for (const [x, z] of [[-30.6, -5.6], [-30.6, 5.4], [-18.1, 5.5], [5.4, -21.4], [30.4, 5.6], [30.4, -5.6], [18.8, 5.5], [-5.4, 21.4], [5.4, 21.4]]) add(tree(x, z, 1.1));
 
   // 每站的取景：focus 看哪里，dist 多远，dir 从哪个方向看，fit 必须装进画面的范围
   const stations = [
     { id: 'overview', focus: [0, 0, 1], dist: 60, dir: [0, 0.95, 0.8] },
     { id: 'adv', focus: [-16.5, 4.2, -12.5], dist: 27 }, { id: 'mature', focus: [17, 4.2, -12.5], dist: 26 },
-    { id: 'dram', focus: [-23.5, 4, 13], dist: 20 }, { id: 'nand', focus: [-9, 4, 13], dist: 20 }, { id: 'special', focus: [10.5, 4, 13], dist: 20 }, { id: 'compound', focus: [25, 3.8, 13.5], dist: 18 },
+    { id: 'dram', focus: [-25.1, 4, 13], dist: 20 }, { id: 'nand', focus: [-11.1, 4, 13], dist: 20 }, { id: 'special', focus: [10.5, 4, 13], dist: 20 }, { id: 'compound', focus: [25, 3.8, 13.5], dist: 18 },
     { id: 'utility', focus: util.fit.mid, dist: 26, dir: [0, 0.42, -1], fit: util.fit, at: util.at },
     { id: 'yield', focus: [0, 2, 0], dist: 16, dir: [0, 0.8, 1], at: { good: [0.4, 2.25, 0.36], bad: [1.9, 1.85, 0.94] } },
   ];

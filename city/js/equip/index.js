@@ -2,16 +2,17 @@
 import * as THREE from 'three';
 import { buildFactory, BAYS, STATION_ORDER } from './factory.js';
 import { machineUpdater, heroWafer } from './anim.js';
-import { person } from '../kit.js';
+import { person, road } from '../kit.js';
 
 export function* build() {
   const group = new THREE.Group(), inner = new THREE.Group();
   // 车间地板比小区地坪（高 0.16）再高一点，两层不在同一平面上，远看就不会一闪一闪；往南挪 2.2 米让车间居中
   inner.position.set(0, 0.2, 2.2); group.add(inner);
-  const res = yield* buildFactory(inner);
+  const res = yield* buildFactory(inner); group.add(road(0, 11, 0, 6.7)); // 大门口到参观通道
   // 屋顶是敞开的，高墙不投影，不然整个车间都罩在影子里
-  inner.traverse((o) => { const q = o.isMesh && o.geometry.parameters; if (q && Math.min(q.height, Math.max(q.width, q.depth || 0)) > 4) o.castShadow = false; });
-  group.updateMatrixWorld(true);
+  // 头顶上的天车轨道、吊杆也不投影，不然每台机器上都横着几道黑杠
+  group.updateMatrixWorld(true); const bb = new THREE.Box3();
+  inner.traverse((o) => { const q = o.isMesh && o.geometry.parameters; if (o.isMesh && ((q && Math.min(q.height, Math.max(q.width, q.depth || 0)) > 4) || bb.setFromObject(o).min.y > 3.3)) o.castShadow = false; });
   // 每个部件的看点位置：小部件直接指到它身上，一整圈的腔体之类用登记的位置
   const partsOf = (id) => Object.fromEntries(Object.entries(res.stations[id].parts || {}).map(([pid, part]) => {
     const p = part.label.clone().applyMatrix4(res.stations[id].group.matrixWorld), bb = new THREE.Box3().setFromObject(part.obj), sz = bb.getSize(new THREE.Vector3());

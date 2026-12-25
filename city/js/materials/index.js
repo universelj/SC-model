@@ -2,11 +2,13 @@
 import * as THREE from 'three';
 import { createMaterialsDistrict } from './district.js';
 import { byId } from '../content/map.js';
+import { C, box, road, tree } from '../kit.js';
 const S = 0.62;
 
 export function* build() {
   const group = new THREE.Group(), d = yield* createMaterialsDistrict();
-  d.group.scale.setScalar(S); d.group.position.y = 0.17; group.add(d.group);
+  d.group.scale.setScalar(S); d.group.position.y = 0.17; group.add(d.group, road(0, -31, 0, -25.7)); // 北门接到环路
+  for (const a of [-1, 1]) for (const b of [-1, 1]) { group.add(box(9.4, 0.06, 9, C.grass, a * 25.7, 0.16, b * 25, { cast: false })); for (const [x, z, k] of [[28.4, 27.2, 1.5], [24.2, 27.6, 1.2], [28.8, 23.2, 1.25]]) group.add(tree(a * x, b * z, k)); } // 四个角是草坪
   const loc = (v, y) => [v.x * S, y, v.z * S];
   const stations = byId.materials.stations.map(({ id, index }) => {
     if (!index) return { id, focus: [0, 0, 2], dist: 64, dir: [0, 1, 0.75] };

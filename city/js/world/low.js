@@ -11,7 +11,7 @@ export function lowMesh(rec, pal, material) {
   for (const [k, x, y, z, hx, hy, hz, ...r] of [...rec.box, ...rec.tilt]) {
     const o = P.length / 3; if (r.length === 1) q.set(0, Math.sin(r[0] / 2000), 0, Math.cos(r[0] / 2000)); else q.set(r[0], r[1], r[2], r[3]).normalize();
     for (let i = 0; i < 8; i++) { v.set(i & 1 ? hx : -hx, i & 4 ? hy : -hy, i & 2 ? hz : -hz).applyQuaternion(q); put(x + v.x, y + v.y, z + v.z, k); }
-    for (const [a, b, d, e] of r.length === 1 ? BOX : [...BOX, [0, 1, 3, 2]]) I.push(o + a, o + b, o + d, o + a, o + d, o + e);
+    for (const [a, b, d, e] of r.length > 1 ? [...BOX, [0, 1, 3, 2]] : hy < 8 ? BOX.slice(0, 1) : BOX) I.push(o + a, o + b, o + d, o + a, o + d, o + e); // 薄薄一层的（马路、人行道、草坪）只留上面：侧面远看是一条忽隐忽现的细黑线
   }
   for (const [k, x, y, z, rt, rb, h, seg, ...r] of rec.cyl) {
     const o = P.length / 3; if (r.length) q.set(r[0], r[1], r[2], r[3]).normalize(); else q.identity();
@@ -22,8 +22,13 @@ export function lowMesh(rec, pal, material) {
   for (const [k, x, y, z, rx, ry, rz, half] of rec.sph) { const u = [ball, dome, crown][half], o = P.length / 3; for (let i = 0; i < u.v.length; i += 3) put(x + u.v[i] * rx, y + u.v[i + 1] * ry, z + u.v[i + 2] * rz, k); for (const i of u.f) I.push(o + i); }
   for (const [k, vs, t] of rec.tri) { const o = P.length / 3, p = [0, 0, 0]; let n = 0; for (let i = 0; i < vs.length; i += 3) { p[0] += vs[i]; p[1] += vs[i + 1]; p[2] += vs[i + 2]; put(...p, k); } for (const d of t) { n += d; I.push(o + n); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
-  const m = new THREE.Mesh(g, material); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; return m;
+  const m = new THREE.Mesh(g, material); m.castShadow = true; m.matrixAutoUpdate = false; return m;
 }
 // 精细模型靠环境贴图补亮，简化的不加载那张贴图，直接按同样的量提亮。侧着看细长的面，朝向会算不出来（NaN），补一个，免得出黑点
-export function lift(m, k) { m.userData.lift = { value: k }; m.onBeforeCompile = (s) => { s.uniforms.lift = m.userData.lift; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float lift;\nvoid main() {').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif (any(isnan(normal))) normal = vec3(0., 0., 1.);').replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * lift;\n#include <opaque_fragment>'); }; return m; }
-export const lowMaterial = () => lift(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, shadowSide: THREE.DoubleSide }), 0.5);
+export const LIFT = 0.24;
+export function lift(m, k) {
+  m.userData.lift = { value: k };
+  m.onBeforeCompile = function (s, r) { THREE.Material.prototype.onBeforeCompile.call(this, s, r); s.uniforms.lift = m.userData.lift; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float lift;\nvoid main() {').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif (any(isnan(normal))) normal = vec3(0., 0., 1.);').replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * lift * nook;\n#include <opaque_fragment>'); };
+  return m;
+}
+export const lowMaterial = () => lift(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), LIFT);

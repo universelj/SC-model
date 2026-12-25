@@ -3,7 +3,7 @@ import * as THREE from 'three';
 
 export const C = {
   bg: 0xf4f2ee, ground: 0xe9e5dd, plot: 0xf3f0ea, road: 0xd9d4ca, walk: 0xeeeae3, line: 0xb09673,
-  grass: 0xd5dcc6, hedge: 0xb9c6a4, tree: 0xadbd99, trunk: 0x9c8a74,
+  side: 0xc7ae8a, grass: 0xcfdcb8, hedge: 0xb9c6a4, tree: 0xadbd99, trunk: 0x9c8a74,
   white: 0xf8f7f4, wall: 0xf2efe9, wallDark: 0xe2ddd4, tan: 0xb09673, tanLight: 0xd9cbb5, tanPale: 0xeee5d8,
   red: 0xb22e29, dark: 0x313131, glass: 0xd8e2e5, metal: 0xc9cdd0, steel: 0x9aa1a6, gold: 0xc8a457,
   silicon: 0x8d96a3, wafer: 0xa9b3be, copper: 0xc07a4a, substrate: 0xcbb994, die: 0x4a4f57, mold: 0x3c3c3c,
@@ -66,13 +66,12 @@ export function textPlane(text, w, h, o = {}) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: !o.bg, depthWrite: !!o.bg }));
   return m;
 }
-// 小区地块：抬高的地坪 + 一圈矮墙和绿篱，留出路口（gaps: [{side:'w'|'e'|'n'|'s', at, w}]）
+// 台子：小区和马路都比外面的大地高 BASE 米，侧面看得见厚度；台面缩进一圈，露出一道棕边。没有厚度的话，远看就是一张贴在地上的纸
+export const BASE = 2;
+export const slab = (w, d, top, x = 0, z = 0) => [box(w + 0.5, BASE + 0.1, d + 0.5, C.side, x, -BASE, z), box(w, 0.16, d, top, x, 0, z, { cast: false })];
+// 小区地块：台子 + 一圈矮墙和绿篱，留出路口（gaps: [{side:'w'|'e'|'n'|'s', at, w}]）
 export function plotFrame(w, d, gaps = [], tint = C.plot) {
-  const g = new THREE.Group();
-  const base = box(w, 0.16, d, tint, 0, 0, 0, { cast: false });
-  g.add(base);
-  const edge = box(w + 0.3, 0.06, d + 0.3, C.tan, 0, 0, 0, { cast: false });
-  g.add(edge);
+  const g = new THREE.Group(); g.add(...slab(w, d, tint));
   const sides = {
     n: { len: w, pos: (t) => [t, -d / 2], rot: 0 },
     s: { len: w, pos: (t) => [t, d / 2], rot: 0 },
@@ -88,9 +87,9 @@ export function plotFrame(w, d, gaps = [], tint = C.plot) {
     for (const [a, b] of segs) {
       const L = b - a; if (L < 0.4) continue;
       const mid = (a + b) / 2; const [x, z] = s.pos(mid);
-      const wall = box(L, 0.55, 0.28, C.wall, 0, 0.16, 0, { r: 0.05 });
-      const cap = box(L, 0.06, 0.34, C.tan, 0, 0.71, 0, { cast: false });
-      const hedge = box(L, 0.75, 0.55, C.hedge, 0, 0.16, k === 'n' || k === 'w' ? 0.6 : -0.6, { r: 0.2, m: { roughness: 1 } });
+      const wall = box(L, 0.6, 0.3, C.wall, 0, 0.16, 0, { r: 0.05 });
+      const cap = box(L, 0.08, 0.4, C.tan, 0, 0.76, 0, { cast: false });
+      const hedge = box(L, 0.85, 0.8, C.hedge, 0, 0.16, k === 'n' || k === 'w' ? 0.6 : -0.6, { r: 0.2, m: { roughness: 1 } });
       const seg = new THREE.Group(); seg.add(wall, cap, hedge);
       seg.position.set(x, 0, z); seg.rotation.y = s.rot;
       g.add(seg);
@@ -98,35 +97,19 @@ export function plotFrame(w, d, gaps = [], tint = C.plot) {
     // 路口两侧门柱
     for (const [a, b] of holes) for (const t of [a, b]) {
       const [x, z] = s.pos(t);
-      const p = box(0.6, 1.6, 0.6, C.white, x, 0.16, z, { r: 0.08 });
-      g.add(p);
-      g.add(box(0.66, 0.12, 0.66, C.tan, x, 1.76, z, { cast: false }));
+      g.add(box(0.7, 2.1, 0.7, C.white, x, 0.16, z, { r: 0.08 }), box(0.8, 0.14, 0.8, C.tan, x, 2.26, z, { cast: false }));
     }
   }
   return g;
 }
-// 路：从 (x0,z0) 到 (x1,z1) 的直路（只支持水平或竖直），带中线
-export function road(x0, z0, x1, z1, w = 6) {
-  const g = new THREE.Group();
-  const horiz = Math.abs(z1 - z0) < 1e-6;
-  const L = horiz ? Math.abs(x1 - x0) : Math.abs(z1 - z0);
-  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-  const r = box(horiz ? L : w, 0.05, horiz ? w : L, C.road, cx, 0.01, cz, { cast: false });
-  g.add(r);
-  for (const side of [-1, 1]) {
-    const off = side * (w / 2 + 0.6);
-    g.add(box(horiz ? L : 1.2, 0.08, horiz ? 1.2 : L, C.walk, horiz ? cx : cx + off, 0.01, horiz ? cz + off : cz, { cast: false }));
-  }
-  const n = Math.floor(L / 3);
-  const dash = new THREE.InstancedMesh(new THREE.BoxGeometry(horiz ? 1.4 : 0.14, 0.02, horiz ? 0.14 : 1.4), mat(C.line), n);
-  const m4 = new THREE.Matrix4();
-  for (let i = 0; i < n; i++) {
-    const t = -L / 2 + 1.5 + i * 3;
-    m4.setPosition(horiz ? cx + t : cx, 0.07, horiz ? cz : cz + t);
-    dash.setMatrixAt(i, m4);
-  }
-  g.add(dash);
-  return g;
+// 路：6 米宽的路面、中间虚线、两边人行道（只支持水平或竖直）。城里城外同样宽、同样高，到大门口才接得上
+export function road(x0, z0, x1, z1) {
+  const g = new THREE.Group(), h = Math.abs(z1 - z0) < 1e-6, L = Math.abs(h ? x1 - x0 : z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const strip = (w, top, color, off) => box(h ? L : w, top - 0.16, h ? w : L, color, h ? cx : cx + off, 0.16, h ? cz + off : cz, { cast: false });
+  g.add(strip(6, 0.21, C.road, 0), strip(1.2, 0.25, C.walk, -3.6), strip(1.2, 0.25, C.walk, 3.6));
+  const n = Math.round(L / 3), step = L / n, dash = new THREE.InstancedMesh(new THREE.BoxGeometry(h ? 1.4 : 0.16, 0.02, h ? 0.16 : 1.4), mat(C.line), n), m4 = new THREE.Matrix4();
+  for (let i = 0; i < n; i++) { const t = -L / 2 + (i + 0.5) * step; m4.setPosition(h ? cx + t : cx, 0.225, h ? cz : cz + t); dash.setMatrixAt(i, m4); }
+  g.add(dash); return g;
 }
 export function tagAll(obj, station) {
   obj.traverse((o) => { if (o.isMesh) o.userData.cityStation = station; });

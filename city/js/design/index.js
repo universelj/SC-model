@@ -13,7 +13,7 @@ const LINES = [
 
 export function* build() {
   const group = new THREE.Group(), inner = new THREE.Group(), OX = -1, OZ = -1.5, OY = 0.16;
-  // 园区原来的主干道在 z=1.5；把它对齐城市主路 z=0
+  // 园区的主干道在 z = 1.5，挪过来正好接上城里的马路
   inner.position.set(OX, OY, OZ); group.add(inner);
   const park = buildPark(inner); yield;
 
@@ -24,7 +24,7 @@ export function* build() {
   const shelf = {};
   for (const [i, [id, label, color, sid]] of LINES.entries()) {
     yield; const x = -26 + i * 6.5, b = new THREE.Group(); b.position.set(x, 0, 0.6);
-    b.add(box(5.6, 1.1, 4, C.white, 0, 0, 0, { r: 0.1 }), box(5.66, 0.14, 4.06, color, 0, 1.0, 0, { r: 0.03 }), box(5.7, 0.1, 4.1, C.dark, 0, 0, 0));
+    b.add(box(5.2, 0.2, 3.6, C.wallDark, 0, 0, 0, { cast: false }), box(5.6, 0.94, 4, C.white, 0, 0.1, 0, { r: 0.1 }), box(5.74, 0.18, 4.14, color, 0, 0.98, 0, { r: 0.05 })); // 底座往里收，不露黑边：细黑边远看不到一个像素宽，镜头一动就闪
     const item = product(id); item.scale.setScalar(1.22); item.rotation.x = 0.3; item.position.set(0, 1.85, -0.1);
     const t = textPlane(label, 3.4, 0.62, { color: '#313131' }); t.position.set(0, 0.56, 2.02);
     b.add(item, box(4.6, 0.6, 0.5, C.wallDark, 0, 1.14, -1.2, { r: 0.05 }), t); street.add(tagAll(b, sid)); shelf[id] = [x, 2.1, 17.8];
@@ -33,15 +33,15 @@ export function* build() {
   // 五栋楼的盖子能掀开，里面是工作间；流片站是一座敞开的亭子，不用掀
   const stations = [{ id: 'gate', focus: [0, 0, 2], dist: 62, dir: [0, 0.95, 0.8] }], LIDS = {};
   for (const id of ['fabless', 'ip', 'rnd', 'eda', 'asic', 'tapeout']) {
-    yield; const open = id === 'tapeout', L = LAYOUT[id], r = room(id, open), x = open ? 18.6 : L.x + OX, z = open ? 7.4 : L.z + OZ, y = 0.29;
+    yield; const open = id === 'tapeout', L = LAYOUT[id], r = room(id, open), x = open ? 18.6 : L.x + OX, z = open ? 7.6 : L.z + OZ, y = 0.29;
     r.g.position.set(x, y, z); tagAll(r.g, id); group.add(r.g);
     if (!open) { r.g.visible = false; r.g.userData.dynamic = true; park[id].userData.dynamic = true; LIDS[id] = { lid: park[id], inside: r.g, up: 13 }; }
-    const at = Object.fromEntries(Object.entries(r.at).map(([k, v]) => [k, [v[0] + x, v[1] + y, v[2] + z]])); if (open) at.gate = [L.x + OX, 4.3, L.z + OZ];
+    const at = Object.fromEntries(Object.entries(r.at).map(([k, v]) => [k, [v[0] + x, v[1] + y, v[2] + z]]));
     stations.push({ id, at, focus: [x, 1.7, z], dist: 9, dir: [0, 0.3, 1], fit: { mid: [x, 1.65, z], half: [r.W / 2, 1.4, r.Dp / 2] } });
   }
   for (const [id, a, b] of [['digital', 'cpu', 'mcu'], ['memchip', 'mem', 'mem'], ['analogline', 'analog', 'cis']]) {
     const x0 = shelf[a][0] - 2.8, x1 = shelf[b][0] + 2.8, mid = [(x0 + x1) / 2, 1.6, 17.8]; stations.push({ id, at: shelf, focus: mid, dist: a === b ? 14 : 26, dir: [0, 0.6, 1], fit: { mid, half: [(x1 - x0) / 2, 1.5, 2] } });
   }
   const roofs = lifts(LIDS);
-  return { group, stations, setActive: roofs.open, moving: roofs.moving, update: roofs.tick };
+  return { group, stations, setActive: roofs.open, moving: roofs.moving, update: roofs.tick, still: true }; // still：除了屋顶没有会动的东西
 }

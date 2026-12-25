@@ -1,7 +1,7 @@
 // 全城目录：小区、站点的编号和名字都从这里来（只有数据，很小，首页先加载它）
 // plot 地块中心和大小；at 小区模型的原点（不写就等于地块中心）；gaps 围墙留的门；stations 每行 [id, 名字, 小标签, 手机上的短名字（不写就去掉括号里的字）]，第一行是总览
 const D = (o) => ({ ...o, at: o.at || [o.plot.x, o.plot.z], stations: o.stations.map(([id, name, tag, short = name.replace(/（.+?）/g, '')], i) => ({ id, no: String(i).padStart(2, '0'), name, tag, short, index: i })) });
-const gate = (side, at = 0) => ({ side, at, w: 8 });
+const gate = (side, at = 0) => ({ side, at, w: 9.2 });
 export const DISTRICTS = [
   D({ id: 'design', tier: '中游', name: '芯片设计小区', short: '设计', tagline: '从一个想法到一份图纸', plot: { x: -82, z: 0, w: 66, d: 46 }, gaps: [gate('w'), gate('e')], stations: [
     ['gate', '设计小区总览', '先看全局'], ['fabless', '芯片设计公司', '小区的主角', '设计公司'], ['ip', 'IP 授权公司', '卖现成的模块', 'IP 授权'], ['rnd', '前端设计', '写代码、查错', '前端'], ['eda', 'EDA 软件', '把代码变成版图', 'EDA'], ['asic', '设计服务公司', '替人设计芯片', '设计服务'], ['tapeout', '流片', '图纸交给工厂'],

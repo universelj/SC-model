@@ -1,5 +1,5 @@
 // 封测小区的模型：北边一条传统封装产线（逐台机器），南边五座先进封装展台。文字在 content/pages-packaging.js
-import { C, box, cyl, textPlane, tagAll, tree, person } from '../kit.js';
+import { C, box, cyl, road, textPlane, tagAll, tree, person } from '../kit.js';
 import * as THREE from 'three';
 import { hero } from './heroes.js';
 import { machine } from './machines.js';
@@ -10,8 +10,8 @@ export function* build() {
   const add = (o) => (group.add(o), o);
   const NAME = Object.fromEntries(byId.packaging.stations.map((s) => [s.id, s.name.replace(/（.*/, '')]));
   const anims = [];
-  // 主路
-  add(box(66, 0.05, 6, C.road, 0, 0.16, 0, { cast: false }));
+  // 主路：从西门通到东门
+  add(road(-33, 0, 33, 0));
 
   // 北边：传统封装产线（无顶棚的车间，方便从上往下看）
   const hall = new THREE.Group(); hall.position.set(-4, 0.16, -12.5); add(hall);
@@ -63,7 +63,7 @@ export function* build() {
   }
   const advSign = textPlane('先进封装展区：一座展台一种产品线', 18, 1.3, { color: '#8a7354', size: 0.55 });
   advSign.rotation.x = -Math.PI / 2; advSign.position.set(0, 0.22, 5.4); add(advSign);
-  for (const [x, z] of [[-31, -4], [31, 4], [-31, 4], [20, -4]]) add(tree(x, z, 1.1));
+  for (const [x, z] of [[-31, -5.4], [31, 5.4], [-31, 5.4], [31, -5.4]]) add(tree(x, z, 1.1));
 
   const stations = byId.packaging.stations.map(({ id, index }) => {
     if (!index) return { id, focus: [0, 0, 1], dist: 60, dir: [0, 0.95, 0.8] };

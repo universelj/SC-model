@@ -7,7 +7,7 @@ import { FullScreenQuad } from './quad.js';
 export const FOCUS = 2; // 选中设备所在的图层
 const VERT = 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 
-export function createFocus(renderer, scene, camera, bg) {
+export function createFocus(renderer, scene, camera, bg, shade) {
   const opt = { type: THREE.HalfFloatType, depthBuffer: false };
   const raw = new THREE.WebGLRenderTarget(2, 2, { ...opt, depthBuffer: true }), A = new THREE.WebGLRenderTarget(2, 2, opt), B = new THREE.WebGLRenderTarget(2, 2, opt);
   const blur = new FullScreenQuad(new THREE.ShaderMaterial({
@@ -55,11 +55,8 @@ export function createFocus(renderer, scene, camera, bg) {
     step(dt) { if (amount === goal) return; amount = goal > amount ? Math.min(1, amount + dt / 0.55) : Math.max(0, amount - dt / 0.3); if (!goal && !amount) release(); },
     render() {
       const mask = camera.layers.mask, e = amount * amount * (3 - 2 * amount);
-      if (shadow) { renderer.shadowMap.needsUpdate = true; shadow = false; dirty = true; }
+      if (shadow) { shade.shoot(); shadow = false; dirty = true; }
       if (!set.length || !e) { if (set.length) camera.layers.enable(FOCUS); renderer.render(scene, camera); camera.layers.mask = mask; return; }
-      if (renderer.shadowMap.needsUpdate) { // 影子要连同选中的设备一起算
-        camera.layers.enable(FOCUS); renderer.setRenderTarget(A); renderer.render(scene, camera); renderer.setRenderTarget(null); camera.layers.mask = mask; dirty = true;
-      }
       if (moved() || dirty) { backdrop(); dirty = false; }
       const auto = renderer.autoClear, back = scene.background;
       if (e < 1) { camera.layers.enable(FOCUS); renderer.render(scene, camera); camera.layers.mask = mask; } else renderer.clear();

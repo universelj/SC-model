@@ -192,8 +192,6 @@ export function* createMaterialsDistrict() {
   const ring = new THREE.Mesh(new THREE.RingGeometry(40.5, 42, 96), M.road);
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; ring.receiveShadow = true;
   group.add(ring);
-  // 南侧主入口道路
-  group.add(Object.assign(box(4, 0.04, 6, M.road, 0, 0.02, 43.5), { castShadow: false }));
 
   function markPick(obj, id) {
     obj.traverse((o) => { if (o.isMesh) { o.userData.stationId = id; pickables.push(o); } });
@@ -310,10 +308,9 @@ export function* createMaterialsDistrict() {
   // 外圈的行道树
   for (let i = 0; i < 36; i++) {
     const a = (i / 36) * Math.PI * 2;
-    if (Math.abs(Math.sin(a) - 1) < 0.02) continue;
     const r = 43.6;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (z > 40 && Math.abs(x) < 4) continue;
+    if (z < 0 && Math.abs(x) < 9) continue; // 北边是大门
     group.add(tree(x, z, 0.85, M));
   }
 

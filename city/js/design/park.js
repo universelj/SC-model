@@ -1,6 +1,6 @@
 // 芯片设计小区的园区：道路、绿化、五栋楼、两座门。楼里的工作间在 rooms.js
 import * as THREE from 'three';
-import { roundBox } from '../kit.js';
+import { roundBox, road, textPlane } from '../kit.js';
 
 /* ---------- 材质 ---------- */
 export const M = {
@@ -102,16 +102,11 @@ function block(w, h, d, kind, x, y, z, module = 1.1, floor = 1) {
 }
 
 /* ---------- 小区布局 ---------- */
-export const AVENUE = { z: 1.5, w: 3, x0: -26, x1: 30 };
-// 每栋楼：中心位置、占地、高度（用于镜头取景和标签高度）
+// 这里的坐标以小区地块的中心为原点再挪 OX、OZ（index.js）；主干道横穿整个小区，两头正对两座大门
+const AVENUE = 1.5, WEST = -32, EAST = 34;
+// 每栋楼的中心位置
 export const LAYOUT = {
-  gate:    { x: -19, z: 1.5, w: 2, d: 5, h: 4.6, front: [-17.2, 1.6, 1.5] },
-  fabless: { x: -11, z: -3.4, w: 6, d: 6, h: 10.6, front: [-11, 1.7, 0.6] },
-  ip:      { x: -3.5, z: 6.3, w: 4.4, d: 4, h: 5.2, front: [-3.5, 1.7, 3.6] },
-  rnd:     { x: -2.5, z: -3.4, w: 6, d: 4, h: 3.9, front: [-2.5, 1.7, 0.4] },
-  eda:     { x: 6, z: -3.6, w: 7.4, d: 4.6, h: 6.4, front: [5.2, 1.7, 0.4] },
-  asic:    { x: 11.5, z: 6.4, w: 8.2, d: 3.8, h: 4.6, front: [11.5, 1.7, 3.6] },
-  tapeout: { x: 19, z: 1.5, w: 2, d: 5, h: 4.6, front: [20.8, 1.6, 1.5] },
+  fabless: { x: -11, z: -5.6 }, rnd: { x: -2.5, z: -5.6 }, eda: { x: 6, z: -5.8 }, ip: { x: -3.5, z: 8.5 }, asic: { x: 11.5, z: 8.5 },
 };
 
 function tagAll(obj, bid) {
@@ -121,66 +116,32 @@ function tagAll(obj, bid) {
 
 /* ---------- 地面、道路、绿化 ---------- */
 function buildGround(scene) {
-  // 小区地块
-  const plinth = rbox(52, 0.24, 24, M.plinth, 1, 0.0, 1.8, 0.12);
-  plinth.castShadow = false;
-  scene.add(plinth);
-  // 地块边缘一圈棕褐色细线
-  const edge = new THREE.Mesh(new THREE.BoxGeometry(52.2, 0.06, 24.2), M.tanMatte);
-  edge.position.set(1, 0.02, 1.8);
-  scene.add(edge);
-  // 主干道（一直通到小区外，往东接中游）
-  const road = box(AVENUE.x1 - AVENUE.x0, 0.04, AVENUE.w, M.road, (AVENUE.x0 + AVENUE.x1) / 2, 0.14, AVENUE.z);
-  road.castShadow = false;
-  scene.add(road);
-  // 道路中线（棕褐色虚线）
-  const dash = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 0.02, 0.08), M.tanMatte, 60);
-  const mtx = new THREE.Matrix4();
-  let n = 0;
-  for (let x = AVENUE.x0 + 1; x < AVENUE.x1 - 0.5; x += 1.6) { mtx.setPosition(x, 0.17, AVENUE.z); dash.setMatrixAt(n++, mtx); }
-  dash.count = n;
-  scene.add(dash);
-  // 人行道
-  for (const z of [AVENUE.z - AVENUE.w / 2 - 0.35, AVENUE.z + AVENUE.w / 2 + 0.35]) {
-    const wk = box(48, 0.06, 0.7, M.walk, 0, 0.15, z);
-    wk.castShadow = false;
-    scene.add(wk);
-  }
-  // 草坪
-  const lawns = [[-15.5, -6.5, 6, 4], [1.5, -8, 6, 3], [-12, 6.8, 7, 4.5], [4.5, 7.2, 4.6, 5], [16, -5.5, 5, 6]];
-  for (const [x, z, w, d] of lawns) {
-    const l = rbox(w, 0.1, d, M.lawn, x, 0.14, z, 0.05);
-    l.castShadow = false;
-    scene.add(l);
-  }
-  // 行道树（一次性画，手机上也流畅）
+  const flat = (o) => { o.castShadow = false; scene.add(o); }, A = AVENUE, mtx = new THREE.Matrix4();
+  // 主干道：和城里的马路同样宽，从西门一直通到东门
+  const main = road(WEST, 0, EAST, 0); main.position.set(0, -0.16, A); scene.add(main);
+  // 楼前的铺装和草坪
+  for (const [x, z, w, d] of [[-3, -7.9, 27.4, 10.4], [6.15, 10.15, 35.7, 8.9]]) flat(rbox(w, 0.12, d, M.walk, x, 0.02, z, 0.05));
+  for (const [x, z, w, d] of [[-24.1, -11.6, 14, 17.6], [22.05, -11.6, 21.9, 17.6], [-3, -17.1, 27.4, 7], [-21.6, 10.2, 19, 8.8], [28.7, 10.2, 8.6, 8.8]]) flat(rbox(w, 0.14, d, M.lawn, x, 0.03, z, 0.06));
+  // 树：沿着人行道外侧一排，草坪上几丛；大门口和楼门前空出来
   const spots = [];
-  for (let x = -24; x <= 26; x += 2.6) {
-    const skip = (xx) => [-19, -11, -3.5, -2.5, 5.2, 11.5, 19].some((b) => Math.abs(xx - b) < 1.6);
-    if (!skip(x) && Math.abs(x + 2) > 13.5) { spots.push([x, AVENUE.z - 2.25]); spots.push([x + 1.3, AVENUE.z + 2.25]); } // 楼前不种高树：掀开以后要看得见工作间
-  }
-  [[-16, -6], [-14.5, -7.5], [0, -8.5], [3, -7.6], [-14, 7.2], [-10.5, 8], [15, -4], [17.5, -6.5], [-22, -4], [-22, 7], [24, -4], [24, 7.5]].forEach((p) => spots.push(p));
-  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.1, 0.8, 8), M.trunk, spots.length);
-  const crowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.62, 1), M.leaf, spots.length);
-  const crowns2 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.62, 1), M.leaf2, spots.length);
+  for (const [side, xs] of [[-1, [-27.5, -23.5, -19.5, 13.8, 17.8, 21.8, 25.8, 29.6]], [1, [-27.5, -23.5, -19.5, -15.5, 25.8, 29.6]]]) for (const x of xs) spots.push([x, A + side * 5.4]);
+  spots.push([-28.5, -17.5], [-25, -12.8], [-20.6, -17.4], [-22.6, -8.6], [-11, -17.6], [-4.6, -18.2], [3, -17.4], [8.4, -18], [15.6, -17], [20.4, -12.4], [25.4, -17.6], [30, -12.8], [-28, 11.2], [-22, 10.4], [-15.4, 11.4], [29.6, 11.2]);
+  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.11, 0.9, 8), M.trunk, spots.length);
+  const crowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.72, 1), M.leaf, spots.length);
+  const crowns2 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.72, 1), M.leaf2, spots.length);
   let a = 0, b = 0;
   spots.forEach(([x, z], i) => {
-    const s = 0.85 + ((i * 37) % 10) / 25;
-    mtx.compose(new THREE.Vector3(x, 0.55, z), new THREE.Quaternion(), new THREE.Vector3(1, s, 1));
-    trunks.setMatrixAt(i, mtx);
-    mtx.compose(new THREE.Vector3(x, 1.05 + s * 0.45, z), new THREE.Quaternion(), new THREE.Vector3(s, s * 1.15, s));
+    const s = 0.9 + ((i * 37) % 10) / 22;
+    mtx.compose(new THREE.Vector3(x, 0.5, z), new THREE.Quaternion(), new THREE.Vector3(1, s, 1)); trunks.setMatrixAt(i, mtx);
+    mtx.compose(new THREE.Vector3(x, 1.1 + s * 0.5, z), new THREE.Quaternion(), new THREE.Vector3(s, s * 1.15, s));
     if (i % 5 === 3) crowns2.setMatrixAt(b++, mtx); else crowns.setMatrixAt(a++, mtx);
   });
   crowns.count = a; crowns2.count = b;
   for (const im of [trunks, crowns, crowns2]) { im.castShadow = true; im.receiveShadow = true; scene.add(im); }
   // 楼前的低矮花箱
-  for (let x = -14; x <= 10; x += 3.4) for (const s of [-1, 1]) scene.add(rbox(1.5, 0.2, 0.36, M.tanMatte, x, 0.26, AVENUE.z + s * 2.3, 0.04), rbox(1.36, 0.2, 0.26, M.leaf, x, 0.42, AVENUE.z + s * 2.3, 0.08));
-  // 路灯
-  for (const x of [-22, 13.5, 21.5]) {
-    const p = cyl(0.04, 0.05, 2.2, M.gray, 8, x + 0.6, 1.25, AVENUE.z - 1.95);
-    const lamp = rbox(0.5, 0.08, 0.16, M.white, x + 0.6, 2.36, AVENUE.z - 1.75, 0.03);
-    scene.add(p, lamp);
-  }
+  for (const [x, z] of [[-4.4, -1], [-0.8, -1], [3, -1], [6.6, -1], [-5, 1], [-2, 1], [7, 1]]) scene.add(rbox(1.7, 0.24, 0.5, M.tanMatte, x, 0.2, A + z * 4.75, 0.04), rbox(1.54, 0.26, 0.36, M.leaf, x, 0.4, A + z * 4.75, 0.1));
+  // 路灯：站在人行道靠马路的一侧，离树都在两米以外
+  for (const x of [-25.5, -6.9, 11.8, 23.8]) scene.add(cyl(0.05, 0.07, 2.9, M.gray, 8, x, 1.5, A - 3.3), rbox(0.2, 0.09, 0.9, M.white, x, 2.97, A - 2.98, 0.03));
 }
 
 /* ---------- 各栋楼 ---------- */
@@ -336,24 +297,13 @@ function buildAsic() {
   return tagAll(g, 'asic');
 }
 
-// 两座门：西边是小区大门，东边是流片交付站（图纸从这里送去晶圆厂）
-function buildArch(bid, accent) {
-  const L = LAYOUT[bid], g = new THREE.Group();
-  for (const z of [-2.25, 2.25]) {
-    g.add(rbox(0.7, 4.0, 0.7, M.white, 0, 2.0, z, 0.08));
-    g.add(box(0.74, 0.12, 0.74, M.tan, 0, 0.5, z));
-  }
-  g.add(rbox(1.0, 0.7, 5.3, M.white, 0, 4.25, 0, 0.1));
-  g.add(box(1.04, 0.12, 5.34, accent === 'red' ? M.red : M.tan, 0, 3.98, 0));
-  if (bid === 'tapeout') {
-    // 往东的路牌
-    g.add(cyl(0.04, 0.04, 2.0, M.gray, 8, 4.6, 1.1, -0.6));
-    g.add(rbox(1.6, 0.42, 0.06, M.tan, 5.25, 1.9, -0.6, 0.04));
-  } else {
-    g.add(rbox(1.4, 0.4, 0.6, M.tan, 0, 0.32, 3.4, 0.06));
-  }
-  g.position.set(L.x, 0.12, L.z);
-  return tagAll(g, bid);
+// 两座大门，正好立在马路进出小区的口子上：西边进来的是想法，东边出去的是图纸
+function buildArch(x, accent, text, face) {
+  const g = new THREE.Group();
+  for (const z of [-4.6, 4.6]) g.add(rbox(1.1, 5, 1.1, M.white, 0, 2.5, z, 0.08), box(1.18, 0.3, 1.18, M.tan, 0, 0.55, z));
+  g.add(rbox(1.3, 1.1, 10.6, M.white, 0, 5.3, 0, 0.1), box(1.36, 0.16, 10.66, accent, 0, 4.84, 0));
+  const t = textPlane(text, 8.4, 0.86, { color: '#5a4630', size: 0.8 }); t.position.set(face * 0.67, 5.42, 0); t.rotation.y = (face * Math.PI) / 2; g.add(t);
+  g.position.set(x, 0, AVENUE); return tagAll(g, 'gate');
 }
 
 // 中央小广场：一颗巨大的芯片雕塑和一池浅水
@@ -371,15 +321,15 @@ function buildPlaza(scene) {
     }
   }
   g.add(cyl(0.12, 0.16, 0.3, M.white, 16, 0, 0.3, 0));
-  g.position.set(4.6, 0.12, 6.6);
+  g.position.set(4.6, 0.06, 8.7);
   scene.add(g);
 }
 
 /* ---------- 总装 ---------- */
 export function buildPark(scene) {
   buildGround(scene);
-  const groups = { gate: buildArch('gate', 'tan'), fabless: buildFabless(), rnd: buildRnd(), eda: buildEda(), ip: buildIp(), asic: buildAsic(), tapeout: buildArch('tapeout', 'red') };
-  for (const g of Object.values(groups)) scene.add(g);
+  const groups = { fabless: buildFabless(), rnd: buildRnd(), eda: buildEda(), ip: buildIp(), asic: buildAsic() };
+  scene.add(...Object.values(groups), buildArch(WEST, M.tan, '芯片设计小区', -1), buildArch(EAST, M.red, '图纸送往晶圆厂', -1));
   buildPlaza(scene);
   return groups;
 }

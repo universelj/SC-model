@@ -4,13 +4,15 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { createFocus } from './focus.js';
+import { createShade } from './shade.js';
 import { glide, ease, easeOut } from './flight.js';
-import { lowMesh, lowMaterial, lift } from './low.js';
+import { lowMesh, lowMaterial, lift, LIFT } from './low.js';
 import { fetchDistrict, buildDistrict } from './district.js';
 import { DISTRICTS, ORDER, byId } from '../content/map.js';
+import { BASE } from '../kit.js';
 
 const BG = 0xece7de, UP = new THREE.Vector3(0, 1, 0), TURN = THREE.MathUtils.degToRad(50), LIVE = 14000; // 机器动画：到站或动手操作后再动 14 秒，然后慢慢停下
-const BOUND = { x0: -135, x1: 135, z0: -85, z1: 105 }; // 平移范围：镜头看的点不跑出城外
+const CITY = { x: 0, z: 10, w: 250, d: 170 }, BOUND = { x0: -135, x1: 135, z0: -85, z1: 105 }; // 平移范围：镜头看的点不跑出城外
 const V3 = (a) => new THREE.Vector3(a[0] / 100, a[1] / 100, a[2] / 100);
 const el = (cls, html, fn) => { const d = document.createElement('button'); d.type = 'button'; d.className = cls; d.innerHTML = html; d.tabIndex = -1; d.addEventListener('pointerdown', (e) => e.stopPropagation()); d.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); return d; };
 
@@ -23,22 +25,13 @@ export function createWorld({ canvas, baked, ui, motion }) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color(BG); scene.fog = new THREE.Fog(BG, 260, 520);
   Object.assign(renderer, { outputColorSpace: THREE.SRGBColorSpace, toneMapping: THREE.NeutralToneMapping });
   const crisp = Math.min(devicePixelRatio, lite ? 1.5 : 2); renderer.setPixelRatio(crisp);
-  Object.assign(renderer.shadowMap, { enabled: !lite, type: THREE.PCFSoftShadowMap, autoUpdate: false });
   const labels = new CSS2DRenderer(); labels.domElement.className = 'labels'; canvas.after(labels.domElement);
   const veil = document.createElement('canvas'); veil.className = 'veil'; veil.setAttribute('aria-hidden', 'true'); labels.domElement.after(veil);
 
   /* ---------- 光和地面 ---------- */
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xd9cfbf, 0.75));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.8), fill = new THREE.DirectionalLight(0xfff3e2, 0.35);
-  sun.castShadow = !lite; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; fill.position.set(-60, 40, -40);
-  scene.add(sun, sun.target, fill);
-  // 影子只算看得到的那一块：看全城算全城，进小区只算这个小区，边缘清楚得多
-  function sunOver(p) {
-    sun.target.position.set(p.x, 0, p.z); sun.position.set(p.x + 60, 110, p.z + 70); const r = Math.hypot(p.w, p.d) / 2 + 8;
-    Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 10, far: 360 }); sun.shadow.camera.updateProjectionMatrix(); focus.shadows();
-  }
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), lift(new THREE.MeshLambertMaterial({ color: 0xd8d0c2 }), 0.5));
-  ground.rotation.x = -Math.PI / 2; ground.position.z = 10; ground.receiveShadow = true; scene.add(ground);
+  const shade = createShade(renderer, scene, { size: lite ? 1024 : 2048 }), look = (p) => { shade.over(p); focus.shadows(); }; // 影子只算看得到的那一块：看全城算全城，进小区只算这个小区
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), lift(new THREE.MeshLambertMaterial({ color: 0xd9d4c9 }), LIFT));
+  ground.rotation.x = -Math.PI / 2; ground.position.set(0, -BASE, 10); scene.add(ground);
 
   /* ---------- 简化全城 + 名牌 ---------- */
   const soft = lowMaterial(), edge = new THREE.LineBasicMaterial({ color: 0x9a8262, transparent: true, opacity: 0.22 });
@@ -54,13 +47,13 @@ export function createWorld({ canvas, baked, ui, motion }) {
     V[d.id] = { d, low, st, sign, so, pills, full: null };
   }
   let sizes = new WeakMap(); // 每块牌子的宽高量一次就记住，换了屏幕宽窄再重量
-  const placeSigns = () => { sizes = new WeakMap(); for (const { d, so, sign, pills } of Object.values(V)) { const { x, z, w, d: dd } = d.plot, n = ui.narrow(); for (const { e, s } of pills) if (s) e.innerHTML = `<i>${s.no}</i><span>${n ? s.short : s.name}</span>`; sign.innerHTML = n ? d.short : `<i>${d.tier}</i>${d.name}`; if (n) so.position.set(x - w / 2 - 4, 1.2, z); else so.position.set(x, 1.2, z + (d.id === 'materials' ? dd / 2 + 3 : -dd / 2 - 3)); } };
+  const placeSigns = () => { sizes = new WeakMap(); for (const { d, so, sign, pills } of Object.values(V)) { const { x, z, w, d: dd } = d.plot, n = ui.narrow(); for (const { e, s } of pills) if (s) e.innerHTML = `<i>${s.no}</i><span>${n ? s.short : s.name}</span>`; sign.innerHTML = n ? d.short : `<i>${d.tier}</i>${d.name}`; so.position.set(x, 1.2, z + (d.id === 'materials' ? dd / 2 + 3 : -dd / 2 - 3)); } };
 
   /* ---------- 镜头和操作 ---------- */
   const camera = new THREE.PerspectiveCamera(40, 1, 0.3, 1600), controls = new OrbitControls(camera, canvas), target = controls.target;
   Object.assign(controls, { enableDamping: true, dampingFactor: 0.22, rotateSpeed: 0.32, zoomSpeed: 1.1, minDistance: 4, maxDistance: 760, maxPolarAngle: Math.PI * 0.46, screenSpacePanning: false, zoomToCursor: true });
   controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }; controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
-  const focus = createFocus(renderer, scene, camera, BG), draw = () => focus.render();
+  const focus = createFocus(renderer, scene, camera, BG, shade), draw = () => focus.render();
 
   /* ---------- 不让显卡欠账 ---------- */
   // 每画一帧插一个记号，显卡欠着两帧没画完就先不画新的。不然慢机器上旧画面越排越长：人已经点了别处、按了刷新，还得等它把旧的全画完
@@ -92,10 +85,12 @@ export function createWorld({ canvas, baked, ui, motion }) {
     const f = ui.free(), room = Math.max(80, Math.min((f.x1 - f.x0) / 1.35, f.y1 - f.y0)), d = Math.min(b * 2.4, (0.255 * b * (H / 2)) / (Math.tan((camera.fov * Math.PI) / 360) * 0.45 * room));
     return { pos: c.clone().addScaledVector(dir, d), tgt: c.clone(), d, near: true, off: [-(f.x0 + f.x1 - W) / 2, -(f.y0 + f.y1 - H) / 2] };
   }
-  function cityView() { // 电脑从南往北看；竖屏从东往西看，整座城才放得下
-    const n = ui.narrow(), dir = n ? new THREE.Vector3(0.6, 0.8, 0) : new THREE.Vector3(0, 0.82, 0.57), pts = [];
+  // 全城和小区总览都从西南角斜着往下看：两面墙、屋顶、影子都看得到，才显得出立体。方向一样，点进小区时画面不转圈。竖屏更斜一点，正好占满
+  const aslant = () => { const [a, b] = (ui.narrow() ? [-50, 47] : [-30, 42]).map(THREE.MathUtils.degToRad); return new THREE.Vector3(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)); };
+  function cityView() {
+    const n = ui.narrow(), pts = [];
     for (const { plot: p } of DISTRICTS) for (const a of [-1, 1]) for (const b of [-1, 1]) for (const y of [0, 7]) pts.push(new THREE.Vector3(p.x + (a * p.w) / 2, y, p.z + (b * p.d) / 2));
-    return frame(pts, new THREE.Vector3(0, 0, 10), dir.normalize(), n ? 0.92 : 0.95, 1100);
+    return frame(pts, new THREE.Vector3(0, 0, 10), aslant(), n ? 0.92 : 0.95, 1100);
   }
   // 每个看点指着哪里、从哪边看
   function aims(did, i) {
@@ -110,7 +105,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
   }
   function viewOf({ did, i, beat, step }) {
     if (!did) return cityView();
-    const s = V[did].st[i], A = aims(did, i), whole = () => (s.box ? frame(corners(s.box), s.box.c, s.dir, i ? 0.86 : 0.97, i ? 110 : 260) : { ...point(s.p, s.dir, s.dist), near: false });
+    const s = V[did].st[i], A = aims(did, i), whole = () => (s.box ? frame(corners(s.box), s.box.c, i ? s.dir : aslant(), i ? 0.86 : 0.97, i ? 110 : 260) : { ...point(s.p, s.dir, s.dist), near: false });
     if (step && !beat) { // 参观：设备站整台机器摆正中，红点标出正在讲的部件；别的站直接看讲到的地方，个别步骤在 tour-data.js 里单独写了取景
       const a = A[step.at] || A[0], w = step.view; if (w === 'whole' || (!w && (did === 'equip' || !step.at || a.wide))) return whole();
       return w ? point(new THREE.Vector3(byId[did].at[0] + w.p[0], w.p[1], byId[did].at[1] + w.p[2]), new THREE.Vector3(...w.dir).normalize(), w.d) : point(a.p, a.dir, a.d || s.dist);
@@ -143,7 +138,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
     const s = V[did]; if (!soon) hurry.add(did); if (s.full) return s.full;
     return (s.loading ||= (async () => {
       const rest = () => new Promise((r) => { (function go() { if (hurry.has(did)) setTimeout(r); else if (fly) setTimeout(go, 120); else if (behind(0)) setTimeout(go, 40); else if (window.requestIdleCallback) requestIdleCallback((d) => r(d.timeRemaining()), { timeout: 300 }); else setTimeout(r, 16); })(); }); // 镜头在动、显卡在忙，就先停手
-      if (!env) env = import('three/addons/environments/RoomEnvironment.js').then(async ({ RoomEnvironment }) => { await rest(); const p = new THREE.PMREMGenerator(renderer); scene.environment = p.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.35; mark(true); });
+      if (!env) env = import('three/addons/environments/RoomEnvironment.js').then(async ({ RoomEnvironment }) => { await rest(); const p = new THREE.PMREMGenerator(renderer); shade.apart(() => { scene.environment = p.fromScene(new RoomEnvironment(), 0.04).texture; }); scene.environmentIntensity = 0.35; mark(true); });
       const [full] = await Promise.all([buildDistrict(did, baked.d[did], { edge, edgeMin: lite ? 2.6 : 1.6, rest }), env]);
       await renderer.compileAsync(full.group, camera, scene).catch(() => {}); mark(true); await rest();
       const pics = new Set(); full.group.traverse((o) => { for (const m of [o.material || []].flat()) for (const k of ['map', 'emissiveMap']) if (m[k]) pics.add(m[k]); }); let n = 0;
@@ -156,7 +151,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
     if (active === did) return; const was = active && V[active]; active = did;
     if (was) { was.full.res.setActive?.(null); was.full.res.showWafer?.(null); scene.remove(was.full.group, was.full.frame); was.low.visible = true; }
     const now = did && V[did]; if (now) { scene.add(now.full.group, now.full.frame); now.low.visible = false; }
-    sunOver(now ? now.d.plot : { x: 0, z: 10, w: 250, d: 170 });
+    look(now ? now.d.plot : CITY);
   }
   function pose(animate = true) { // 掀屋顶、晶圆走到哪、开哪台机器
     const f = active && V[active].full; if (!f || active !== here.did) return;
@@ -287,14 +282,17 @@ export function createWorld({ canvas, baked, ui, motion }) {
     inside = true; again = false; let busy = false; try { busy = tick(now); } finally { inside = false; }
     if (busy || again || now < until) raf = requestAnimationFrame(loop); else { took.length = 0; if (renderer.getPixelRatio() < crisp) { clarity(crisp); draw(); mark(); } nearby(); }
   }
-  // 显卡吃力时，动着的画面降一档清晰度，一停下就按最清楚的补一张。看最近这些帧的中间值，偶尔卡一下不算；走到一半不换，免得闪
-  let lean = crisp; const clarity = (x) => { if (renderer.getPixelRatio() !== x) { renderer.setPixelRatio(x); focus.touch(); } };
-  function tune(step) {
+  // 显卡吃力时，镜头动着的画面降一档清晰度，一停下就按最清楚的补一张。看最近这些帧的中间值，偶尔卡一下不算；走到一半不换，免得闪
+  // 镜头没动、只是机器在动的时候不降，不然细小的东西会跟着清晰度一闪一闪；实在太慢（heavy）才降。再不行，玻璃面板也换成不透明的（plain），省掉模糊
+  let lean = crisp, heavy = false, rushing = false; const clarity = (x) => { if (renderer.getPixelRatio() !== x) { renderer.setPixelRatio(x); focus.touch(); } };
+  function tune(step, rush) {
+    if (rush !== rushing) { rushing = rush; took.length = 0; return; }
     took.push(step); const n = took.length; if (fly || n < 8 || (n < 45 && took.reduce((x, y) => x + y) < 3000)) return;
-    const mid = took.sort((x, y) => x - y)[n >> 1], floor = mid > 120 ? 0.6 : mid > 40 ? 0.8 : 1; took.length = 0; if (mid > 21 && lean > floor) lean = Math.max(floor, lean * 0.8);
+    const mid = took.sort((x, y) => x - y)[n >> 1], floor = mid > 120 ? 0.6 : mid > 40 ? 0.8 : 1; took.length = 0;
+    if (mid > 120 || (mid > 45 && lean <= floor)) document.documentElement.classList.add('plain'); if (!rush && mid > 60) heavy = true; if ((rush || heavy) && mid > 21 && lean > floor) lean = Math.max(floor, lean * 0.8);
   }
   function tick(now) {
-    const step = last ? now - last : 16; if (last) tune(step); last = now; frames++; if (fly || speed || wheel.left || now < until) clarity(lean);
+    const step = last ? now - last : 16, rush = !!(fly || wheel.left || now < until); if (last) tune(step, rush); last = now; frames++; if (rush || (speed && heavy)) clarity(lean); else if (speed) clarity(crisp);
     // 偶尔卡一下，动作只是慢一点，不会突然跳一截；一直都慢的机器按它平时的速度走，不会变成慢动作
     const usual = pace, dt = Math.min(step, Math.max(100, usual)) / 1000; pace = pace * 0.7 + Math.min(step, 500) * 0.3;
     let busy = false;
@@ -307,7 +305,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
     if (fly) camera.lookAt(target); else { busy = controls.update() || busy; clampTarget(); }
     ui.flying(!!fly); tuneNear(); setFocus(); focus.step(dt); busy ||= focus.fading || !!(picked === '' && focus.goal);
     // 机器：先正常动，时间到了或者关掉动画，就慢慢停住
-    const f = active && V[active].full, goal = on && now < live && here.did && f?.res.update ? 1 : 0; speed = Math.abs(goal - speed) < 0.01 ? goal : speed + (goal - speed) * (1 - Math.exp(-dt * 2.5)); animT += Math.min(dt, 0.05) * speed; busy ||= speed > 0;
+    const f = active && V[active].full, goal = on && now < live && here.did && f?.res.update && !f.res.still ? 1 : 0; speed = Math.abs(goal - speed) < 0.01 ? goal : speed + (goal - speed) * (1 - Math.exp(-dt * 2.5)); animT += Math.min(dt, 0.05) * speed; busy ||= speed > 0;
     const moving = !!f?.res.moving?.(); if (f?.res.update) try { f.res.update(animT); } catch (e) { f.res.update = null; console.error(e); }
     if (wasMoving && !moving) tidy = true; if ((moving && now - shadowT > 160) || (wasMoving && !moving)) { shadowT = now; focus.shadows(); } if (moving) focus.touch(); wasMoving = moving; busy ||= moving;
     draw(); mark(); labels.render(scene, camera);
@@ -334,7 +332,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
   const api = {
     sync, wake, resize,
     start() { // 打开就先显示简化模型，不留空白
-      const { did } = ui.state(); here = { did, i: 0, beat: 0, step: null }; resize(); sunOver({ x: 0, z: 10, w: 250, d: 170 }); const w = viewOf(here);
+      const { did } = ui.state(); here = { did, i: 0, beat: 0, step: null }; resize(); look(CITY); const w = viewOf(here);
       if (!did) { sync(); jump({ ...w, pos: w.pos.clone().sub(w.tgt).multiplyScalar(calm ? 1 : 1.12).add(w.tgt) }); flyTo(w, 900); return; }
       // 直接打开某一站的链接：先看到整个小区，精细的搭好了再推近；等的时候人又点了别处，就听他的
       for (const [id, d] of Object.entries(V)) { d.so.visible = false; d.sign.classList.toggle('dim', id !== did); } jump(w); wake(); const my = turn;
@@ -351,7 +349,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
         const w = viewOf(s), c = camera.clone(), at = (p) => { v.copy(p).project(c); return [Math.round(((v.x + 1) * W) / 2), Math.round(((1 - v.y) * H) / 2)]; }; c.position.copy(w.pos); c.lookAt(w.tgt); c.setViewOffset(W, H, ...w.off, W, H); c.updateMatrixWorld();
         const A = aims(s.did, s.i); return { dots: s.step ? [] : A.slice(1).map((a) => at(a.dot || a.p)), main: at(s.step ? (A[s.step.at] || A[0]).p : w.tgt), free: ui.free() };
       },
-      renderer, camera, target, focus, get frames() { return frames; }, get calls() { return renderer.info.render.calls; }, get state() { return { ...here, active, fly: !!fly, focus: focus.amount, picked, speed }; },
+      renderer, camera, target, focus, scene, shade, get frames() { return frames; }, get calls() { return renderer.info.render.calls; }, get state() { return { ...here, active, fly: !!fly, focus: focus.amount, picked, speed }; },
       async settle() { for (let n = 0; n < 1200 && (fly || (here.did && active !== here.did)); n++) { if (fly) { fly.at(1, camera.position, target); fly = fly.next ? fly.next() : null; if (!fly) { shift(off.tx, off.ty); camera.lookAt(target); await land(); } } else await new Promise((r) => { setTimeout(r, 30); }); } for (let k = 0; k < 3; k++) { setFocus(); focus.finish(); } const n = frames, beat = () => new Promise((r) => { requestAnimationFrame(r); }); wake(); do await beat(); while (frames === n); const s = owed.at(-1); while (owed.includes(s)) { behind(); await beat(); } }, get owed() { return owed.length; } },
   };
   return api;
