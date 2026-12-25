@@ -37,6 +37,8 @@ export async function buildDistrict(id, baked, { edge, edgeMin, rest }) {
   await rest();
   const test = (o) => !o.isInstancedMesh && o.userData.r > edgeMin && o.geometry.attributes.position.count < 3000;
   const picks = [...await sliced(mergeStatic(group, dyn, { material: edge, test }), rest), ...await sliced(mergeStatic(frame), rest)];
+  // 平的（地板、草坪、台子）放到最后画，越低越后：被楼和设备挡住的部分显卡会跳过，不白画
+  const box = new THREE.Box3(); for (const root of [group, frame]) root.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || o.material.transparent || o.renderOrder) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const y = box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).max.y; if (y < 0.4) o.renderOrder = 5 - y; });
   // 每一站由哪些网格组成：聚焦时只留它们清晰
   const parts = {};
   group.traverse((o) => {

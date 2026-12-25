@@ -31,7 +31,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
   /* ---------- 光和地面 ---------- */
   const shade = createShade(renderer, scene, { size: lite ? 1024 : 2048 }), look = (p) => { shade.over(p); focus.shadows(); }; // 影子只算看得到的那一块：看全城算全城，进小区只算这个小区
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), lift(new THREE.MeshLambertMaterial({ color: 0xdbd8d0 }), LIFT));
-  ground.rotation.x = -Math.PI / 2; ground.position.set(0, -BASE, 10); scene.add(ground);
+  ground.rotation.x = -Math.PI / 2; ground.position.set(0, -BASE, 10); ground.renderOrder = 9; scene.add(ground); // 最后画：被城挡住的不用画
 
   /* ---------- 简化全城 + 名牌 ---------- */
   const soft = lowMaterial(), edge = new THREE.LineBasicMaterial({ color: 0x9a8262, transparent: true, opacity: 0.22 });
@@ -57,11 +57,11 @@ export function createWorld({ canvas, baked, ui, motion }) {
 
   /* ---------- 不让显卡欠账 ---------- */
   // 每画一帧插一个记号，显卡欠着两帧没画完就先不画新的。不然慢机器上旧画面越排越长：人已经点了别处、按了刷新，还得等它把旧的全画完
-  const gl = renderer.getContext(), owed = []; let since = 0, trust = true;
+  const gl = renderer.getContext(), owed = []; let since = 0, trust = true, works = false;
   function mark(send) { const s = trust && gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!s) return; if (!owed.length) since = performance.now(); owed.push(s); if (send) gl.flush(); } // send：后台准备的东西不上屏，要主动送出去
   function behind(most = 1) {
-    while (owed.length && gl.getSyncParameter(owed[0], gl.SYNC_STATUS) !== gl.UNSIGNALED) { gl.deleteSync(owed.shift()); since = performance.now(); }
-    if (owed.length > most && performance.now() - since > 10000) { trust = false; owed.length = 0; } // 十秒没有动静，多半是这台机器的记号不灵，不等了
+    while (owed.length && gl.getSyncParameter(owed[0], gl.SYNC_STATUS) !== gl.UNSIGNALED) { gl.deleteSync(owed.shift()); since = performance.now(); works = true; }
+    if (!works && owed.length > most && performance.now() - since > 10000) { trust = false; owed.length = 0; } // 从来没灵过，等了十秒也没动静：这台机器的记号不能用，不等了。灵过就一直等，再慢也不能让画面越积越多
     return owed.length > most;
   }
   const off = { x: 0, y: 0, tx: 0, ty: 0 }; let W = 0, H = 0, fly = null, here = { did: null, i: 0, beat: 0, step: null }, turn = 0, landed = null;
@@ -321,7 +321,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
   function resize() {
     W = innerWidth; H = innerHeight; camera.fov = ui.narrow() ? 50 : 40; camera.aspect = W / H; renderer.setSize(W, H, false); labels.setSize(W, H); focus.resize(W, H); shift(off.x, off.y); placeSigns(); wake();
   }
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); owed.length = 0; }); canvas.addEventListener('webglcontextrestored', () => { focus.touch(); focus.shadows(); wake(); });
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); owed.length = 0; works = false; }); canvas.addEventListener('webglcontextrestored', () => { focus.touch(); focus.shadows(); wake(); });
 
   /* ---------- 对外 ---------- */
   function sync(dur) {

@@ -10,16 +10,20 @@ const SUN = new THREE.Vector3(70, 105, 50), RINGS = [[0.4, 0.28], [1.3, 0.34], [
 const F = (n) => n.toFixed(4), VARY = 'varying vec3 vAt;\n';
 const head = (size) => `uniform sampler2D hMap, nMap; uniform highp sampler2DShadow sMap; uniform mat4 sMat; uniform vec4 hBox, hSet, sSet; vec3 nook = vec3(1.);
 float sunAt(vec3 n) { // 0 = 全在影子里，1 = 全晒到。先沿着面往外挪一点再比，免得自己挡自己；取四处平均，影子的边就是软的
-  float c = dot(n, sSet.xyz); vec3 p = (sMat * vec4(vAt + n * (sSet.w * 2.4 * sqrt(max(0., 1. - c * c)) + .004), 1.)).xyz;
+  float c = dot(n, sSet.xyz); if (c <= 0.) return 0.; // 背着太阳，本来就晒不到
+  vec3 p = (sMat * vec4(vAt + n * (sSet.w * 2.4 * sqrt(max(0., 1. - c * c)) + .004), 1.)).xyz;
   if (any(greaterThan(abs(p.xy - .5), vec2(.5)))) return 1.;
   vec4 e = vec4(-1.2, -.4, .4, 1.2) * ${F(1 / size)};
   return .25 * (textureLod(sMap, vec3(p.xy + e.yx, p.z), 0.) + textureLod(sMap, vec3(p.xy + e.wy, p.z), 0.) + textureLod(sMap, vec3(p.xy + e.zw, p.z), 0.) + textureLod(sMap, vec3(p.xy + e.xz, p.z), 0.));
 }
 float nookAt(vec3 n) { // 0 = 敞亮，1 = 四周全被挡住
   vec2 u = vec2((vAt.x - hBox.x) * hBox.z, (hBox.y - vAt.z) * hBox.w), out2 = n.xz * vec2(hBox.z, -hBox.w), far = abs(u - .5);
-  float y = vAt.y + ${F(BASE)}, open = texture2D(nMap, u).r, top = textureLod(hMap, u, 0.).r - y, wall = 0., lean = .55 * (1. - n.y);
+  float y = vAt.y + ${F(BASE)}, open = texture2D(nMap, u).r, up = smoothstep(.3, .8, n.y), wall = 0., lean = .55 * (1. - n.y);
+  if (max(far.x, far.y) > .5) return 0.; // 拍不到的远处
+  if (up > 0.) up *= 1. - smoothstep(.1, .3, abs(textureLod(hMap, u, 0.).r - y)); // 上面有东西盖着（桌子底下），就不能直接取现成的
+  if (up == 1.) return open;
 ${RINGS.map(([r, w]) => `  wall += ${F(w)} * clamp(lean + (textureLod(hMap, u + out2 * ${F(r * 1.6)}, hSet.y + ${F(Math.log2(r) + 0.6)}).r - y - .03) / ${F(r * 1.3)}, 0., 1.);`).join('\n')}
-  return mix(wall, open, smoothstep(.3, .8, n.y) * (1. - smoothstep(.1, .3, abs(top)))) * step(max(far.x, far.y), .5);
+  return mix(wall, open, up);
 }
 `;
 const FILM = 'uniform sampler2D hMap; uniform vec4 hBox, hSet; varying vec2 u;\nvoid main() {\n  float y = textureLod(hMap, u, 0.).r, all = 0.;\n' + RINGS.flatMap(([r, w], i) => Array.from({ length: 8 }, (_, k) => { const a = ((k + i * 0.33) / 8) * Math.PI * 2; return `  all += ${F(w / 8)} * clamp((textureLod(hMap, u + vec2(${F(Math.cos(a) * r)}, ${F(Math.sin(a) * r)}) * hBox.zw, hSet.y + ${F(Math.log2(r) - 0.4)}).r - y - .03) / ${F(r * 1.3)}, 0., 1.);\n`; })).join('') + '  gl_FragColor = vec4(all);\n}';
@@ -41,8 +45,9 @@ export function createShade(renderer, scene, { size }) {
       .replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('getIBLIrradiance( geometryNormal )', 'getIBLIrradiance( geometryNormal ) * hSet.w'))
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nnook = mix(vec3(1.), vec3(.40, .34, .30), clamp(nookAt(worldN) * hSet.x, 0., 1.));\nreflectedLight.indirectDiffuse *= nook; reflectedLight.indirectSpecular *= nook; reflectedLight.directDiffuse *= mix(vec3(1.), nook, hSet.z);');
   };
-  const high = new THREE.WebGLRenderTarget(size, size, { type: THREE.HalfFloatType, format: THREE.RedFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-  const film = new THREE.WebGLRenderTarget(size / 2, size / 2, { format: THREE.RedFormat, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const high = new THREE.WebGLRenderTarget(size, size, { type: THREE.HalfFloatType, format: THREE.RedFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapNearestFilter });
+  const film = new THREE.WebGLRenderTarget(size / 4, size / 4, { // 天光本来就是柔的，小图就够；大一倍多花三倍力气，看不出差别
+    format: THREE.RedFormat, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   const deep = new THREE.WebGLRenderTarget(size, size, { format: THREE.RedFormat, depthTexture: new THREE.DepthTexture(size, size, THREE.UnsignedIntType) });
   Object.assign(deep.depthTexture, { compareFunction: THREE.LessEqualCompare, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   const eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 200), ray = new THREE.OrthographicCamera(-1, 1, 1, -1, 10, 360), paper = new THREE.ShaderMaterial({ side: THREE.DoubleSide,
