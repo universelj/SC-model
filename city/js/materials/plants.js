@@ -2,11 +2,11 @@
 // 坐标：正面朝 +z，占地约 13×11，地面 y = 0。每个 bXxx(M, pick) 返回一个组；
 // pick.at = 看点位置，pick.update(t) = 厂里的动作（只在被点中时才动）。
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { roundBox } from '../kit.js';
 
 const mesh = (geo, m, x, y, z, cast = true) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; return o; };
 // 下面几个形状的 y 都是底面高度
-const B = (w, h, d, m, x = 0, y = 0, z = 0, r = 0) => mesh(r ? new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.1, h / 2.1, d / 2.1)) : new THREE.BoxGeometry(w, h, d), m, x, y + h / 2, z);
+const B = (w, h, d, m, x = 0, y = 0, z = 0, r = 0) => mesh(r ? roundBox(w, h, d, Math.min(r, w / 2.1, h / 2.1, d / 2.1)) : new THREE.BoxGeometry(w, h, d), m, x, y + h / 2, z);
 const Cy = (rt, rb, h, m, x = 0, y = 0, z = 0, seg = 24) => mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m, x, y + h / 2, z);
 const L = (pts, m, x = 0, y = 0, z = 0, seg = 28, a = 0, len = Math.PI * 2) => mesh(new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), seg, a, len), m, x, y, z);
 const T = (pts, r, m, seg = 24) => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), false, 'catmullrom', 0.15), seg, r, 7), m, 0, 0, 0);

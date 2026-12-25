@@ -1,6 +1,6 @@
 // 材料园区：八座小工厂围着中间的晶圆厂，用路或管道相连。原点在晶圆厂中心，占地约 x、z 各 -46 到 46（进城时缩到 0.62）
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { roundBox } from '../kit.js';
 import { bWafer, bMask, bResist, bGas, bWet, bCmp, bTarget, bPack } from './plants.js';
 
 const SIZE = 92;
@@ -42,7 +42,7 @@ function makeMaterials() {
 /* ---------- 基础形状 ---------- */
 function rbox(w, h, d, mat, x = 0, y = 0, z = 0, r) {
   const rad = r ?? Math.min(0.12, w / 4, h / 4, d / 4);
-  const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, rad), mat);
+  const m = new THREE.Mesh(roundBox(w, h, d, rad), mat);
   m.position.set(x, y, z);
   m.castShadow = true; m.receiveShadow = true;
   return m;
@@ -175,7 +175,7 @@ function truck(M) {
 }
 
 /* ---------- 主函数 ---------- */
-export function createMaterialsDistrict() {
+export function* createMaterialsDistrict() {
   const M = makeMaterials();
   const group = new THREE.Group();
   group.name = 'district-materials';
@@ -205,7 +205,7 @@ export function createMaterialsDistrict() {
   const stations = [];
 
   for (const L of LAYOUT) {
-    const pick = {};
+    yield; const pick = {};
     const b = L.build(M, pick);
     const [x, z] = L.pos;
     b.position.set(x, 0, z);

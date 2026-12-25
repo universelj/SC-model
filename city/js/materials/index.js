@@ -4,8 +4,8 @@ import { createMaterialsDistrict } from './district.js';
 import { byId } from '../content/map.js';
 const S = 0.62;
 
-export function build() {
-  const group = new THREE.Group(), d = createMaterialsDistrict();
+export function* build() {
+  const group = new THREE.Group(), d = yield* createMaterialsDistrict();
   d.group.scale.setScalar(S); d.group.position.y = 0.17; group.add(d.group);
   const loc = (v, y) => [v.x * S, y, v.z * S];
   const stations = byId.materials.stations.map(({ id, index }) => {

@@ -12,8 +12,10 @@ export function createFocus(renderer, scene, camera, bg) {
   const raw = new THREE.WebGLRenderTarget(2, 2, { ...opt, depthBuffer: true }), A = new THREE.WebGLRenderTarget(2, 2, opt), B = new THREE.WebGLRenderTarget(2, 2, opt);
   const blur = new FullScreenQuad(new THREE.ShaderMaterial({
     uniforms: { t: { value: null }, d: { value: new THREE.Vector2() } }, vertexShader: VERT, depthTest: false, depthWrite: false,
+    // at() 先挡掉算坏了的点（NaN、无穷大）：一个坏点经过几遍模糊会糊成一大块黑
     fragmentShader: `uniform sampler2D t; uniform vec2 d; varying vec2 u;
-      void main(){ vec4 c = texture2D(t, u) * .1964; c += (texture2D(t, u + d * 1.411) + texture2D(t, u - d * 1.411)) * .2969; c += (texture2D(t, u + d * 3.294) + texture2D(t, u - d * 3.294)) * .0945; c += (texture2D(t, u + d * 5.176) + texture2D(t, u - d * 5.176)) * .0104; gl_FragColor = vec4(c.rgb, 1.); }`,
+      vec3 at(float k){ vec3 c = texture2D(t, u + d * k).rgb; return any(isnan(c)) || any(isinf(c)) ? vec3(.8) : c; }
+      void main(){ gl_FragColor = vec4(at(0.) * .1964 + (at(1.411) + at(-1.411)) * .2969 + (at(3.294) + at(-3.294)) * .0945 + (at(5.176) + at(-5.176)) * .0104, 1.); }`,
   }));
   const paint = new FullScreenQuad(new THREE.ShaderMaterial({
     uniforms: { t: { value: B.texture }, a: { value: 0 }, bg: { value: new THREE.Color(bg) } }, vertexShader: VERT, depthTest: false, depthWrite: false, transparent: true,

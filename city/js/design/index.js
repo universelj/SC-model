@@ -11,29 +11,29 @@ const LINES = [
   ['analog', '模拟', C.tanLight, 'analogline'], ['power', '功率', C.tanLight, 'analogline'], ['rf', '射频', C.tanLight, 'analogline'], ['cis', '传感器', C.tanLight, 'analogline'],
 ];
 
-export function build() {
+export function* build() {
   const group = new THREE.Group(), inner = new THREE.Group(), OX = -1, OZ = -1.5, OY = 0.16;
   // 园区原来的主干道在 z=1.5；把它对齐城市主路 z=0
   inner.position.set(OX, OY, OZ); group.add(inner);
-  const park = buildPark(inner);
+  const park = buildPark(inner); yield;
 
   // 品类街：沿地块南侧一排产品展台，斜面朝参观者，上面放按真实样子做的产品
   const street = new THREE.Group(); street.position.set(0, 0.16, 17.2); group.add(street);
   street.add(box(58, 0.05, 2.2, C.walk, 0, 0, -2.2, { cast: false }));
   const sign = textPlane('芯片品类街 · 按产品线逛', 12, 1.1, { color: '#8a7354', size: 0.6 }); sign.rotation.x = -Math.PI / 2; sign.position.set(0, 0.07, -2.2); street.add(sign);
   const shelf = {};
-  LINES.forEach(([id, label, color, sid], i) => {
-    const x = -26 + i * 6.5, b = new THREE.Group(); b.position.set(x, 0, 0.6);
+  for (const [i, [id, label, color, sid]] of LINES.entries()) {
+    yield; const x = -26 + i * 6.5, b = new THREE.Group(); b.position.set(x, 0, 0.6);
     b.add(box(5.6, 1.1, 4, C.white, 0, 0, 0, { r: 0.1 }), box(5.66, 0.14, 4.06, color, 0, 1.0, 0, { r: 0.03 }), box(5.7, 0.1, 4.1, C.dark, 0, 0, 0));
     const item = product(id); item.scale.setScalar(1.22); item.rotation.x = 0.3; item.position.set(0, 1.85, -0.1);
     const t = textPlane(label, 3.4, 0.62, { color: '#313131' }); t.position.set(0, 0.56, 2.02);
     b.add(item, box(4.6, 0.6, 0.5, C.wallDark, 0, 1.14, -1.2, { r: 0.05 }), t); street.add(tagAll(b, sid)); shelf[id] = [x, 2.1, 17.8];
-  });
+  }
 
   // 五栋楼的盖子能掀开，里面是工作间；流片站是一座敞开的亭子，不用掀
   const stations = [{ id: 'gate', focus: [0, 0, 2], dist: 62, dir: [0, 0.95, 0.8] }], LIDS = {};
   for (const id of ['fabless', 'ip', 'rnd', 'eda', 'asic', 'tapeout']) {
-    const open = id === 'tapeout', L = LAYOUT[id], r = room(id, open), x = open ? 18.6 : L.x + OX, z = open ? 7.4 : L.z + OZ, y = 0.29;
+    yield; const open = id === 'tapeout', L = LAYOUT[id], r = room(id, open), x = open ? 18.6 : L.x + OX, z = open ? 7.4 : L.z + OZ, y = 0.29;
     r.g.position.set(x, y, z); tagAll(r.g, id); group.add(r.g);
     if (!open) { r.g.visible = false; r.g.userData.dynamic = true; park[id].userData.dynamic = true; LIDS[id] = { lid: park[id], inside: r.g, up: 13 }; }
     const at = Object.fromEntries(Object.entries(r.at).map(([k, v]) => [k, [v[0] + x, v[1] + y, v[2] + z]])); if (open) at.gate = [L.x + OX, 4.3, L.z + OZ];

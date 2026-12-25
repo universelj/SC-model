@@ -30,7 +30,7 @@ function fabBuilding({ w, d, h, wafer = 12, label, accent = C.tan }) {
   return g;
 }
 
-export function build() {
+export function* build() {
   const group = new THREE.Group();
   const add = (o) => (group.add(o), o);
   // 内部十字路
@@ -79,12 +79,12 @@ export function build() {
     FABS[id] = { lid, inside: inside.g, dev: dev.g, up: 13, run: inside.update };
     return lid;
   };
-  const adv = B({ w: 24, d: 14, h: 6.5, wafer: 12, label: '先进逻辑 12英寸' }, -16.5, -12.5, 'adv');
-  const mature = B({ w: 22, d: 14, h: 5.2, wafer: 12, label: '成熟逻辑 12英寸' }, 17, -12.5, 'mature');
-  const dram = B({ w: 13, d: 12, h: 5.6, wafer: 12, label: 'DRAM' }, -23.5, 13, 'dram');
-  const nand = B({ w: 13, d: 12, h: 6.2, wafer: 12, label: '3D NAND' }, -9, 13, 'nand');
-  const special = B({ w: 13, d: 12, h: 4.2, wafer: 8, label: '特色工艺 8英寸' }, 10.5, 13, 'special');
-  const compound = B({ w: 9, d: 10, h: 3.6, wafer: 6, label: 'SiC/GaN' }, 25, 13.5, 'compound');
+  const adv = B({ w: 24, d: 14, h: 6.5, wafer: 12, label: '先进逻辑 12英寸' }, -16.5, -12.5, 'adv'); yield;
+  const mature = B({ w: 22, d: 14, h: 5.2, wafer: 12, label: '成熟逻辑 12英寸' }, 17, -12.5, 'mature'); yield;
+  const dram = B({ w: 13, d: 12, h: 5.6, wafer: 12, label: 'DRAM' }, -23.5, 13, 'dram'); yield;
+  const nand = B({ w: 13, d: 12, h: 6.2, wafer: 12, label: '3D NAND' }, -9, 13, 'nand'); yield;
+  const special = B({ w: 13, d: 12, h: 4.2, wafer: 8, label: '特色工艺 8英寸' }, 10.5, 13, 'special'); yield;
+  const compound = B({ w: 9, d: 10, h: 3.6, wafer: 6, label: 'SiC/GaN' }, 25, 13.5, 'compound'); yield;
 
   // 屋顶上的小记号（跟着屋顶一起升起）：EUV 光刻机、DRAM 一格格、NAND 一摞层
   const mark = (lid, id, m) => { tagAll(m, id); lid.add(m); };
@@ -97,7 +97,7 @@ export function build() {
   for (let i = 0; i < 9; i++) mark(special, 'special', box(0.8, 0.3, 0.8, [0xb5442f, 0x5f9150, 0x4a78a8][(i + Math.floor(i / 3)) % 3], -2.5 + (i % 3) * 0.95, 4.2, -1.5 + Math.floor(i / 3) * 0.95)); // 滤镜
   mark(compound, 'compound', cyl(1, 1, 0.9, 0x8c6fa8, -1.2, 3.6, -1, { seg: 6 })); // 碳化硅晶锭
   // 厂务区：水、气、废气、空调、供电
-  const util = utility(); util.g.userData.dynamic = false; tagAll(util.g, 'utility'); add(util.g); util.trees.forEach(add);
+  yield; const util = utility(); util.g.userData.dynamic = false; tagAll(util.g, 'utility'); add(util.g); util.trees.forEach(add);
   // 树
   for (const [x, z] of [[-30, -4], [-26, -4], [-30, 4], [-4.5, -20], [4.5, -20], [-4.5, 21], [4.5, 21], [30, 4.5], [30, -4.5], [-14, 4], [14, 4]]) add(tree(x, z, 1.1));
 

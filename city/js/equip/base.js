@@ -1,6 +1,6 @@
 // 设备园区的公用零件：材质、圆角盒子、管子、屏幕、灯塔、晶圆盒、装载口
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { roundBox } from '../kit.js';
 
 export const COLORS = {
   tan: 0xB09673,
@@ -35,7 +35,7 @@ export const M = {
 /* ---------- 基础形状 ---------- */
 export function rbox(w, h, d, mat, x = 0, y = 0, z = 0, r) {
   const rad = r ?? Math.min(0.06, w / 4, h / 4, d / 4);
-  const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, rad), mat);
+  const m = new THREE.Mesh(roundBox(w, h, d, rad, rad > 0.1 ? 3 : 2), mat);
   m.position.set(x, y, z);
   return m;
 }

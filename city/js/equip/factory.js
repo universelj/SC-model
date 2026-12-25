@@ -1160,14 +1160,14 @@ const MACHINES = {
   implant: [buildImplanter, 0.3, -3.3], plating: [buildPlating, -0.2, -3.2], cmp: [buildCMP, -0.3, -3.3], metro: [buildMetro, -0.45, -2.6], parts: [buildParts, 0, -3.2],
 };
 
-export function buildFactory(scene) {
-  buildHall(scene);
+export function* buildFactory(scene) {
+  buildHall(scene); yield;
   const carts = buildRail(scene);
   const stations = {};
-  for (const [id, b] of Object.entries(BAYS)) if (b.num) buildBay(scene, b.x0, b.x1, b.num, b.name, id === 'track' || id === 'scanner' ? 0xf0d08a : null);
+  for (const [id, b] of Object.entries(BAYS)) if (b.num) { buildBay(scene, b.x0, b.x1, b.num, b.name, id === 'track' || id === 'scanner' ? 0xf0d08a : null); yield; }
   for (const [id, [make, dx, z]] of Object.entries(MACHINES)) {
     const st = make(); st.group.position.set(BAYS[id].cx + dx, 0, z);
-    scene.add(st.group, contactShadow(st.group)); stations[id] = st;
+    scene.add(st.group, contactShadow(st.group)); stations[id] = st; yield;
   }
   const { clean, depo, track, scanner, etch, strip, metro } = stations;
 

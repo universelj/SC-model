@@ -1,6 +1,6 @@
 // 芯片设计小区的园区：道路、绿化、五栋楼、两座门。楼里的工作间在 rooms.js
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { roundBox } from '../kit.js';
 
 /* ---------- 材质 ---------- */
 export const M = {
@@ -28,7 +28,7 @@ export const M = {
 /* ---------- 基础形状 ---------- */
 function rbox(w, h, d, mat, x = 0, y = 0, z = 0, r) {
   const rad = r ?? Math.min(0.08, w / 4, h / 4, d / 4);
-  const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, rad), mat);
+  const m = new THREE.Mesh(roundBox(w, h, d, rad, rad > 0.1 ? 3 : 2), mat);
   m.position.set(x, y, z);
   m.castShadow = true; m.receiveShadow = true;
   return m;

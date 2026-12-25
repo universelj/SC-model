@@ -127,13 +127,17 @@ export function createWorld({ canvas, baked, ui, motion }) {
   function jump(w) { fly = null; camera.position.copy(w.pos); target.copy(w.tgt); [off.tx, off.ty] = w.off; shift(off.tx, off.ty); camera.lookAt(target); }
 
   /* ---------- 精细模型：到了哪个小区补哪个 ---------- */
-  let env = null, active = null;
-  async function load(did) {
-    const s = V[did]; if (s.full) return s.full;
+  let env = null, active = null; const hurry = new Set(); // 人已经到了、正等着看的小区
+  async function load(did, soon) { // soon：趁空闲提前搭，不和画面抢时间
+    const s = V[did]; if (!soon) hurry.add(did); if (s.full) return s.full;
     return (s.loading ||= (async () => {
+      const rest = () => new Promise((r) => { if (hurry.has(did) || !window.requestIdleCallback) setTimeout(r); else requestIdleCallback(r, { timeout: 300 }); });
       if (!env) env = import('three/addons/environments/RoomEnvironment.js').then(({ RoomEnvironment }) => { const p = new THREE.PMREMGenerator(renderer); scene.environment = p.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.35; });
-      const [full] = await Promise.all([buildDistrict(did, baked.d[did], { edge, edgeMin: lite ? 2.6 : 1.6 }), env]);
-      await renderer.compileAsync(full.group, camera, scene).catch(() => {}); return (s.full = full);
+      const [full] = await Promise.all([buildDistrict(did, baked.d[did], { edge, edgeMin: lite ? 2.6 : 1.6, rest }), env]);
+      await renderer.compileAsync(full.group, camera, scene).catch(() => {});
+      const pics = new Set(); full.group.traverse((o) => { for (const m of [o.material || []].flat()) for (const k of ['map', 'emissiveMap']) if (m[k]) pics.add(m[k]); }); let n = 0;
+      for (const t of pics) { renderer.initTexture(t); if (++n % 6 === 0) await rest(); } // 贴图先送进显卡，露面那一帧就不会卡
+      return (s.full = full);
     })().catch((e) => { s.loading = null; ui.failed(e); return null; }));
   }
   // 只有当前小区是精细的，其他小区用简化的
@@ -282,8 +286,8 @@ export function createWorld({ canvas, baked, ui, motion }) {
     zoom(k) { const o = camera.position.clone().sub(target); flyTo({ pos: target.clone().add(o.setLength(THREE.MathUtils.clamp(o.length() * k, 4, 760))), tgt: target.clone() }, 420); },
     orbit(a) { const o = camera.position.clone().sub(target); flyTo({ pos: target.clone().add(o.applyAxisAngle(UP, a)), tgt: target.clone() }, 900); },
     setMotion(x) { on = x; live = performance.now() + LIVE; wake(); },
-    prefetch: (did) => fetchDistrict(did), prebuild: load,
-    test: { V, aims, renderer, camera, target, focus, get frames() { return frames; }, get calls() { return renderer.info.render.calls; }, get state() { return { ...here, active, fly: !!fly, focus: focus.amount, picked, speed }; },
+    prefetch: (did) => fetchDistrict(did), prebuild: (did) => (lite ? null : load(did, true)), // 手机内存小，只搭正在看的
+    test: { V, aims, load, renderer, camera, target, focus, get frames() { return frames; }, get calls() { return renderer.info.render.calls; }, get state() { return { ...here, active, fly: !!fly, focus: focus.amount, picked, speed }; },
       async settle() { for (let n = 0; n < 200 && (fly || (here.did && active !== here.did)); n++) { if (fly) { fly.at(1, camera.position, target); fly = fly.next ? fly.next() : null; if (!fly) { shift(off.tx, off.ty); camera.lookAt(target); await land(); } } else await new Promise((r) => { setTimeout(r, 30); }); } for (let k = 0; k < 3; k++) { setFocus(); focus.finish(); } wake(); await new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }); } },
   };
   return api;

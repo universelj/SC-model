@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { plotFrame } from '../kit.js';
 import { byId } from '../content/map.js';
-import { findDynamic, mergeStatic } from './optimize.js';
+import { findDynamic, mergeStatic, run } from './optimize.js';
 
 const LOAD = {
   design: () => import('../design/index.js'), fab: () => import('../fab/index.js'), equip: () => import('../equip/index.js'),
@@ -10,31 +10,33 @@ const LOAD = {
 };
 export const fetchDistrict = (id) => LOAD[id]();
 
-// 只搭，不合并（烘焙工具也用它）
-export function assemble(mod, id) {
-  const { plot: p, at, gaps } = byId[id], frame = plotFrame(p.w, p.d, gaps), res = mod.build(), g = res.group;
+// 只搭，不合并。各小区的 build() 每搭好一站就 yield 一次
+function* steps(mod, id) {
+  const { plot: p, at, gaps } = byId[id], frame = plotFrame(p.w, p.d, gaps); yield; const res = yield* mod.build(), g = res.group; yield;
   frame.position.set(p.x, 0, p.z); g.position.set(at[0], 0, at[1]); g.updateMatrixWorld(true); frame.updateMatrixWorld(true);
   const ws = new THREE.Vector3();
-  for (const root of [g, frame]) root.traverse((o) => {
-    if (!o.isMesh) return;
+  const all = []; for (const root of [g, frame]) root.traverse((o) => { if (o.isMesh) all.push(o); });
+  for (const o of all) {
     o.userData.cityDistrict = id; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
     o.getWorldScale(ws); o.userData.r = o.geometry.boundingSphere.radius * Math.max(ws.x, ws.y, ws.z);
-    if (o.castShadow && o.userData.r < 0.18) o.castShadow = false;
-  });
+    if (o.castShadow && o.userData.r < 0.18) o.castShadow = false; yield;
+  }
   return { id, res, group: g, frame };
 }
+export const assemble = (mod, id) => run(steps(mod, id)); // 一口气搭完，烘焙工具用
 export const dynamicOf = ({ res, group }) => findDynamic(group, { update: res.update, setActive: res.setActive, stationIds: res.stations.map((s) => s.id) });
 
-const pause = () => new Promise((r) => { setTimeout(r); });
+// 每干 8 毫秒就歇一下（rest），让页面有空画画面、接点击
+async function sliced(it, rest) { let t = performance.now(); for (;;) { const r = it.next(); if (r.done) { await rest(); return r.value; } if (performance.now() - t > 8) { await rest(); t = performance.now(); } } }
 // baked.dyn：烘焙时量好的“哪些零件会动”，省得每次打开都现量一遍；对不上就现量
-export async function buildDistrict(id, baked, { edge, edgeMin }) {
-  const mod = await fetchDistrict(id); await pause();
-  const a = assemble(mod, id), { group, frame, res } = a, objs = []; group.traverse((o) => objs.push(o));
+export async function buildDistrict(id, baked, { edge, edgeMin, rest }) {
+  const mod = await fetchDistrict(id); await rest();
+  const a = await sliced(steps(mod, id), rest), { group, frame, res } = a, objs = []; group.traverse((o) => objs.push(o));
   let dyn;
   if (baked?.n === objs.length) { dyn = new Set(baked.dyn.map((i) => objs[i])); res.update?.(0.43); res.setActive?.(null); } else dyn = dynamicOf(a);
-  await pause();
+  await rest();
   const test = (o) => !o.isInstancedMesh && o.userData.r > edgeMin && o.geometry.attributes.position.count < 3000;
-  const picks = [...mergeStatic(group, dyn, { material: edge, test }), ...mergeStatic(frame)];
+  const picks = [...await sliced(mergeStatic(group, dyn, { material: edge, test }), rest), ...await sliced(mergeStatic(frame), rest)];
   // 每一站由哪些网格组成：聚焦时只留它们清晰
   const parts = {};
   group.traverse((o) => {

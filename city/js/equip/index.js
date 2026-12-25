@@ -4,11 +4,11 @@ import { buildFactory, BAYS, STATION_ORDER } from './factory.js';
 import { machineUpdater, heroWafer } from './anim.js';
 import { person } from '../kit.js';
 
-export function build() {
+export function* build() {
   const group = new THREE.Group(), inner = new THREE.Group();
   // 车间地板比小区地坪（高 0.16）再高一点，两层不在同一平面上，远看就不会一闪一闪；往南挪 2.2 米让车间居中
   inner.position.set(0, 0.2, 2.2); group.add(inner);
-  const res = buildFactory(inner);
+  const res = yield* buildFactory(inner);
   // 屋顶是敞开的，高墙不投影，不然整个车间都罩在影子里
   inner.traverse((o) => { const q = o.isMesh && o.geometry.parameters; if (q && Math.min(q.height, Math.max(q.width, q.depth || 0)) > 4) o.castShadow = false; });
   group.updateMatrixWorld(true);

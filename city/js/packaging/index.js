@@ -5,7 +5,7 @@ import { hero } from './heroes.js';
 import { machine } from './machines.js';
 import { byId } from '../content/map.js';
 
-export function build() {
+export function* build() {
   const group = new THREE.Group();
   const add = (o) => (group.add(o), o);
   const NAME = Object.fromEntries(byId.packaging.stations.map((s) => [s.id, s.name.replace(/（.*/, '')]));
@@ -29,8 +29,8 @@ export function build() {
   sign.position.set(0, 2.3, -6.35); hall.add(sign);
   const lineIds = [['incoming', 'prober'], ['thinning', 'grinder'], ['dicing', 'dicer'], ['attach', 'attacher'], ['bonding', 'bonder'], ['molding', 'molder'], ['final-test', 'tester']];
   const P = {}, BASE = {}, AT = {};
-  lineIds.forEach(([id, kind], i) => {
-    const x = -21 + i * 7;
+  for (const [i, [id, kind]] of lineIds.entries()) {
+    yield; const x = -21 + i * 7;
     const { g, update, at } = machine(kind);
     g.position.set(x, 0.08, -1.2);
     tagAll(g, id); hall.add(g); anims.push([id, update]); AT[id] = at;
@@ -38,15 +38,16 @@ export function build() {
     n.rotation.x = -Math.PI / 2; n.position.set(x, 0.1, 4.6); hall.add(n);
     P[id] = [x - 4, 1.4, -13.7]; BASE[id] = [x - 4, 0.24, -13.7];
     if (i % 2 === 0) hall.add(person(x + 3.3, 0.5, 1, 2.6, 0.08));
-  });
+  }
+  yield;
   // 出货楼（东北角）
   const ship = machine('shipping'); ship.g.position.set(28, 0.16, -13); tagAll(ship.g, 'shipping'); add(ship.g); anims.push(['shipping', ship.update]); AT.shipping = ship.at;
   P.shipping = [28, 1.6, -11]; BASE.shipping = [28, 0.16, -13];
 
   // 南边：先进封装展区，一座展台一种产品线
   const adv = [['fc', '倒装 FC'], ['wlp', '晶圆级 / 扇出'], ['cowos', '2.5D · CoWoS'], ['hbm', '3D 堆叠 · HBM'], ['sip', '系统级 SiP']];
-  adv.forEach(([id, label], i) => {
-    const x = -24 + i * 12, z = 13.5;
+  for (const [i, [id, label]] of adv.entries()) {
+    yield; const x = -24 + i * 12, z = 13.5;
     const st = new THREE.Group(); st.position.set(x, 0.16, z); add(st);
     st.add(box(10.4, 0.12, 12, C.tanPale, 0, 0, 0, { cast: false, r: 0.05 }));
     st.add(box(10.4, 2.6, 0.4, C.white, 0, 0, 5.6, { r: 0.08 }));
@@ -59,7 +60,7 @@ export function build() {
     AT[id] = Object.fromEntries(Object.entries(h.at).map(([k, v]) => [k, [v[0], v[1] + 0.68, v[2]]]));
     for (const o of st.children.slice(4)) tagAll(o, id); // 底板和背墙不算展品，聚焦时退成背景
     P[id] = [x, 2.2, z]; BASE[id] = [x, 0.84, z];
-  });
+  }
   const advSign = textPlane('先进封装展区：一座展台一种产品线', 18, 1.3, { color: '#8a7354', size: 0.55 });
   advSign.rotation.x = -Math.PI / 2; advSign.position.set(0, 0.22, 5.4); add(advSign);
   for (const [x, z] of [[-31, -4], [31, 4], [-31, 4], [20, -4]]) add(tree(x, z, 1.1));

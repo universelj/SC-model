@@ -223,6 +223,7 @@ blockquote b { display: block; font-size: 13px; color: var(--tan-d); }
 .ch text { font-size: 11.5px; text-anchor: middle; } .ch .v { fill: var(--text); } .ch .v.last { fill: var(--ink); font-weight: 700; } .ch .lb { fill: var(--mute); }
 .ch .hit { fill: transparent; } .ch .hit:hover { fill: rgba(176, 150, 115, .1); }
 .ch p { font-size: 12.5px; line-height: 1.6; color: var(--mute); }
+.trs { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 32px; } .trs .ch { max-width: 440px; }
 .more { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 16px; font-size: 14px; }
 /* 公司 */
 .cos li { padding: 9px 0; border-top: 1px solid var(--line); line-height: 1.5; } .cos li:first-child { border-top: 0; }

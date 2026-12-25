@@ -24,8 +24,18 @@ export function findDynamic(root, { update, setActive, stationIds = [] } = {}) {
 const mergeable = (o) => o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !Array.isArray(o.material)
   && !o.material.vertexColors && o.geometry?.attributes?.position && o.visible && !o.userData.noMerge;
 
-// 合并 root 下面的静态网格；会动的子树各自再合并一次。返回合并后可点选的网格
-export function mergeStatic(root, dynamic = new Set(), edge = null) {
+// 方块的十二条棱直接算，别的形状才让 three 去找
+const BOX_EDGES = [0, 1, 1, 3, 3, 2, 2, 0, 4, 5, 5, 7, 7, 6, 6, 4, 0, 4, 1, 5, 2, 6, 3, 7], found = new WeakMap();
+function edgesOf(g) {
+  let l = found.get(g); if (l) return l; const q = g.type === 'BoxGeometry' && g.parameters;
+  if (q) { l = new Float32Array(72); BOX_EDGES.forEach((c, i) => { l[i * 3] = (c & 1 ? 0.5 : -0.5) * q.width; l[i * 3 + 1] = (c & 2 ? 0.5 : -0.5) * q.height; l[i * 3 + 2] = (c & 4 ? 0.5 : -0.5) * q.depth; }); } else { const e = new THREE.EdgesGeometry(g, 35); l = e.attributes.position.array; e.dispose(); }
+  found.set(g, l); return l;
+}
+
+// 合并 root 下面的静态网格；会动的子树各自再合并一次。返回合并后可点选的网格。
+// 做一小块就 yield 一次：城里用的时候分几十小段做完，中间页面照样能滑能点；不在乎卡不卡的（烘焙、测试）用 run() 一口气跑完
+export const run = (it) => { let r; do r = it.next(); while (!r.done); return r.value; };
+export function* mergeStatic(root, dynamic = new Set(), edge = null) {
   root.updateMatrixWorld(true);
   const out = [];
   const groupRoots = [root, ...dynamic];
@@ -39,7 +49,7 @@ export function mergeStatic(root, dynamic = new Set(), edge = null) {
     for (const c of o.children) visit(c, owner);
   };
   visit(root, root);
-  const inv = new THREE.Matrix4(), m = new THREE.Matrix4(), n3 = new THREE.Matrix3(), v = new THREE.Vector3();
+  const inv = new THREE.Matrix4(), m = new THREE.Matrix4(), n3 = new THREE.Matrix3(); yield;
   for (const [owner, job] of jobs) {
     if (!job.meshes.length && !job.edges.length) continue;
     inv.copy(owner.matrixWorld).invert();
@@ -47,12 +57,10 @@ export function mergeStatic(root, dynamic = new Set(), edge = null) {
     if (job.edges.length) {
       const byStation = new Map();
       for (const o of job.edges) {
-        if (o.geometry.type === 'PlaneGeometry' && o.material.transparent) continue; // 墙上的字不描边
-        const key = o.userData.cityStation || ''; if (!byStation.has(key)) byStation.set(key, []); const pts = byStation.get(key);
-        const e = new THREE.EdgesGeometry(o.geometry, 35), p = e.attributes.position;
-        m.multiplyMatrices(inv, o.matrixWorld);
-        for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m); pts.push(v.x, v.y, v.z); }
-        e.dispose();
+        if (o.geometry.type === 'RoundBox' || (o.geometry.type === 'PlaneGeometry' && o.material.transparent)) continue; // 圆角方块没有硬棱；墙上的字不描边
+        const key = o.userData.cityStation || ''; if (!byStation.has(key)) byStation.set(key, []); const pts = byStation.get(key), p = edgesOf(o.geometry), e = m.multiplyMatrices(inv, o.matrixWorld).elements;
+        for (let i = 0; i < p.length; i += 3) { const x = p[i], y = p[i + 1], z = p[i + 2]; pts.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]); }
+        yield;
       }
       for (const [key, pts] of byStation) {
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
@@ -73,16 +81,16 @@ export function mergeStatic(root, dynamic = new Set(), edge = null) {
       const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
       let vo = 0, io = 0;
       for (const o of list) {
-        const g = o.geometry, p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
-        m.multiplyMatrices(inv, o.matrixWorld); n3.getNormalMatrix(m);
-        for (let i = 0; i < p.count; i++) {
-          v.fromBufferAttribute(p, i).applyMatrix4(m); P.set([v.x, v.y, v.z], (vo + i) * 3);
-          if (n) { v.fromBufferAttribute(n, i).applyMatrix3(n3).normalize(); N.set([v.x, v.y, v.z], (vo + i) * 3); }
-          if (uv) { U[(vo + i) * 2] = uv.getX(i); U[(vo + i) * 2 + 1] = uv.getY(i); }
+        const g = o.geometry, p = g.attributes.position.array, n = g.attributes.normal?.array, uv = g.attributes.uv?.array, ix = g.index?.array, nv1 = p.length / 3;
+        const e = m.multiplyMatrices(inv, o.matrixWorld).elements, q = n3.getNormalMatrix(m).elements;
+        for (let i = 0, j = vo * 3; i < p.length; i += 3, j += 3) {
+          const x = p[i], y = p[i + 1], z = p[i + 2]; P[j] = e[0] * x + e[4] * y + e[8] * z + e[12]; P[j + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; P[j + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+          if (n) { const a = n[i], b = n[i + 1], c = n[i + 2], u = q[0] * a + q[3] * b + q[6] * c, w = q[1] * a + q[4] * b + q[7] * c, t = q[2] * a + q[5] * b + q[8] * c, l = Math.sqrt(u * u + w * w + t * t) || 1; N[j] = u / l; N[j + 1] = w / l; N[j + 2] = t / l; }
         }
-        const cnt = g.index ? g.index.count : p.count, flip = m.determinant() < 0;
-        for (let i = 0; i < cnt; i++) { const j = flip ? i - (i % 3) + (2 - (i % 3)) : i; I[io + i] = vo + (g.index ? g.index.getX(j) : j); }
-        vo += p.count; io += cnt;
+        if (uv) U.set(uv, vo * 2);
+        const cnt = ix ? ix.length : nv1, flip = m.determinant() < 0;
+        for (let i = 0; i < cnt; i++) { const j = flip ? i - (i % 3) + (2 - (i % 3)) : i; I[io + i] = vo + (ix ? ix[j] : j); }
+        vo += nv1; io += cnt; yield;
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(P, 3));

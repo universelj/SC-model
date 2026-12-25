@@ -223,6 +223,6 @@ async function start() {
   if (world) { if (!narrow.matches) { const { createMinimap } = await import('./ui/minimap.js'); mini = createMinimap($('#mini'), baked, { state: () => S, go }); mini.render(); } await world.start(); } else { body.classList.add('nogl'); await pack(); if (deep) render(); }
   body.classList.add('ready'); window.__city = { S, world, go, advance, setSheet, get P() { return P; } };
   if (over) openOver(over);
-  idle(async () => { await pack(); if (!world || navigator.connection?.saveData || /2g|3g/.test(navigator.connection?.effectiveType || '')) return; for (const d of ORDER) await world.prefetch(d).catch(() => {}); });
+  idle(async () => { await pack(); if (!world || navigator.connection?.saveData || /2g|3g/.test(navigator.connection?.effectiveType || '')) return; for (const d of ORDER) await world.prefetch(d).catch(() => {}); for (const d of ORDER) await world.prebuild(d); });
 }
 start();

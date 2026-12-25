@@ -24,6 +24,6 @@ export function lowMesh(rec, pal, material) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
   const m = new THREE.Mesh(g, material); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; return m;
 }
-// 精细模型靠环境贴图补亮，简化的不加载那张贴图，直接按同样的量提亮
-export function lift(m, k) { m.userData.lift = { value: k }; m.onBeforeCompile = (s) => { s.uniforms.lift = m.userData.lift; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float lift;\nvoid main() {').replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * lift;\n#include <opaque_fragment>'); }; return m; }
+// 精细模型靠环境贴图补亮，简化的不加载那张贴图，直接按同样的量提亮。侧着看细长的面，朝向会算不出来（NaN），补一个，免得出黑点
+export function lift(m, k) { m.userData.lift = { value: k }; m.onBeforeCompile = (s) => { s.uniforms.lift = m.userData.lift; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float lift;\nvoid main() {').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif (any(isnan(normal))) normal = vec3(0., 0., 1.);').replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * lift;\n#include <opaque_fragment>'); }; return m; }
 export const lowMaterial = () => lift(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, shadowSide: THREE.DoubleSide }), 0.5);

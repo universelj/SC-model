@@ -60,7 +60,7 @@ function tear({ did, i }) {
 /* ---------- 数字 ---------- */
 function nums({ did, i }) {
   const s = byId[did].stations[i], f = PAGES[did][s.id].figs || NONE, tr = trendsOf(`${did}/${s.id}`), keys = [...new Set([...f.flatMap((x) => x.src || []), ...tr.flatMap((x) => x.src)])];
-  return `${f.length ? `<ul class="figs">${f.map(figure).join('')}</ul>` : ''}${KPI[`${did}/${s.id}`] ? `<h3>比好坏看什么</h3><p>${linker(did)(KPI[`${did}/${s.id}`])}</p>` : ''}${tr.length ? `<h3>五年走势</h3>${tr.map((t) => trendChart(t)).join('')}` : ''}${keys.length ? `<details class="srcs"><summary>出处（${keys.length} 处，点开能看原文）</summary><ul>${refText(keys).map((x) => `<li>${x}</li>`).join('')}</ul></details>` : ''}<p class="more">${i ? `<button type="button" class="link" data-go="${did}/${byId[did].stations[0].id}" data-tab="num">看${esc(byId[did].name)}的整体数字</button>` : ''}<button type="button" class="link" data-hash="topic/trends">看全部 ${TRENDS.length} 条五年走势</button></p>`;
+  return `${f.length ? `<ul class="figs">${f.map(figure).join('')}</ul>` : ''}${KPI[`${did}/${s.id}`] ? `<h3>比好坏看什么</h3><p>${linker(did)(KPI[`${did}/${s.id}`])}</p>` : ''}${tr.length ? `<h3>五年走势</h3><div class="trs">${tr.map((t) => trendChart(t)).join('')}</div>` : ''}${keys.length ? `<details class="srcs"><summary>出处（${keys.length} 处，点开能看原文）</summary><ul>${refText(keys).map((x) => `<li>${x}</li>`).join('')}</ul></details>` : ''}<p class="more">${i ? `<button type="button" class="link" data-go="${did}/${byId[did].stations[0].id}" data-tab="num">看${esc(byId[did].name)}的整体数字</button>` : ''}<button type="button" class="link" data-hash="topic/trends">看全部 ${TRENDS.length} 条五年走势</button></p>`;
 }
 /* ---------- 公司 ---------- */
 function cos({ did, i }) {

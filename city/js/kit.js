@@ -1,6 +1,5 @@
 // 半导体城 · 公共小工具：材质、方块、圆柱、树、绿篱、围墙、文字贴图
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 export const C = {
   bg: 0xf4f2ee, ground: 0xe9e5dd, plot: 0xf3f0ea, road: 0xd9d4ca, walk: 0xeeeae3, line: 0xb09673,
@@ -16,8 +15,22 @@ export function mat(color, o = {}) {
   const key = color + JSON.stringify(o);
   return cache[key] || (cache[key] = new THREE.MeshStandardMaterial({ color, roughness: 0.78, metalness: 0.02, ...o }));
 }
+// 圆角方块。同样大小的只算一次、共用一份；和 three 自带的 RoundedBoxGeometry 样子一样，顶点只有它的四分之一
+const units = {}, rounds = new Map();
+export function roundBox(w, h, d, r, seg = 2) {
+  r = Math.min(r, w / 2, h / 2, d / 2); const key = [w, h, d, r, seg].join(), had = rounds.get(key); if (had) return had;
+  const n = seg * 2 + 1, unit = (units[n] ||= new THREE.BoxGeometry(1, 1, 1, n, n, n)), s = 0.5 / n, from = unit.attributes.position.array, face = unit.attributes.normal.array, bx = w / 2 - r, by = h / 2 - r, bz = d / 2 - r;
+  const P = new Float32Array(from.length), N = new Float32Array(from.length), U = new Float32Array((from.length / 3) * 2);
+  for (let i = 0, j = 0; i < from.length; i += 3, j += 2) {
+    const sx = Math.sign(from[i]), sy = Math.sign(from[i + 1]), sz = Math.sign(from[i + 2]); let x = from[i] - sx * s, y = from[i + 1] - sy * s, z = from[i + 2] - sz * s; const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
+    N[i] = x; N[i + 1] = y; N[i + 2] = z; const px = (P[i] = bx * sx + x * r), py = (P[i + 1] = by * sy + y * r), pz = (P[i + 2] = bz * sz + z * r);
+    if (face[i]) { U[j] = 0.5 - (face[i] * pz) / d; U[j + 1] = 0.5 + py / h; } else if (face[i + 1]) { U[j] = 0.5 + px / w; U[j + 1] = 0.5 - (face[i + 1] * pz) / d; } else { U[j] = 0.5 + (face[i + 2] * px) / w; U[j + 1] = 0.5 + py / h; }
+  }
+  const g = new THREE.BufferGeometry(); g.type = 'RoundBox'; g.setIndex(unit.index); for (const [k, a, m] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2]]) g.setAttribute(k, new THREE.BufferAttribute(a, m));
+  rounds.set(key, g); return g;
+}
 export function box(w, h, d, color, x = 0, y = 0, z = 0, o = {}) {
-  const g = o.r ? new RoundedBoxGeometry(w, h, d, 2, Math.min(o.r, w / 2, h / 2, d / 2)) : new THREE.BoxGeometry(w, h, d);
+  const g = o.r ? roundBox(w, h, d, o.r) : new THREE.BoxGeometry(w, h, d);
   const m = new THREE.Mesh(g, o.material || mat(color, o.m));
   m.position.set(x, y + h / 2, z);
   m.castShadow = o.cast !== false; m.receiveShadow = true;
