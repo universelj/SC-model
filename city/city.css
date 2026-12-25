@@ -235,12 +235,12 @@ blockquote b { display: block; font-size: 13px; color: var(--tan-d); }
 .inv h3 { margin-top: 0 !important; } .inv p { font-size: 15px; } .inv .ref { background: #ece2d1; }
 .rel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 20px; font-size: 13.5px; color: var(--mute); }
 /* 做之前 → 做之后 */
-.xsec { display: flex; align-items: center; gap: 6px; margin: 18px 0 6px; }
+.xsec { display: flex; gap: 6px; margin: 18px 0 6px; }
 .xsec figure { flex: 1; padding-top: 5px; border: 1px solid var(--line); border-radius: 11px; background: #fbf9f5; text-align: center; line-height: 1.45; overflow: hidden; }
-.xsec .now { border: 2px solid var(--tan); }
+.xsec .now { padding-top: 4px; border: 2px solid var(--tan); }
 .xsec svg { display: block; width: 100%; height: auto; font-family: var(--font); }
 .xsec figcaption { font-size: 12px; color: var(--mute); } .xsec span { display: block; padding: 2px 6px 8px; font-size: 13.5px; color: var(--text); } .xsec .now span { font-weight: 700; color: var(--ink); }
-.xsec em { font-size: 18px; color: var(--tan-d); } .xsec.one figure { flex: 0 1 200px; margin: 0 auto; }
+.xsec em { align-self: center; font-size: 18px; color: var(--tan-d); } .xsec.one figure { flex: 0 1 200px; margin: 0 auto; }
 .xleg { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-bottom: 14px; font-size: 12.5px; color: var(--mute); } .xleg i { display: inline-flex; align-items: center; gap: 5px; } .xleg b { width: 11px; height: 11px; border-radius: 3px; }
 
 /* ---------- 底部站点条、小地图、看模型的按钮 ---------- */
