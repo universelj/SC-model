@@ -4,7 +4,7 @@ import { TOPICS, CHAIN, CYCLE, CONTROL, CONTROL_READ, FABS, MARGIN, LOCAL_READ }
 import { TRENDS } from '../content/trends.js';
 import { CO, CHECKED } from '../content/companies.js';
 import { PAGES } from './panel.js';
-import { trendChart, bars } from './chart.js';
+import { trendChart } from './chart.js';
 import { esc, refs, ICON, FOOT } from './text.js';
 
 export { TOPICS };
@@ -36,5 +36,5 @@ const trends = () => SETS.map(([n, ids]) => `<h3>${n}</h3><div class="charts">${
 const VIEW = { chain, cycle, control, fabs, margin, local, trends };
 export function topicHTML(id) {
   const t = TOPICS.find((x) => x.id === id); if (!t) return '<p class="note">没有这个专题。</p>';
-  return `<button type="button" class="link up" data-view="find/topic">${ICON.back}全部专题</button><h3 class="big">${esc(t.name)}</h3><p class="lead">${esc(t.one)}</p>${VIEW[id]()}<p class="note">数字核对于 ${CHECKED}，每个都能点开出处。</p>${FOOT}`;
+  return `<button type="button" class="link up" data-view="find/topic">${ICON.back}全部专题</button><h3 class="big" tabindex="-1">${esc(t.name)}</h3><p class="lead">${esc(t.one)}</p>${VIEW[id]()}<p class="note">数字核对于 ${CHECKED}，每个都能点开出处。</p>${FOOT}`;
 }

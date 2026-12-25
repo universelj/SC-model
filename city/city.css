@@ -19,7 +19,7 @@ a { color: var(--tan-d); }
 .ic { width: 1.15em; height: 1.15em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.2em; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 :focus-visible { outline: 2.5px solid var(--red); outline-offset: 2px; border-radius: 4px; }
-:is(h2, .p-list, .r-st):focus-visible { outline: 0; }
+:is(h2, h3, .p-list, .r-st):focus-visible { outline: 0; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 0 16px; border: 1px solid var(--tan-l); border-radius: 11px; background: #fff; color: var(--ink); font-size: 15px; white-space: nowrap; }
 .btn:hover { background: var(--card); }
 .btn.main { background: var(--tan-b); border-color: var(--tan-b); color: #fff; font-weight: 700; }
@@ -208,11 +208,11 @@ blockquote b { display: block; font-size: 13px; color: var(--tan-d); }
 .meter { display: block; height: 6px; margin: 6px 0 2px; border-radius: 3px; background: #efe8dc; overflow: hidden; }
 .meter i { display: block; height: 100%; border-radius: 3px; background: var(--tan); }
 .bars { margin-top: 6px; }
-.bars li { display: grid; grid-template-columns: minmax(0, 6.6em) 1fr auto; align-items: center; gap: 0 10px; padding: 4px 0; font-size: 14px; line-height: 1.45; }
+.bars li { display: grid; grid-template-columns: minmax(0, 6.6em) 1fr 3.6em; align-items: center; gap: 0 10px; padding: 4px 0; font-size: 14px; line-height: 1.45; }
 .bars li > i { height: 12px; background: #f4eee4; border-radius: 0 4px 4px 0; overflow: hidden; }
 .bars li > i b { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--tan); }
-.bars li > i b.seg { border-radius: 4px; }
-.bars em { min-width: 3.4em; text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+.bars li > i b.seg { border-radius: 4px; } .bars.amt li { grid-template-columns: minmax(0, 6.6em) 1fr 7em; } .bars.amt li > i { background: none; }
+.bars em { text-align: right; white-space: nowrap; color: var(--ink); font-variant-numeric: tabular-nums; }
 .bars p { grid-column: 2 / -1; font-size: 13px; line-height: 1.6; color: var(--mute); }
 .ch { margin: 14px 0 18px; }
 .ch figcaption { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--mute); }

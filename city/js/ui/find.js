@@ -42,7 +42,7 @@ function companiesHTML() {
 }
 function companyHTML(id) {
   const c = CO[id]; if (!c) return '<p class="note">没有这家公司。</p>'; const m = index().get(id) || new Map();
-  return `<button type="button" class="link up" data-view="find/co">${ICON.back}全部公司</button><h3 class="big">${esc(c.name)}</h3><p class="c-v">${venues(id)}</p><dl>${c.aka.length ? `<dt>也叫</dt><dd>${esc(c.aka.join('、'))}</dd>` : ''}${c.land ? `<dt>国家/地区</dt><dd>${esc(c.land)}</dd>` : ''}${c.note ? `<dt>说明</dt><dd>${esc(c.note)}</dd>` : ''}<dt>核对日期</dt><dd>${CHECKED}</dd></dl><h4>出现在 ${m.size} 站</h4><ul class="hits">${[...m].map(([k, l]) => { const [d, s] = k.split('/'), st = byId[d].stations.find((x) => x.id === s); return `<li><button type="button" data-go="${k}" data-tab="co"><b>${esc(st.name)}</b><span>${esc(l.slice(0, 4).join('；'))}${l.length > 4 ? '……' : ''}</span></button></li>`; }).join('')}</ul>${FOOT}`;
+  return `<button type="button" class="link up" data-view="find/co">${ICON.back}全部公司</button><h3 class="big" tabindex="-1">${esc(c.name)}</h3><p class="c-v">${venues(id)}</p><dl>${c.aka.length ? `<dt>也叫</dt><dd>${esc(c.aka.join('、'))}</dd>` : ''}${c.land ? `<dt>国家/地区</dt><dd>${esc(c.land)}</dd>` : ''}${c.note ? `<dt>说明</dt><dd>${esc(c.note)}</dd>` : ''}<dt>核对日期</dt><dd>${CHECKED}</dd></dl><h4>出现在 ${m.size} 站</h4><ul class="hits">${[...m].map(([k, l]) => { const [d, s] = k.split('/'), st = byId[d].stations.find((x) => x.id === s); return `<li><button type="button" data-go="${k}" data-tab="co"><b>${esc(st.name)}</b><span>${esc(l.slice(0, 4).join('；'))}${l.length > 4 ? '……' : ''}</span></button></li>`; }).join('')}</ul>${FOOT}`;
 }
 export const akaOf = (g) => (g.aka || []).filter((a) => !g.term.includes(a)).join('、');
 const termItem = (g) => `<li id="t-${GLOSSARY.indexOf(g)}"><b>${esc(g.term)}</b>${akaOf(g) ? `<i>${esc(akaOf(g))}</i>` : ''}<p>${esc(g.plain)}</p></li>`;
@@ -70,20 +70,22 @@ function search(q) {
 /* ---------- 打开、翻页 ---------- */
 let view = 'find';
 function paint(v) {
-  view = v; const [a, b] = v.split('/'), on = a === 'topic' ? 'topic' : a === 'co' ? 'co' : b || 'st'; input.value = ''; box.dataset.on = on;
+  view = v; const [a, b] = v.split('/'), on = a === 'topic' ? 'topic' : a === 'co' ? 'co' : ['co', 'term', 'topic'].includes(b) ? b : 'st'; input.value = ''; box.dataset.on = on;
   for (const t of tabs.children) { const sel = t.dataset.view === (on === 'st' ? 'find' : `find/${on}`); t.setAttribute('aria-selected', sel); t.tabIndex = sel ? 0 : -1; }
   body.innerHTML = a === 'topic' ? topicHTML(b) : a === 'co' ? companyHTML(b) : on === 'co' ? companiesHTML() : on === 'term' ? termsHTML() : on === 'topic' ? topicsHTML() : stationsHTML(); body.scrollTop = 0;
 }
+const start = () => body.querySelector('h3.big') || tabs.querySelector('[aria-selected="true"]'); // 打开一家公司、一个专题：焦点放在标题上，读屏先念标题
+const turn = (v) => { paint(v); if (!box.contains(document.activeElement)) start().focus({ preventScroll: true }); };
 export const isFind = (h) => /^(find|topic|co)(\/|$)/.test(h);
 export function openFind(v = 'find', { type } = {}) {
-  if (!box.hidden) { turnTo(v); paint(v); return; }
-  paint(v); openDialog(box, { hash: v, onHash: (h) => { if (isFind(h)) paint(h); }, first: type ? input : tabs.querySelector('[aria-selected="true"]') });
+  if (!box.hidden) { turnTo(v); turn(v); return; }
+  paint(v); openDialog(box, { hash: v, onHash: (h) => { if (isFind(h)) turn(h); }, first: type ? input : start() });
 }
 input.addEventListener('input', () => { if (input.value.trim()) { body.innerHTML = search(input.value); body.scrollTop = 0; box.dataset.on = 'q'; } else paint(view); });
 input.addEventListener('keydown', (e) => { if (e.key === 'Enter') body.querySelector('.hits button')?.click(); if (e.key === 'ArrowDown') { e.preventDefault(); body.querySelector('button')?.focus(); } });
 box.addEventListener('click', (e) => {
   if (e.target === box || e.target.closest('.x')) return closeDialog();
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (d.view) { turnTo(d.view); paint(d.view); } else if (d.pick) { pick = d.pick; paint(view); body.querySelector(`[data-pick="${pick}"]`).focus(); } else if (d.reset && confirm('清空“看过哪些站”和小测验的记录？')) { store.reset(); paint(view); }
+  if (d.view) { turnTo(d.view); turn(d.view); } else if (d.pick) { pick = d.pick; paint(view); body.querySelector(`[data-pick="${pick}"]`).focus(); } else if (d.reset === '1') { d.reset = '2'; b.textContent = '再点一次，清空看过的站和答题记录'; } else if (d.reset) { store.reset(); paint(view); tabs.children[0].focus(); }
 });
 tabs.addEventListener('keydown', (e) => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.stopPropagation(); const l = [...tabs.children], n = (l.indexOf(document.activeElement) + (e.key === 'ArrowRight' ? 1 : l.length - 1)) % l.length; l[n].click(); l[n].focus(); });

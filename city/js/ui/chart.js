@@ -21,13 +21,13 @@ export function trendChart(t) {
   });
   return `<figure class="ch"><figcaption><b>${esc(t.name)}</b><span>${esc(t.unit)}</span></figcaption><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(say)}">${s}</svg><p>${t.note ? esc(t.note) + '。' : ''}${refs(t.src)}</p></figure>`;
 }
-/* 排名条：[名字, 数值, 前缀?, 说明?] */
-export const bars = (rows, unit = '%', max = 100) => `<ul class="bars">${rows.map(([n, v, pre, x]) => `<li><span>${esc(n)}</span><i><b style="width:${Math.max(0.6, (v / max) * 100).toFixed(1)}%"></b></i><em>${pre || ''}${num(v)}${unit}</em>${x ? `<p>${esc(x)}</p>` : ''}</li>`).join('')}</ul>`;
+/* 排名条：[名字, 数值, 前缀?, 说明?]。百分数按满格 = 100% 画，浅色底槽就是那 100%；金额这类没有“满格”，只比长短，不画底槽 */
+const bars = (rows, unit = '%', max = unit === '%' ? 100 : Math.max(...rows.map((x) => x[1]))) => `<ul class="bars${unit === '%' ? '' : ' amt'}">${rows.map(([n, v, pre, x]) => `<li><span>${esc(n)}</span><i><b style="width:${Math.max(0.6, (v / max) * 100).toFixed(1)}%"></b></i><em>${pre || ''}${num(v)}${unit}</em>${x ? `<p>${esc(x)}</p>` : ''}</li>`).join('')}</ul>`;
 /* 一个关键数字 */
 const ONE = /^(?:约|超过|超|近|不到)?\s?(\d+(?:\.\d+)?)\s?%(?:\s?[–—~-]\s?(\d+(?:\.\d+)?)\s?%)?$/, LIST = /^(?:[^\d、，/]+\s?\d+(?:\.\d+)?%(?:、|$)){3,}$/;
 export function figure(f) {
   const foot = `<p>${esc([f.year && `${f.year}${/^\d{4}$/.test(f.year) ? ' 年' : ''}`, f.note].filter(Boolean).join('，'))}${refs(f.src)}</p>`, row = f.bars || (LIST.test(f.value) && f.value.split('、').map((x) => { const m = /^(.*?)\s?([\d.]+)%$/.exec(x); return [m[1], +m[2]]; }));
-  if (row) return `<li class="wide"><span>${esc(f.label)}</span>${bars(row, f.unit || '%', f.unit === '%' && Math.max(...row.map((x) => x[1])) > 60 ? 100 : Math.max(...row.map((x) => x[1])) * 1.05)}${foot}</li>`;
+  if (row) return `<li class="wide"><span>${esc(f.label)}</span>${bars(row, f.unit)}${foot}</li>`;
   const m = ONE.exec(f.value), lo = m && Math.min(100, +m[1]), hi = m?.[2] && Math.min(100, +m[2]); // “10%–35%”画成一段区间
   return `<li><span>${esc(f.label)}</span><b${f.value.length > 11 ? ' class="long"' : ''}>${esc(f.value)}</b>${m ? `<i class="meter"><i style="${hi ? `margin-left:${lo}%;width:${Math.max(2, hi - lo)}%` : `width:${lo}%`}"></i></i>` : ''}${foot}</li>`;
 }
