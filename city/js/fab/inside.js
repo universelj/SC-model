@@ -68,7 +68,7 @@ function tool(kind) {
     g.add(body(1.65, 0.5, 1.15, 0, -0.05, 4)); band(1.65, 1.15, 0.38, 0, -0.05); for (const x of [-0.52, 0, 0.52]) g.add(cyl(0.24, 0.24, 0.05, 0xd9d2c4, x, 0.55, -0.12, { seg: 24, cast: false }), cyl(0.11, 0.11, 0.09, C.metal, x + 0.07, 0.6, -0.08, { seg: 16, m: shiny }), cyl(0.035, 0.035, 0.3, C.steel, x + 0.07, 0.69, -0.08, { seg: 8 }), cyl(0.045, 0.045, 0.03, C.gold, x - 0.13, 0.6, -0.2, { seg: 12, cast: false }));
     g.add(box(1.6, 0.13, 0.26, C.white, 0, 0.97, -0.1, { r: 0.03 }), box(0.1, 0.5, 0.2, C.white, -0.76, 0.52, -0.1), box(0.1, 0.5, 0.2, C.white, 0.76, 0.52, -0.1), ...beacon(0.7, 1.1, -0.1)); front(g, 1.65, 0.525, 2);
   } else if (kind === 'euv') { // EUV 光刻机：侧面剖开，看得见光源、来回反射的光和下面的晶圆
-    g.add(box(2.1, 0.5, 1.5, C.white, 0, 0.05, 0, { r: 0.04 }), box(2.1, 1.35, 0.5, C.white, 0, 0.55, -0.5, { r: 0.04 }), box(2.1, 0.12, 1.5, C.white, 0, 1.9, 0, { r: 0.04 }), box(2.12, 0.07, 1.52, 0xe0b85c, 0, 1.78, 0, n), box(0.12, 1.3, 1.4, SHELL, 1.0, 0.55, 0), box(1.7, 1.2, 0.02, BLACK, 0.05, 0.6, -0.24, n));
+    g.add(box(2.1, 0.5, 1.5, C.white, 0, 0.05, 0, { r: 0.04 }), box(2.1, 1.35, 0.5, C.white, 0, 0.55, -0.5, { r: 0.04 }), box(2.1, 0.12, 1.5, C.white, 0, 1.9, 0, { r: 0.04 }), box(2.12, 0.07, 1.52, 0xe0b85c, 0, 1.78, 0, n), box(0.12, 1.26, 1.4, SHELL, 0.98, 0.55, 0), box(1.7, 1.2, 0.02, BLACK, 0.05, 0.6, -0.24, n));
     g.add(ball(0.3, C.steel, -0.75, 0.95, 0.1, shiny), ball(0.12, 0xff7a4d, -0.62, 1.02, 0.36, { emissive: 0xff5a2a, emissiveIntensity: 1 }));
     const M = [[-0.6, 1.0], [-0.1, 1.62], [0.15, 0.85], [0.45, 1.66], [0.7, 0.98], [0.5, 0.66]];
     for (let i = 1; i < M.length; i++) g.add(beam([M[i - 1][0], M[i - 1][1], 0.3], [M[i][0], M[i][1], 0.3], 0.025, 0xb58be0));
@@ -99,7 +99,7 @@ function tool(kind) {
     g.add(box(1.3, 0.12, 0.9, SHELL, 0, 1.45, -0.1, { r: 0.03 }), box(0.12, 0.85, 0.2, SHELL, -0.6, 0.65, -0.45), box(0.12, 0.85, 0.2, SHELL, 0.6, 0.65, -0.45));
   } else if (kind === 'epi') { // 碳化硅外延炉：石英管外绕铜线圈，中间烧得发亮
     g.add(body(1.7, 0.6, 1.0, 0, 0, 2)); front(g, 1.7, 0.5, 2); const lie = (r, l, c, x, o) => { const m = cyl(r, r, l, c, 0, 0, 0, o); m.rotation.z = Math.PI / 2; m.position.set(x, 1.08, 0); g.add(m); return m; };
-    lie(0.17, 0.9, 0xffa04a, 0.45, { seg: 18, m: { emissive: 0xff7a1a, emissiveIntensity: 0.9 } }); lie(0.3, 1.5, 0xdfeaf0, 0.75, { seg: 24, cast: false, m: { transparent: true, opacity: 0.3, depthWrite: false } });
+    lie(0.17, 0.88, 0xffa04a, 0.46, { seg: 18, m: { emissive: 0xff7a1a, emissiveIntensity: 0.9 } }); lie(0.3, 1.5, 0xdfeaf0, 0.75, { seg: 24, cast: false, m: { transparent: true, opacity: 0.3, depthWrite: false } });
     for (let i = 0; i < 7; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.035, 8, 26), mat(C.copper, shiny)); t.rotation.y = Math.PI / 2; t.position.set(-0.48 + i * 0.16, 1.08, 0); g.add(t); }
     for (const x of [-0.78, 0.72]) g.add(box(0.12, 0.85, 0.7, C.steel, x, 0.65, 0, { r: 0.03, m: shiny }));
   } else if (kind === 'hot') { // 高温退火炉：圆筒开口，里面通红
@@ -175,13 +175,13 @@ export const lineColor = (id) => LINES[id].color;
 export function fabInside(id, { w, d }) {
   const g = new THREE.Group(), L = LINES[id], N = L.steps.length, at = {};
   const hex = '#' + new THREE.Color(L.color).getHexString(), pale = new THREE.Color(L.color).lerp(new THREE.Color(0xffffff), 0.72).getHex();
-  g.add(box(w, 0.1, d, C.wallDark, 0, 0, 0, n));
+  g.add(box(w - 0.04, 0.1, d - 0.04, C.wallDark, 0, 0, 0, n)); // 比墙缩进 2 厘米：两张面贴在同一平面，镜头一动就闪
   // 辅助层：真空泵、管道、立柱
   for (let x = -w / 2 + 1; x < w / 2 - 0.4; x += 1.5) g.add(box(0.7, 0.55, 0.6, C.steel, x, 0.1, d / 2 - 1.1, { r: 0.04 }), cyl(0.07, 0.07, 0.65, C.metal, x, 0.62, d / 2 - 1.1, { seg: 8, cast: false }));
   for (const [y, c] of [[0.85, C.copper], [1.02, C.metal]]) { const p = cyl(0.07, 0.07, w - 0.6, c, 0, 0, 0, { seg: 8, cast: false }); p.rotation.z = Math.PI / 2; p.position.set(0, y, d / 2 - 0.55); g.add(p); }
   for (let x = -w / 2 + 0.2; x <= w / 2; x += (w - 0.4) / Math.round(w / 4)) g.add(box(0.2, FLOOR - 0.1, 0.2, C.white, x, 0.05, d / 2 - 0.15));
   // 地面、后墙（写着这座厂做什么）、矮侧墙
-  g.add(box(w, 0.12, d, C.walk, 0, FLOOR - 0.12, 0, n), box(w, 5, 0.2, C.wall, 0, 0, -d / 2 + 0.1, n), box(w + 0.02, 0.35, 0.24, L.color, 0, 4.75, -d / 2 + 0.1, n));
+  g.add(box(w - 0.04, 0.12, d - 0.04, C.walk, 0, FLOOR - 0.12, 0, n), box(w, 5, 0.2, C.wall, 0, 0, -d / 2 + 0.1, n), box(w + 0.02, 0.35, 0.24, L.color, 0, 4.75, -d / 2 + 0.1, n));
   for (const s of [-1, 1]) g.add(box(0.2, FLOOR + 0.5, d, C.wall, s * (w / 2 - 0.1), 0, 0, n));
   const [t1, t2] = L.title.split('：'), tw = w * 0.42;
   for (const [t, y, h, o] of [[t1, 3.85, 0.95, { color: hex, size: 0.8 }], [t2, 2.95, 0.7, { color: '#5b564e', size: 0.72 }]]) { const m = textPlane(t, tw, h, o); m.position.set(-w * 0.25, y, -d / 2 + 0.22); g.add(m); }
@@ -190,7 +190,7 @@ export function fabInside(id, { w, d }) {
   g.add(box(w - 0.5, 0.02, s * 2.5, pale, 0, FLOOR, rz, n), box(X(N - 1) - X(0), 0.03, 0.16, L.color, 0, FLOOR, pz, n));
   L.steps.forEach(([kind, name, after], i) => {
     const x = X(i);
-    if (kind === 'litho' || kind === 'euv') g.add(box(cw - 0.08, 0.03, s * 2.5, 0xf0d48e, x, FLOOR, rz, n)); // 光刻区打黄光
+    if (kind === 'litho' || kind === 'euv') g.add(box(cw - 0.08, 0.03, s * 2.5 + 0.02, 0xf0d48e, x, FLOOR, rz, n)); // 光刻区打黄光
     const t = tool(kind); t.scale.setScalar(kind === 'furnace' ? s * 1.2 : s); t.position.set(x, FLOOR + 0.03, rz); g.add(t);
     const q = Math.min(1, cw * 0.36), p = new THREE.Group(); p.scale.setScalar(q); p.position.set(x, FLOOR + 0.4, pz); p.add(...after()); g.add(p);
     g.add(box(1.5 * q, 0.4, 1.2 * q, C.white, x, FLOOR, pz, { r: 0.04 }));
@@ -264,7 +264,7 @@ export function device(kind) {
   } else {
     // 碳化硅垂直功率管：电流从上往下穿过整片芯片
     g.add(box(6.4, 0.35, 4.2, METAL, 0, 0, 0)); g.add(box(6.4, 0.7, 4.2, 0x8c98a6, 0, 0.35, 0)); g.add(box(6.4, 1.5, 4.2, 0xbcc6cf, 0, 1.05, 0));
-    for (const x of [-2.1, 2.1]) g.add(box(1.7, 0.45, 4.2, SD, x, 2.12, 0, { cast: false }));
+    for (const x of [-2.1, 2.1]) g.add(box(1.7, 0.45, 4.22, SD, x, 2.12, 0, { cast: false }));
     g.add(box(1.9, 0.12, 4, OX, 0, 2.55, 0)); g.add(box(1.7, 0.55, 3.9, GATE, 0, 2.67, 0));
     for (const x of [-2.4, 2.4]) g.add(box(1.4, 0.5, 4.1, METAL, x, 2.57, 0));
     for (const x of [-1.05, 1.05]) { g.add(cyl(0.07, 0.07, 1.7, C.red, x, 0.85, 2.18, { seg: 8, cast: false })); g.add(cyl(0.22, 0.001, 0.4, C.red, x, 0.45, 2.18, { seg: 12, cast: false })); }

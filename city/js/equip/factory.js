@@ -1003,7 +1003,7 @@ function buildCMP() {
   g.add(rbox(3.0, TY, 2.5, M.body, -1.05, TY / 2, -1.0, 0.05));
   g.add(box(3.02, 0.05, 2.52, M.tan, -1.05, TY - 0.02, -1.0));
   for (let i = 0; i < 3; i++) g.add(doorPanel(0.8, 0.6, -2.0 + i * 0.95, 0.45, 0.26));
-  g.add(rbox(3.0, 1.55, 0.1, M.body, -1.05, TY + 0.78, -2.2, 0.03)); // 后壁
+  g.add(rbox(2.98, 1.55, 0.1, M.body, -1.05, TY + 0.78, -2.2, 0.03)); // 后壁
   g.add(box(0.02, 1.4, 2.3, M.glass, -2.54, TY + 0.72, -1.0));
   g.add(box(2.8, 1.4, 0.02, M.glass, -1.05, TY + 0.72, 0.24));
   for (const [x, z] of [[-2.52, 0.22], [0.42, 0.22], [-2.52, -2.2], [0.42, -2.2]]) g.add(box(0.06, 1.55, 0.06, M.steel, x, TY + 0.78, z));
@@ -1129,7 +1129,7 @@ function buildCMP() {
   dryer.add(box(0.28, 0.012, 0.03, M.dark, 0, 0.008, 0));
   dryer.position.set(CX + 0.6, 0.88, -0.6);
   cleaner.add(dryer);
-  const np2 = nameplate('清洗 · 甩干', 0.42, 0.1); np2.position.set(CX - 0.45, 2.0, 0.0); cleaner.add(np2);
+  const np2 = nameplate('清洗 · 甩干', 0.42, 0.1); np2.position.set(CX - 0.45, 2.0, 0.01); cleaner.add(np2);
   g.add(cleaner);
 
   // 6 装载口
@@ -1181,7 +1181,7 @@ export function* buildFactory(scene) {
   // 入口：晶圆盒停靠台
   const dock = new THREE.Group();
   dock.add(rbox(1.3, 0.95, 1.0, M.body, 0, 0.48, 0, 0.05));
-  dock.add(box(1.32, 0.05, 1.02, M.tan, 0, 0.93, 0));
+  dock.add(box(1.32, 0.05, 1.02, M.tan, 0, 0.92, 0));
   const df = makeFoup(); df.position.set(0, 0.96, 0); dock.add(df);
   const sc = screen(0.4, 0.26); sc.position.set(0.45, 1.25, 0.3); sc.rotation.x = -0.3; dock.add(sc);
   // 晶圆盒货架（自动仓库）和天车放货口
@@ -1193,7 +1193,7 @@ export function* buildFactory(scene) {
     if ((r + k) % 3 !== 1) { const f = makeFoup(); f.position.set(-1.1 + k * 0.73, 0.57 + r * 0.72, 0); stock.add(f); }
   }
   stock.add(box(3.22, 0.08, 1.22, M.tan, 0, 2.5, 0));
-  const pl = nameplate('晶圆盒仓库', 0.6, 0.14); pl.position.set(-0.9, 2.3, 0.62); stock.add(pl);
+  const pl = nameplate('晶圆盒仓库', 0.6, 0.14); pl.position.set(-0.9, 2.3, 0.63); stock.add(pl);
   stock.position.set(BAYS.entry.cx, 0, -4.2);
   scene.add(stock);
   dock.add(box(0.05, RAIL.y - 1.4, 0.05, M.steel, -0.45, (RAIL.y + 1.4) / 2, 0.3)); // 天车放货的吊带示意

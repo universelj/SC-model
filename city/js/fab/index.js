@@ -83,7 +83,7 @@ export function* build() {
   const mature = B({ w: 22, d: 14, h: 5.2, wafer: 12, label: '成熟逻辑 12英寸' }, 17, -12.5, 'mature'); yield;
   const dram = B({ w: 13, d: 12, h: 5.6, wafer: 12, label: 'DRAM' }, -25.1, 13, 'dram'); yield;
   const nand = B({ w: 13, d: 12, h: 6.2, wafer: 12, label: '3D NAND' }, -11.1, 13, 'nand'); yield;
-  const special = B({ w: 13, d: 12, h: 4.2, wafer: 8, label: '特色工艺 8英寸' }, 10.5, 13, 'special'); yield;
+  const special = B({ w: 13, d: 12, h: 4.2, wafer: 8, label: '特色工艺 8英寸' }, 10.8, 13, 'special'); yield;
   const compound = B({ w: 9, d: 10, h: 3.6, wafer: 6, label: 'SiC/GaN' }, 25, 13.5, 'compound'); yield;
 
   // 屋顶上的小记号（跟着屋顶一起升起）：EUV 光刻机、DRAM 一格格、NAND 一摞层
@@ -105,7 +105,7 @@ export function* build() {
   const stations = [
     { id: 'overview', focus: [0, 0, 1], dist: 60, dir: [0, 0.95, 0.8] },
     { id: 'adv', focus: [-16.5, 4.2, -12.5], dist: 27 }, { id: 'mature', focus: [17, 4.2, -12.5], dist: 26 },
-    { id: 'dram', focus: [-25.1, 4, 13], dist: 20 }, { id: 'nand', focus: [-11.1, 4, 13], dist: 20 }, { id: 'special', focus: [10.5, 4, 13], dist: 20 }, { id: 'compound', focus: [25, 3.8, 13.5], dist: 18 },
+    { id: 'dram', focus: [-25.1, 4, 13], dist: 20 }, { id: 'nand', focus: [-11.1, 4, 13], dist: 20 }, { id: 'special', focus: [10.8, 4, 13], dist: 20 }, { id: 'compound', focus: [25, 3.8, 13.5], dist: 18 },
     { id: 'utility', focus: util.fit.mid, dist: 26, dir: [0, 0.42, -1], fit: util.fit, at: util.at },
     { id: 'yield', focus: [0, 2, 0], dist: 16, dir: [0, 0.8, 1], at: { good: [0.4, 2.25, 0.36], bad: [1.9, 1.85, 0.94] } },
   ];

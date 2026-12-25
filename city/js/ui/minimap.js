@@ -1,7 +1,7 @@
 // 小地图（电脑上才有）：俯视的主路、小区、楼和站点，点哪去哪。默认收起，免得挡住模型
 import { DISTRICTS, ROADS } from '../content/map.js';
 
-const B = { x0: -127, x1: 127, z0: -72, z1: 100 }, W = 300, H = Math.round((W * (B.z1 - B.z0)) / (B.x1 - B.x0));
+const B = { x0: -127, x1: 127, z0: -72, z1: 105 }, W = 300, H = Math.round((W * (B.z1 - B.z0)) / (B.x1 - B.x0));
 const mx = (x) => +(((x - B.x0) / (B.x1 - B.x0)) * W).toFixed(1), mz = (z) => +(((z - B.z0) / (B.z1 - B.z0)) * H).toFixed(1), k = W / (B.x1 - B.x0), sz = (w) => +(w * k).toFixed(1);
 export function createMinimap(box, baked, { state, go }) {
   let open = false, eye = null;

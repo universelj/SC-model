@@ -30,7 +30,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
 
   /* ---------- 光和地面 ---------- */
   const shade = createShade(renderer, scene, { size: lite ? 1024 : 2048 }), look = (p) => { shade.over(p); focus.shadows(); }; // 影子只算看得到的那一块：看全城算全城，进小区只算这个小区
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), lift(new THREE.MeshLambertMaterial({ color: 0xd9d4c9 }), LIFT));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), lift(new THREE.MeshLambertMaterial({ color: 0xdbd8d0 }), LIFT));
   ground.rotation.x = -Math.PI / 2; ground.position.set(0, -BASE, 10); scene.add(ground);
 
   /* ---------- 简化全城 + 名牌 ---------- */
@@ -273,8 +273,8 @@ export function createWorld({ canvas, baked, ui, motion }) {
     const x = THREE.MathUtils.clamp(target.x, BOUND.x0, BOUND.x1), y = THREE.MathUtils.clamp(target.y, 0, 12), z = THREE.MathUtils.clamp(target.z, BOUND.z0, BOUND.z1);
     v.set(x - target.x, y - target.y, z - target.z); if (v.lengthSq() > 1e-8) { target.add(v); camera.position.add(v); }
   }
-  function tuneNear() { // 近裁剪面、雾、小零件跟着镜头远近调
-    const d = camera.position.distanceTo(target), n = THREE.MathUtils.clamp(d * 0.02, 0.3, 4); if (here.did || d < 130) camera.layers.enable(1); else camera.layers.disable(1);
+  function tuneNear() { // 近裁剪面、雾、小零件跟着镜头远近调。近裁剪面离镜头越远，前后关系分得越细，贴得近的两层才不会闪
+    const d = camera.position.distanceTo(target), n = THREE.MathUtils.clamp(d * 0.05, 0.3, 10); if (here.did || d < 130) camera.layers.enable(1); else camera.layers.disable(1);
     scene.fog.near = Math.max(260, d * 1.3); scene.fog.far = Math.max(520, d * 2.6); if (Math.abs(n - camera.near) > 0.05) { camera.near = n; camera.updateProjectionMatrix(); }
   }
   function loop(now) {

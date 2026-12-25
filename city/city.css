@@ -3,12 +3,12 @@
    窄屏的判断和 js/main.js 里的 narrow 要写成一样的 */
 :root {
   --ink: #1a1713; --text: #37322b; --mute: #5a5348; --line: rgba(120, 96, 62, .17); --bg: #ece7de; --card: rgba(166, 138, 100, .12);
-  --tan: #b09673; --tan-l: rgba(160, 132, 94, .34); --tan-b: #8a7150; --tan-d: #65502f; --red: #b22e29;
+  --tan: #b09673; --tan-l: rgba(160, 132, 94, .34); --tan-b: #8a7150; --tan-d: #59462a; --red: #b22e29;
   --font: "PingFang SC", "Microsoft YaHei", "微软雅黑", "Hiragino Sans GB", "Noto Sans SC", "Source Han Sans SC", sans-serif;
   --pw: clamp(350px, 31vw, 450px); --pad: 28px; --sheet: 52vh;
   /* 玻璃：半透明的白，把后面的模型模糊以后透出来，边上一圈亮线。小按钮最透；要读长文字的厚一点；弹层最厚；--smoke 是深色玻璃 */
-  --glass: rgba(255, 255, 255, .4); --glass-r: rgba(255, 255, 255, .56); --glass-d: rgba(255, 255, 255, .74); --smoke: rgba(42, 36, 28, .72);
-  --frost: blur(14px) saturate(1.8); --frost-r: blur(26px) saturate(1.7);
+  --glass: rgba(255, 255, 255, .22); --glass-r: rgba(255, 255, 255, .38); --glass-d: rgba(255, 255, 255, .74); --smoke: rgba(42, 36, 28, .72);
+  --frost: blur(6px) saturate(1.6); --frost-r: blur(16px) saturate(1.6);
   --rim: inset 0 0 0 1px rgba(255, 255, 255, .42), inset 1px 1px 1px rgba(255, 255, 255, .8), inset -1px -1px 1px rgba(255, 255, 255, .4);
   --lift: 0 8px 26px rgba(60, 45, 25, .15), 0 1px 3px rgba(60, 45, 25, .1);
 }
@@ -130,7 +130,8 @@ blockquote b { display: block; font-size: 13px; color: var(--tan-d); }
 .dots i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
 .dots .on { background: var(--red); color: #fff; }
 /* 站点单子、参观目录 */
-.p-list { position: absolute; z-index: 2; left: 0; right: 0; top: 50px; bottom: 0; padding: 4px calc(var(--pad) - 12px) 24px; background: rgba(250, 246, 239, .82); -webkit-backdrop-filter: var(--frost-r); backdrop-filter: var(--frost-r); overflow-y: auto; }
+.p-list { position: absolute; z-index: 2; left: 0; right: 0; top: 50px; bottom: 0; padding: 4px calc(var(--pad) - 12px) 24px; background: #faf6ef; overflow-y: auto; }
+@supports selector(:has(a)) { .p-list { background: none; } #panel:has(> .p-list) > :is(.p-body, .p-foot), #panel:has(> .p-list) .p-head > :not(.p-top) { visibility: hidden; } #panel:has(> .p-list) .p-head { border-color: transparent; } } /* 单子打开时下面的讲解先藏起来，两层字不叠在一块 */
 .p-list h3 { margin: 14px 12px 2px; font-size: 13.5px; color: var(--tan-d); }
 .p-list button { display: flex; align-items: baseline; width: 100%; padding: 9px 12px; border-radius: 9px; font-size: 15px; line-height: 1.5; color: var(--text); }
 .p-list button i { flex: 0 0 30px; font-size: 13px; color: var(--tan-d); font-variant-numeric: tabular-nums; }
@@ -285,7 +286,7 @@ body.in #zoomer { bottom: calc(80px + env(safe-area-inset-bottom)); }
 #mini { position: fixed; z-index: 14; left: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); border-radius: 19px; font-size: 13.5px; }
 body.in #mini { bottom: calc(80px + env(safe-area-inset-bottom)); }
 #mini > button { height: 38px; padding: 0 16px; } #mini button:hover { color: var(--red); }
-#mini.open { --glass: rgba(255, 255, 255, .52); width: 318px; padding: 6px 10px 10px; } #mini p { display: flex; justify-content: space-between; padding: 0 4px; color: var(--mute); } #mini p button { min-height: 32px; color: var(--tan-d); }
+#mini.open { --glass: rgba(255, 255, 255, .52); width: 318px; padding: 6px 10px 10px; } #mini p { display: flex; justify-content: space-between; align-items: center; padding: 0 4px; color: var(--mute); } #mini p button { min-height: 32px; color: var(--tan-d); }
 #mini svg { display: block; width: 100%; height: auto; font-family: var(--font); }
 #mini .road { stroke: rgba(160, 132, 94, .4); stroke-width: 3; stroke-linecap: round; } #mini .plot { fill: rgba(255, 255, 255, .62); stroke: var(--tan); stroke-width: .8; } #mini .bld { fill: #dccfb9; } #mini g { cursor: pointer; } #mini text { font-size: 13px; text-anchor: middle; fill: var(--tan-d); }
 #mini .pg:hover .plot, #mini .pg.on .plot { fill: var(--tan-l); stroke: var(--tan-d); } #mini .nm rect { fill: rgba(255, 255, 255, .86); stroke: var(--tan-l); stroke-width: .8; } #mini .nm:hover text { fill: var(--red); } #mini .nm.on rect { fill: var(--tan-d); stroke: none; } #mini .nm.on text { fill: #fff; font-weight: 700; }
@@ -294,7 +295,7 @@ body.in #mini { bottom: calc(80px + env(safe-area-inset-bottom)); }
 #grip { position: fixed; z-index: 31; top: 0; bottom: 0; right: calc(var(--pw) - 6px); width: 12px; cursor: col-resize; touch-action: none; }
 #grip::after { content: ''; position: absolute; left: 4px; top: 50%; width: 4px; height: 46px; margin-top: -23px; border-radius: 2px; background: rgba(140, 112, 74, .5); } #grip:hover::after, body.drag #grip::after { background: var(--tan-b); }
 body.drag, body.drag * { cursor: col-resize !important; user-select: none; }
-#unfold { position: fixed; z-index: 30; right: 0; top: 50%; padding: 18px 11px; transform: translateY(-50%); border-radius: 20px 0 0 20px; writing-mode: vertical-rl; font-size: 15px; letter-spacing: 2px; color: var(--tan-d); }
+#unfold { position: fixed; z-index: 30; right: 0; top: 50%; width: 38px; padding: 17px 11px; transform: translateY(-50%); border-radius: 20px 0 0 20px; font-size: 15px; line-height: 1.35; word-break: break-all; text-align: center; color: var(--tan-d); }
 body.folded { --pw: 0px !important; } body.folded :is(#panel, #grip) { display: none; } body.folded #zoomer { right: 62px; }
 
 /* ---------- 弹层 ---------- */
@@ -302,7 +303,7 @@ body.folded { --pw: 0px !important; } body.folded :is(#panel, #grip) { display: 
 .f-box, .td { display: flex; flex-direction: column; width: min(1040px, 100%); height: min(820px, 100%); border-radius: 28px; background: var(--glass-d); -webkit-backdrop-filter: blur(34px) saturate(1.7); backdrop-filter: blur(34px) saturate(1.7); overflow: hidden; box-shadow: var(--rim), 0 24px 70px rgba(40, 30, 15, .3); }
 .f-box > header { display: flex; align-items: center; gap: 18px; padding: 18px 20px 0 28px; } .f-box h2 { flex: none; font-size: 22px; line-height: 1.4; color: var(--ink); }
 .f-in { flex: 1; display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 16px; border: 1px solid var(--tan-l); border-radius: 22px; background: var(--card); color: var(--mute); } .f-in:focus-within { border-color: var(--tan-b); background: rgba(255, 255, 255, .8); box-shadow: 0 0 0 3px rgba(138, 113, 80, .18); }
-.f-in input { flex: 1; min-width: 0; border: 0; background: none; font-size: 16px; color: var(--ink); outline: 0; } .f-in input::placeholder { color: var(--mute); opacity: 1; }
+.f-in input { flex: 1; min-width: 0; border: 0; background: none; font-size: 16px; color: var(--ink); outline: 0; } .f-in input::placeholder { color: var(--mute); opacity: 1; } .f-in input::-webkit-search-cancel-button { filter: grayscale(1); opacity: .55; cursor: pointer; }
 .f-box > .tabs { flex: none; margin: 8px 0 0; padding: 0 28px; border-bottom: 1px solid var(--line); } #find[data-on="q"] [aria-selected="true"] { border-color: transparent; font-weight: 400; color: var(--mute); }
 .f-body { flex: 1; min-height: 0; padding: 20px 28px 36px; overflow-y: auto; overscroll-behavior: contain; } .f-body > :is(h3, .prog):first-child { margin-top: 0 !important; }
 .f-body h3 i { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--mute); }

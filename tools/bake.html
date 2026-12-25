@@ -31,6 +31,7 @@ function shrink(root, out) {
       const c = mat.color.clone(); if (o.isInstancedMesh && o.instanceColor) { const t = new THREE.Color(); o.getColorAt(i, t); c.multiply(t); } if (mat.map) c.set(0xb9bfc6);
       const col = palOf(c), exact = re.compose(p, q, s).elements.every((v, j) => Math.abs(v - m.elements[j]) < 1e-3), ctr = g.boundingBox.getCenter(new THREE.Vector3()), size = g.boundingBox.getSize(new THREE.Vector3()).multiply(s);
       const flat = Math.abs(q.x) + Math.abs(q.z) < 1e-3; e.setFromQuaternion(q, 'YXZ');
+      const [, mid, long] = [Math.abs(size.x), Math.abs(size.y), Math.abs(size.z)].sort((x, y) => x - y); if (mid < (long > 20 ? 0.12 : 0.07)) continue; // 细线远看不到一个像素，镜头一动就一闪一闪
       const w = ctr.clone().applyMatrix4(m), Q = [R(q.x, 1000), R(q.y, 1000), R(q.z, 1000), R(q.w, 1000)];
       if (exact && /Box|Plane/.test(g.type) && g.attributes.position.count > 3) { // 盒子（含圆角的）
         const rec = [col, ...V(w), R(size.x / 2), R(size.y / 2), R(size.z / 2)];
@@ -51,6 +52,19 @@ function shrink(root, out) {
       }
     }
   });
+}
+// 尺寸取整到厘米后，贴得很近的两层会落到同一个平面上，镜头一动就抢着露出来，看着是闪。让小的那块胖出 1 厘米
+function part(list) {
+  const q = new THREE.Quaternion(), d = new THREE.Vector3(); let n = 0;
+  for (let again = 0; again < 4; again++) for (let i = 0; i < list.length; i++) for (let j = 0; j < list.length; j++) {
+    const a = list[i], b = list[j], r = a.slice(7); if (i === j || a[0] === b[0] || r.join() !== b.slice(7).join()) continue;
+    if (r.length === 1) q.set(0, Math.sin(r[0] / 2000), 0, Math.cos(r[0] / 2000)); else q.set(...r).normalize(); const c = d.set(b[1] - a[1], b[2] - a[2], b[3] - a[3]).applyQuaternion(q.invert()).toArray();
+    for (let k = 0; k < 3; k++) {
+      const [u, v] = [0, 1, 2].filter((x) => x !== k), over = (x) => a[x + 4] + b[x + 4] - Math.abs(c[x]), size = a[u + 4] * a[v + 4] - b[u + 4] * b[v + 4]; // b 是小的那块，一样大就动后面那块
+      if (over(u) > 0.6 && over(v) > 0.6 && (size || j - i) > 0 && (Math.abs(c[k] + b[k + 4] - a[k + 4]) < 0.6 || Math.abs(c[k] - b[k + 4] + a[k + 4]) < 0.6)) { b[k + 4]++; n++; }
+    }
+  }
+  return n;
 }
 const empty = () => ({ box: [], tilt: [], cyl: [], sph: [], tri: [] });
 const result = { pal, base: empty(), d: {} }, stat = {};
@@ -80,8 +94,8 @@ for (const id of ORDER) {
   // 小地图上的建筑轮廓
   const foot = []; g.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !shown(o)) return; box3.setFromObject(o); box3.getSize(size); if (size.y < 0.6 || size.x * size.z < 2.5 || size.x > 60 || size.z > 60) return; foot.push([box3.min.x, box3.min.z, size.x, size.z]); });
   D.foot = foot.sort((x, y) => y[2] * y[3] - x[2] * x[3]).slice(0, 60).map((f) => f.map((n) => R(n, 10)));
-  shrink(a.frame, D.low); shrink(g, D.low); result.d[id] = D;
-  stat[id] = Object.fromEntries(Object.entries(D.low).map(([k, v]) => [k, v.length]));
+  shrink(a.frame, D.low); shrink(g, D.low); const fat = part(D.low.box) + part(D.low.tilt); result.d[id] = D;
+  stat[id] = { ...Object.fromEntries(Object.entries(D.low).map(([k, v]) => [k, v.length])), 胖一圈: fat };
 }
 window.__bake = { result, stat };
 </script>

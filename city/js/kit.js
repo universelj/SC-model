@@ -107,7 +107,7 @@ export function road(x0, z0, x1, z1) {
   const g = new THREE.Group(), h = Math.abs(z1 - z0) < 1e-6, L = Math.abs(h ? x1 - x0 : z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const strip = (w, top, color, off) => box(h ? L : w, top - 0.16, h ? w : L, color, h ? cx : cx + off, 0.16, h ? cz + off : cz, { cast: false });
   g.add(strip(6, 0.21, C.road, 0), strip(1.2, 0.25, C.walk, -3.6), strip(1.2, 0.25, C.walk, 3.6));
-  const n = Math.round(L / 3), step = L / n, dash = new THREE.InstancedMesh(new THREE.BoxGeometry(h ? 1.4 : 0.16, 0.02, h ? 0.16 : 1.4), mat(C.line), n), m4 = new THREE.Matrix4();
+  const n = Math.round(L / 3), step = L / n, dash = new THREE.InstancedMesh(new THREE.BoxGeometry(h ? 1.5 : 0.24, 0.02, h ? 0.24 : 1.5), mat(C.line), n), m4 = new THREE.Matrix4();
   for (let i = 0; i < n; i++) { const t = -L / 2 + (i + 0.5) * step; m4.setPosition(h ? cx + t : cx, 0.225, h ? cz : cz + t); dash.setMatrixAt(i, m4); }
   g.add(dash); return g;
 }

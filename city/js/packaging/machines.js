@@ -276,7 +276,7 @@ const KIND = {
     // 测试座
     g.add(box(0.78, 0.12, 0.78, PCB, 0.1, 1.07, -0.15)); for (let i = 0; i < 4; i++) { const x = -0.08 + (i % 2) * 0.36, z = -0.33 + Math.floor(i / 2) * 0.36; g.add(box(0.27, 0.09, 0.27, C.tan, x, 1.19, z)); g.add(box(0.19, 0.05, 0.19, C.mold, x, 1.27, z)); }
     hose(g, [[-0.7, 2.2, 0.3], [-0.35, 2.35, 0.1], [-0.2, 1.8, -0.35], [-0.12, 1.2, -0.45]], 0.07, 0x54585c); hose(g, [[-0.7, 2.05, 0.1], [-0.4, 2.15, -0.1], [-0.28, 1.7, -0.5], [-0.2, 1.2, -0.55]], 0.05, C.tan);
-    const tray = (x, z, c, n) => { g.add(box(0.72, 0.05, 0.5, 0x53575b, x, 1.07, z)); g.add(box(0.74, 0.03, 0.06, c, x, 1.12, z + 0.25, { cast: false })); for (let i = 0; i < n; i++) g.add(box(0.12, 0.03, 0.12, C.mold, x - 0.25 + (i % 4) * 0.165, 1.12, z - 0.14 + Math.floor(i / 4) * 0.16, { cast: false })); };
+    const tray = (x, z, c, n) => { g.add(box(0.72, 0.05, 0.5, 0x53575b, x, 1.07, z)); g.add(box(0.74, 0.03, 0.06, c, x, 1.12, z + 0.25, { cast: false })); for (let i = 0; i < n; i++) g.add(box(0.12, 0.02, 0.12, C.mold, x - 0.25 + (i % 4) * 0.165, 1.12, z - 0.14 + Math.floor(i / 4) * 0.16, { cast: false })); };
     tray(1.05, -0.62, C.steel, 12); tray(1.05, 0.0, GREEN, 9); tray(1.05, 0.62, C.red, 2); tray(1.8, 0.0, GREEN, 6); tray(1.8, -0.62, C.steel, 12);
     g.add(box(2.4, 0.14, 0.18, C.white, 0.85, 2.05, -0.8, { r: 0.03 })); g.add(box(2.3, 0.04, 0.04, C.steel, 0.85, 2.1, -0.69, { cast: false, m: steelM }));
     const car = new THREE.Group(); car.position.set(0.1, 1.95, -0.6); g.add(car); car.add(box(0.26, 0.26, 0.2, C.tan, 0, 0, 0, { r: 0.03 })); car.add(box(0.13, 0.11, 1.4, C.white, 0, 0.12, 0.62, { r: 0.02 }));
@@ -293,7 +293,7 @@ const KIND = {
     g.add(box(6.4, 0.3, 5, C.wall, 0, 0, 0, { cast: false })); g.add(box(6.4, 3.0, 0.2, C.white, 0, 0.3, -2.4)); for (const s of [-1, 1]) g.add(box(0.2, 3.0, 5, C.white, s * 3.1, 0.3, 0));
     g.add(box(6.6, 0.16, 1.7, C.white, 0, 3.3, -1.7)); g.add(box(6.62, 0.1, 1.72, C.tan, 0, 3.24, -1.7, { cast: false })); for (const x of [-3.1, -1.05, 1.05, 3.1]) g.add(box(0.12, 0.14, 5, C.steel, x, 3.3, 0));
     // 货架和纸箱
-    for (const x of [-2.1, 0, 2.1]) { for (const s of [-0.85, 0.85]) g.add(box(0.07, 2.5, 0.7, C.tan, x + s, 0.3, -1.85, { cast: false })); for (let l = 0; l < 3; l++) { g.add(box(1.75, 0.05, 0.75, C.metal, x, 0.75 + l * 0.8, -1.85, { cast: false })); for (let i = 0; i < 3; i++) if ((i + l + x * 10) % 4 !== 1) { g.add(box(0.46, 0.42, 0.5, i % 2 ? 0xd3b78c : 0xc7a878, x - 0.55 + i * 0.55, 0.8 + l * 0.8, -1.85, { r: 0.02 })); g.add(box(0.08, 0.425, 0.505, C.tanPale, x - 0.55 + i * 0.55, 0.8 + l * 0.8, -1.85, { cast: false })); } } }
+    for (const x of [-2.1, 0, 2.1]) { for (const s of [-0.85, 0.85]) g.add(box(0.07, 2.5, 0.7, C.tan, x + s, 0.3, -1.85, { cast: false })); for (let l = 0; l < 3; l++) { g.add(box(1.75, 0.05, 0.75, C.metal, x, 0.75 + l * 0.8, -1.85, { cast: false })); for (let i = 0; i < 3; i++) if ((i + l + x * 10) % 4 !== 1) { g.add(box(0.46, 0.42, 0.5, i % 2 ? 0xd3b78c : 0xc7a878, x - 0.55 + i * 0.55, 0.8 + l * 0.8, -1.85, { r: 0.02 })); g.add(box(0.08, 0.426, 0.512, C.tanPale, x - 0.55 + i * 0.55, 0.8 + l * 0.8, -1.85, { cast: false })); } } }
     // 编带机：左边大卷盘放带，中间压膜，右边收盘
     g.add(box(3.0, 0.8, 0.9, C.white, -0.9, 0.3, 0.6, { r: 0.05 })); g.add(box(3.02, 0.06, 0.92, C.tan, -0.9, 0.95, 0.6, { cast: false }));
     const reels = [];
@@ -304,7 +304,7 @@ const KIND = {
     for (const [x, z, n] of [[2.1, 0.2, 3], [2.1, 1.6, 2]]) { g.add(box(1.1, 0.12, 1.0, C.trunk, x, 0.3, z)); for (let l = 0; l < n; l++) for (let i = 0; i < 4; i++) g.add(box(0.5, 0.36, 0.45, (i + l) % 2 ? 0xd3b78c : 0xc7a878, x - 0.26 + (i % 2) * 0.52, 0.42 + l * 0.37, z - 0.23 + Math.floor(i / 2) * 0.46, { r: 0.02 })); }
     g.add(person(1.0, 1.5, 0.95, -0.6, 0.3));
     const truck = new THREE.Group(); truck.position.set(-0.6, 0, 4.9);
-    truck.add(box(2.9, 1.75, 1.5, C.white, -0.5, 0.45, 0, { r: 0.05 })); truck.add(box(2.92, 0.14, 1.52, C.tan, -0.5, 1.1, 0, { cast: false })); for (let i = 0; i < 6; i++) truck.add(box(0.03, 1.5, 1.52, C.wallDark, -1.75 + i * 0.5, 0.58, 0, { cast: false }));
+    truck.add(box(2.9, 1.75, 1.5, C.white, -0.5, 0.45, 0, { r: 0.05 })); truck.add(box(2.92, 0.14, 1.52, C.tan, -0.5, 1.1, 0, { cast: false })); for (let i = 0; i < 6; i++) truck.add(box(0.03, 1.5, 1.512, C.wallDark, -1.75 + i * 0.5, 0.58, 0, { cast: false }));
     truck.add(box(0.95, 1.25, 1.45, C.tan, 1.5, 0.45, 0, { r: 0.12 })); truck.add(box(0.06, 0.45, 1.2, 0x59666d, 1.96, 1.05, 0, { cast: false })); truck.add(box(0.5, 0.4, 1.47, 0x59666d, 1.6, 1.08, 0, { cast: false })); for (const z of [-0.5, 0.5]) truck.add(box(0.04, 0.12, 0.22, 0xfff1d2, 1.985, 0.68, z, { cast: false, material: glow(0xfff1d2, 0.5) })); truck.add(box(4.1, 0.14, 1.2, C.dark, 0, 0.36, 0));
     for (const x of [-1.5, -0.8, 1.45]) for (const z of [-0.68, 0.68]) { const w = cyl(0.34, 0.34, 0.2, 0x2e2e2e, 0, 0, 0, { seg: 22 }); w.rotation.x = Math.PI / 2; w.position.set(x, 0.34, z); truck.add(w); const h = cyl(0.15, 0.15, 0.21, C.metal, 0, 0, 0, { seg: 12, cast: false }); h.rotation.x = Math.PI / 2; h.position.set(x, 0.34, z); truck.add(h); }
     g.add(truck);

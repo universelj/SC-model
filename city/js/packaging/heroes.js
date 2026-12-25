@@ -21,7 +21,7 @@ function substrate(w, d, m = traces()) {
   const g = new THREE.Group();
   g.add(inst(ball(0.11), mat(SILVER, metal), cells(Math.floor(w / 0.4), Math.floor(d / 0.4), 0.4, 0.4, 0.09)));
   for (let k = 0; k < 5; k++) g.add(b(w, 0.045, d, k % 2 ? 0xc9b387 : GREEN, 0, 0.17 + k * 0.062, 0), b(w - 0.02, 0.017, d - 0.02, COPPER, 0, 0.215 + k * 0.062, 0, metal));
-  g.add(top(w - 0.04, d - 0.04, 0.482, m)); return g; // 上表面约 0.48
+  g.add(top(w - 0.04, d - 0.04, 0.486, m)); return g; // 上表面约 0.48
 }
 const lidLean = (w, d, c, x, y, z, a, ...kids) => { const h = new THREE.Group(); h.position.set(x, y, z); h.rotation.x = a; h.add(b(w, 0.1, d, c, 0, 0, d / 2, metal, 0.03), ...kids); return h; };
 
@@ -50,8 +50,8 @@ const MAKE = {
   cowos(g) {
     g.add(substrate(5.6, 4.7), b(5.6, 0.16, 0.24, SILVER, 0, 0.48, 2.22, metal), b(5.6, 0.16, 0.24, SILVER, 0, 0.48, -2.22, metal), b(0.24, 0.16, 4.2, SILVER, 2.68, 0.48, 0, metal), b(0.24, 0.16, 4.2, SILVER, -2.68, 0.48, 0, metal), caps([...cells(14, 1, 0.3, 1, 0.51, 0, 1.92), ...cells(14, 1, 0.3, 1, 0.51, 0, -1.92)]));
     const y = 0.58, fine = canvasMat(512, 384, (c) => { c.fillStyle = '#8d97a5'; c.fillRect(0, 0, 512, 384); c.strokeStyle = '#c99a5b'; c.lineWidth = 0.9; for (let k = 0; k < 64; k++) for (const [a, d] of [[120, 172], [340, 392]]) { c.beginPath(); c.moveTo(a, 12 + k * 5.7); c.lineTo(d, 12 + k * 5.7); c.stroke(); } }, shiny);
-    g.add(inst(ball(0.055), mat(SILVER, metal), cells(26, 19, 0.17, 0.17, 0.53)), b(4.5, 0.1, 3.4, SI, 0, y, 0, shiny), top(4.48, 3.38, y + 0.102, fine));
-    g.add(inst(ball(0.022), mat(GOLD, metal), cells(26, 38, 0.07, 0.07, y + 0.125, 0, 0, (i, k) => k > 35 || k < 2 || i < 2 || i > 23)), b(1.95, 0.1, 2.75, SI, 0, y + 0.15, 0, shiny), die(1.95, 2.75, 0, y + 0.2, 0, dieTex([...grid(6, 7, 5, 5, 41, 29, 0), [5, 210, 120, 40, 1], [130, 210, 120, 40, 3]])));
+    g.add(inst(ball(0.055), mat(SILVER, metal), cells(26, 19, 0.17, 0.17, 0.53)), b(4.5, 0.1, 3.4, SI, 0, y, 0, shiny), top(4.48, 3.38, y + 0.106, fine));
+    g.add(inst(ball(0.022), mat(GOLD, metal), cells(26, 38, 0.07, 0.07, y + 0.125, 0, 0, (i, k) => k > 35 || k < 2 || i < 2 || i > 23)), b(1.93, 0.1, 2.73, SI, 0, y + 0.15, 0, shiny), die(1.95, 2.75, 0, y + 0.2, 0, dieTex([...grid(6, 7, 5, 5, 41, 29, 0), [5, 210, 120, 40, 1], [130, 210, 120, 40, 3]])));
     for (const x of [-1.62, 1.62]) for (const z of [-1.05, 0, 1.05]) { g.add(b(0.95, 0.06, 0.92, 0x6b7480, x, y + 0.13, z, shiny)); for (let n = 0; n < 8; n++) g.add(b(0.88, 0.032, 0.86, n % 2 ? 0x7c8794 : 0x515b67, x, y + 0.2 + n * 0.042, z, shiny)); g.add(inst(new THREE.BoxGeometry(0.02, 0.33, 0.012), mat(COPPER, metal), cells(9, 1, 0.09, 1, y + 0.36, x, z + 0.436))); }
     g.add(lidLean(4.4, 2.2, SILVER, 0, 0.75, -1.95, -1.18, text('散热盖', 1.4, 0.46, 0, 0.115, 1.2, '#5c6064')));
     return { gpu: [0, 1.0, 0.2], hbm: [1.62, 1.2, 0.2], inter: [-0.95, 0.75, 1.5] };

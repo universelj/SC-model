@@ -11,7 +11,7 @@ export function lowMesh(rec, pal, material) {
   for (const [k, x, y, z, hx, hy, hz, ...r] of [...rec.box, ...rec.tilt]) {
     const o = P.length / 3; if (r.length === 1) q.set(0, Math.sin(r[0] / 2000), 0, Math.cos(r[0] / 2000)); else q.set(r[0], r[1], r[2], r[3]).normalize();
     for (let i = 0; i < 8; i++) { v.set(i & 1 ? hx : -hx, i & 4 ? hy : -hy, i & 2 ? hz : -hz).applyQuaternion(q); put(x + v.x, y + v.y, z + v.z, k); }
-    for (const [a, b, d, e] of r.length > 1 ? [...BOX, [0, 1, 3, 2]] : hy < 8 ? BOX.slice(0, 1) : BOX) I.push(o + a, o + b, o + d, o + a, o + d, o + e); // 薄薄一层的（马路、人行道、草坪）只留上面：侧面远看是一条忽隐忽现的细黑线
+    for (const [a, b, d, e] of r.length > 1 ? [...BOX, [0, 1, 3, 2]] : hy < 9 ? BOX.slice(0, 1) : BOX) I.push(o + a, o + b, o + d, o + a, o + d, o + e); // 薄薄一层的（马路、人行道、草坪）只留上面：侧面远看是一条忽隐忽现的细黑线
   }
   for (const [k, x, y, z, rt, rb, h, seg, ...r] of rec.cyl) {
     const o = P.length / 3; if (r.length) q.set(r[0], r[1], r[2], r[3]).normalize(); else q.identity();

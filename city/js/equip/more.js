@@ -50,7 +50,7 @@ export function buildFurnace() {
   g.add(rbox(1.5, 2.5, 1.2, M.body, -3.05, 1.25, -1.3, 0.05)); g.add(box(1.52, 0.06, 1.22, M.tan, -3.05, 2.3, -1.3));
   // 快速退火：灯头掀起来，看得见一排排灯
   const rtp = new THREE.Group(); tag(rtp, { partId: 'rtp' }); rtp.position.set(2.35, 0, -0.5);
-  rtp.add(rbox(2.0, 0.95, 1.9, M.body, 0, 0.48, 0, 0.05)); for (let i = 0; i < 2; i++) rtp.add(doorPanel(0.86, 0.72, -0.47 + i * 0.94, 0.5, 0.955)); rtp.add(box(2.02, 0.05, 1.92, M.tan, 0, 0.93, 0));
+  rtp.add(rbox(2.0, 0.95, 1.9, M.body, 0, 0.48, 0, 0.05)); for (let i = 0; i < 2; i++) rtp.add(doorPanel(0.86, 0.72, -0.47 + i * 0.94, 0.5, 0.955)); rtp.add(box(2.02, 0.05, 1.93, M.tan, 0, 0.92, 0));
   rtp.add(cyl(0.72, 0.76, 0.22, M.steel, 48, 0, 1.06, 0.1), cyl(0.62, 0.62, 0.02, M.dark, 48, 0, 1.175, 0.1), cyl(0.5, 0.5, 0.05, CERAMIC, 48, 0, 1.2, 0.1));
   const hot = std(0xf0a070, { emissive: 0xe06a28, emissiveIntensity: 0.55, roughness: 0.4 }); rtp.add(cyl(0.44, 0.44, 0.02, hot, 48, 0, 1.24, 0.1));
   const lid = new THREE.Group(); lid.position.set(0, 1.35, -0.72); lid.rotation.x = -1.02; rtp.add(lid);
@@ -93,7 +93,7 @@ export function buildPlating() {
   rinse.add(box(0.84, 0.05, 1.0, M.tan, 0, 2.48, 0)); g.add(rinse);
   // 药液和添加剂柜
   const dosing = new THREE.Group(); tag(dosing, { partId: 'dosing' }); dosing.position.set(3.35, 0, -0.55);
-  dosing.add(rbox(1.3, 2.3, 0.08, M.body, 0, 1.15, -0.72, 0.02), rbox(1.3, 0.5, 1.5, M.body, 0, 0.25, 0, 0.04), rbox(1.34, 0.12, 1.54, M.body, 0, 2.32, 0, 0.03), box(1.36, 0.05, 1.56, M.tan, 0, 2.24, 0)); for (const x of [-0.62, 0.62]) dosing.add(rbox(0.06, 1.8, 1.5, M.panel, x, 1.38, 0, 0.02));
+  dosing.add(rbox(1.3, 2.3, 0.08, M.body, 0, 1.15, -0.72, 0.02), rbox(1.3, 0.5, 1.5, M.body, 0, 0.25, 0, 0.04), rbox(1.34, 0.12, 1.54, M.body, 0, 2.32, 0, 0.03), box(1.36, 0.05, 1.56, M.tan, 0, 2.24, 0)); for (const x of [-0.61, 0.61]) dosing.add(rbox(0.06, 1.8, 1.5, M.panel, x, 1.38, 0, 0.02));
   dosing.add(cyl(0.3, 0.3, 0.78, QUARTZ, 32, -0.24, 0.92, 0.1), cyl(0.28, 0.28, 0.6, LIQ, 32, -0.24, 0.84, 0.1), cyl(0.31, 0.31, 0.04, M.dark, 32, -0.24, 1.32, 0.1)); dosing.add(rbox(1.2, 0.04, 0.7, M.steel, 0, 1.46, 0.05, 0.01));
   [0xd9b56a, 0x8fae7a, 0xb98a9c].forEach((c, i) => { dosing.add(cyl(0.12, 0.12, 0.36, std(c, { roughness: 0.25, transparent: true, opacity: 0.85 }), 24, -0.36 + i * 0.36, 1.66, 0.1), cyl(0.06, 0.06, 0.08, M.dark, 16, -0.36 + i * 0.36, 1.88, 0.1)); dosing.add(tube([[-0.36 + i * 0.36, 1.92, 0.1], [-0.36 + i * 0.36, 2.08, 0], [0.4, 2.12, -0.4]], 0.014, M.chrome)); });
   for (let i = 0; i < 2; i++) dosing.add(rbox(0.2, 0.2, 0.24, M.midGray, 0.18 + i * 0.26, 0.62, 0.2, 0.03), cyl(0.06, 0.06, 0.1, M.tan, 20, 0.18 + i * 0.26, 0.62, 0.36).rotateX(Math.PI / 2));

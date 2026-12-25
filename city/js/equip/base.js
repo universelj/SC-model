@@ -75,7 +75,7 @@ export function screen(w, h) {
   const g = new THREE.Group();
   g.add(rbox(w + 0.05, h + 0.05, 0.04, M.dark, 0, 0, 0, 0.015));
   const s = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false }));
-  s.position.z = 0.021;
+  s.position.z = 0.025;
   g.add(s);
   return g;
 }
@@ -182,7 +182,7 @@ export function waferMapScreen(w, h) {
   const g = new THREE.Group();
   g.add(rbox(w + 0.05, h + 0.05, 0.04, M.dark, 0, 0, 0, 0.015));
   const s = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: waferMapTex, toneMapped: false }));
-  s.position.z = 0.021;
+  s.position.z = 0.025;
   g.add(s);
   return g;
 }

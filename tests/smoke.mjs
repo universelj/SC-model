@@ -87,6 +87,18 @@ const GROUPS = {
     const home = await still(); await go(p, 'equip/etch'); await settle(p); let owed = 0; for (let k = 0; k < 20; k++) { await p.waitForTimeout(100); owed = Math.max(owed, await p.evaluate(() => window.__city.world.test.owed ?? 99)); } ok('机器动着的时候，显卡欠的画面不超过三帧', owed <= 3, `欠 ${owed} 帧`); const st = await still(); ok('画面静止 3 秒，一帧都不重画（首页、机器停下以后的站点）', home === 0 && st === 0, `首页 ${home} 帧，站点 ${st} 帧`);
     const calls = await p.evaluate(async () => { window.__city.go(''); await new Promise((r) => { setTimeout(r, 50); }); await window.__city.world.test.settle(); return window.__city.world.test.calls; }); ok('全城一帧的绘制次数不超过 120', calls <= 120, String(calls));
   },
+  async 贴面(p, ok) { // 两张颜色不同的面贴在同一个平面上，镜头一动就闪。简化全城、五个小区、掀开屋顶的每座晶圆厂都查一遍
+    const l = await p.evaluate(async () => {
+      const from = (f) => import(new URL(f, location.href.split('#')[0]).href), [{ coplanar }, D, L, { byId }] = await Promise.all(['../tests/coplanar.js', 'js/world/district.js', 'js/world/low.js', 'js/content/map.js'].map(from)), all = await (await fetch('assets/overview.json')).json(), m = L.lowMaterial(), out = {};
+      const low = Object.entries({ 城: all.base, ...Object.fromEntries(Object.entries(all.d).map(([k, d]) => [k, d.low])) }).map(([k, r]) => { const o = L.lowMesh(r, all.pal, m); o.userData.cityDistrict = k; return o; }); out.简化全城 = coplanar(low, { least: 0.05 }); // 只有远看时才用它
+      for (const id of Object.keys(all.d)) {
+        const { group, frame, res } = D.assemble(await D.fetchDistrict(id), id), look = () => { res.update?.(0.43); return coplanar([group, frame, low[0]]); }; const l = look();
+        for (const s of id === 'fab' ? res.stations : []) { res.setActive(s.id); for (let i = 0; i < 400 && res.moving?.(); i++) { await new Promise((r) => { setTimeout(r, 12); }); res.update(0.43); } l.push(...look()); } out[byId[id].name] = [...new Set(l)];
+      }
+      return out;
+    });
+    for (const [k, v] of Object.entries(l)) ok(`${k}没有会闪的贴面`, !v.length, `${v.length} 处：${v.slice(0, 5).join('；')}`);
+  },
   async 旧链接(p, ok) {
     for (const [u, h] of [['', ''], ['#equip/etch', 'equip/etch'], ['districts/design/', 'design'], ['districts/fab/', 'fab'], ['districts/materials/', 'materials'], ['districts/packaging/', 'packaging'], ['districts/packaging/#final-test', 'packaging/final-test'], ['equipment.html', 'equip'], ['city/#packaging/bond', 'packaging/bonding'], ['city/#equip/anneal', 'equip/furnace']]) { await p.goto(site.base + u); await p.waitForURL(/\/city\//); await ready(p); if (await hash(p) !== h) ok(`旧地址 ${u} 应该到 ${h || '首页'}`, false, await hash(p)); } ok('旧地址都能自动跳到新页面', true);
     const r = await p.goto(`${site.base}nothing/here`); ok('打错地址有说明页，能回首页', r.status() === 404 && await p.locator('a[href*="city/"]').count() > 0);
