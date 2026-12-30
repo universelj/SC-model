@@ -133,7 +133,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
     return frame(pts, new THREE.Vector3(0, 0, 80), d, n ? 0.94 : 0.92, 1400);
   }
   // 拆开看：芯片摆在空位正中，一侧留给名牌，底下留给按钮
-  function room() { const f = ui.free(), n = ui.narrow(), S = ui.solid().map((e) => e?.getBoundingClientRect()).filter((r) => r?.width), y1 = innerHeight - (n ? H - f.y1 : 128) - (n ? 50 : 0); return n ? { x0: f.x0, x1: W - 6, full: W - 6, y0: f.y0 + 4, y1 } : { x0: 12, x1: f.x1 * 0.5, full: f.x1, y0: f.y0, y1: Math.min(y1, ...S.filter((r) => r.left < 60 && r.top > H / 2).map((r) => r.top - 8)) }; }
+  function room() { const f = ui.free(), n = ui.narrow(), S = ui.solid().map((e) => e?.getBoundingClientRect()).filter((r) => r?.width), y1 = innerHeight - (n ? H - f.y1 : 128) - (n ? 50 : 0); return n ? { x0: f.x0, x1: W - 6, full: W - 6, S, y0: f.y0 + 4, y1 } : { x0: 12, x1: f.x1 * 0.5, full: f.x1, S, y0: f.y0, y1: Math.min(y1, ...S.filter((r) => r.left < 60 && r.top > H / 2).map((r) => r.top - 8)) }; }
   function chipView(p) {
     const n = ui.narrow(), f = ui.free(), q = room(), wide = stage?.wide, box = n ? { x0: f.x0, x1: f.x1 - (wide ? 0 : 104), y0: q.y0 + (wide ? 40 : 0), y1: q.y1 - (wide ? 24 : 0) } : { x0: wide ? 40 : Math.min(178, f.x1 * 0.26), x1: f.x1 - 8, y0: f.y0, y1: H - 128 };
     const w = stage?.id === p.id ? stage.view(here.beat, here.open) : { pts: corners({ c: new THREE.Vector3(p.x, 5, p.z), q: new THREE.Vector3(8.6, 4, 6.6) }), c: new THREE.Vector3(p.x, 5, p.z), dir: new THREE.Vector3(-0.47, 0.47, 0.75).normalize() };
