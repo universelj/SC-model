@@ -41,7 +41,7 @@ function rig(ids, defs, first, edge, spread, more) {
 }
 
 /* host 放名牌的那一层；beat(n) 点了第几层；narrow() 手机；room() 名牌能放的范围 */
-export async function createStage(place, color, { host, edge, beat, part, narrow, room }) {
+export async function createStage(place, color, { host, edge, beat, narrow, room }) {
   const def = PARTS[place.id], mod = await fetchChip(place), made = mod.default[place.id](), n1 = def.parts.length, n2 = def.zoom.parts.length;
   const group = new THREE.Group(), body = new THREE.Group(); group.position.set(place.x, 0, place.z); body.position.y = PLINTH; group.add(body);
   const [pw, pd] = made.plinth || [18.4, 14.4]; group.add(box(pw - 1, 0.5, pd - 1, C.wallDark, 0, 0.16, 0, { cast: false }), box(pw, PLINTH - 0.5, pd, C.tanPale, 0, 0.5, 0, { r: 0.4 }), box(pw + 0.3, 0.42, pd + 0.3, color, 0, PLINTH - 1.15, 0, { r: 0.16 }));
@@ -51,13 +51,11 @@ export async function createStage(place, color, { host, edge, beat, part, narrow
   const NS = 'http://www.w3.org/2000/svg', layer = document.createElement('div'), svg = document.createElementNS(NS, 'svg'), sets = new Map(); layer.className = 'calls'; svg.setAttribute('aria-hidden', 'true'); layer.append(svg); host.after(layer);
   for (const [r, parts, first] of [[A, def.parts, 1], [Z, def.zoom.parts, n1 + 2]]) sets.set(r, r.items.map((x, i) => {
     const e = document.createElement('button'), l = document.createElementNS(NS, 'path'), c = document.createElementNS(NS, 'circle'); e.type = 'button'; e.className = 'call'; e.tabIndex = -1; e.innerHTML = '<i></i><span></span>'; e.firstChild.textContent = i + 1; e.lastChild.textContent = parts[i][1]; e.dataset.part = first + i; c.setAttribute('r', 2.6); e.addEventListener('click', () => beat(cur === first + i ? (r === A ? 0 : n1 + 1) : first + i)); e.addEventListener('pointerenter', () => light(first + i)); e.addEventListener('pointerleave', () => light(-1)); layer.append(e); svg.append(l, c); return { e, l, c, x, no: first + i, w: 0, h: 0 }; }));
-  // 合着的时候只有一块小牌子，在芯片头顶上
-  const cue = document.createElement('button'), cueL = document.createElementNS(NS, 'path'); let cueW = 0, cueH = 0; cue.type = 'button'; cue.className = 'call cue'; cue.tabIndex = -1; cue.textContent = '点一下芯片，拆开看'; cue.addEventListener('click', part); layer.append(cue); svg.append(cueL);
-  const shut = () => on === A && !A.out; const paint = () => { cue.hidden = !shut(); cueL.style.display = shut() ? '' : 'none'; for (const [r, t] of sets) for (const q of t) { const show = r === on && !shut(); q.e.hidden = !show; q.l.style.display = q.c.style.display = show ? '' : 'none'; const k = q.no === cur ? 'on' : q.no === hot ? 'hot' : ''; q.e.className = `call ${k}`; q.l.setAttribute('class', k); q.c.setAttribute('class', k); } };
+  const shut = () => on === A && !A.out; const paint = () => { for (const [r, t] of sets) for (const q of t) { const show = r === on && !shut(); q.e.hidden = !show; q.l.style.display = q.c.style.display = show ? '' : 'none'; const k = q.no === cur ? 'on' : q.no === hot ? 'hot' : ''; q.e.className = `call ${k}`; q.l.setAttribute('class', k); q.c.setAttribute('class', k); } };
   function light(no) { if (no === hot) return; hot = no; paint(); }
   const p = new THREE.Vector3();
   function tags(camera, W, H) {
-    if (shut()) { cueW ||= cue.offsetWidth; cueH ||= cue.offsetHeight; const f = room(), { min, max } = A.body; let x0 = Infinity, x1 = -Infinity, y = Infinity; for (let j = 0; j < 8; j++) { p.set(j & 1 ? max.x : min.x, j & 2 ? max.y : min.y, j & 4 ? max.z : min.z).add(body.position).add(group.position).project(camera); const X = ((p.x + 1) * W) / 2; x0 = Math.min(x0, X); x1 = Math.max(x1, X); y = Math.min(y, ((1 - p.y) * H) / 2); } p.set((min.x + max.x) / 2, max.y, (min.z + max.z) / 2).add(body.position).add(group.position).project(camera); const cx = Math.max(f.x0 + cueW / 2, Math.min(f.full - cueW / 2, (x0 + x1) / 2)), top = Math.max(f.y0, y - cueH - 12), ty = ((1 - p.y) * H) / 2; cue.style.transform = `translate(${Math.round(cx - cueW / 2)}px, ${Math.round(top)}px)`; cueL.setAttribute('d', `M${cx} ${top + cueH}L${((p.x + 1) * W) / 2} ${ty}`); return; }
+    if (shut()) return;
     const t = sets.get(on), f = room(), over = on === Z && made.zoomOver, right = narrow(), sign = right ? 1 : -1; let far = right ? -Infinity : Infinity, wide = 0;
     for (const q of t) {
       if (!q.w) { q.w = q.e.offsetWidth; q.h = q.e.offsetHeight; } wide = Math.max(wide, q.w); const { b, d } = q.x, y = on === Z && d.tip ? 0 : (b.min.y + b.max.y) / 2; let best = null;
@@ -74,7 +72,7 @@ export async function createStage(place, color, { host, edge, beat, part, narrow
     o.forEach((q, i) => { const y = Y[i], [ax, ay] = q.at, off = ax < 0 || ax > W || ay < f.y0 - 40 || ay > f.y1 + 60; q.e.style.transform = `translate(${Math.round(right ? x : x - q.w)}px, ${Math.round(y - q.h / 2)}px)`; const mid = x - sign * 12; q.l.setAttribute('d', off ? '' : `M${x} ${y}L${mid} ${y}L${ax} ${ay}`); q.c.setAttribute('cx', off ? -9 : ax); q.c.setAttribute('cy', off ? -9 : ay); });
   }
   const api = {
-    id: place.id, group, list: all, n1, n2, get zoom() { return on === Z; }, get wide() { return on === Z && !!made.zoomOver; }, get cur() { return cur; }, get shut() { return shut(); }, rigs: { A, Z }, light,
+    id: place.id, group, list: all, n1, n2, get zoom() { return on === Z; }, get wide() { return on === Z && !!made.zoomOver; }, get cur() { return cur; }, rigs: { A, Z }, light, show(yes) { group.visible = yes; layer.hidden = !yes; },
     // 换到第几层。0 整颗；1..n1 分层；n1+1 再放大；再往后是小结构的零件。返回是不是换了一台戏（要淡入淡出）
     set(n, open, now) { cur = n; const r = n > n1 ? Z : A, swap = r !== on; on = r; A.root.visible = on === A; Z.root.visible = on === Z; if (on === A) A.aim(n - 1, open); else { Z.aim(n - n1 - 2, true); } if (now || swap) on.step(0, true); paint(); return swap; },
     step(dt, now) { return on.step(dt, now); }, tags,

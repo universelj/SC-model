@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { createFocus } from './focus.js';
+import { createFront } from '../town/front.js';
 import { createShade } from './shade.js';
 import { glide, ease, easeOut } from './flight.js';
 import { lowMesh, lowMaterial, lift, LIFT } from './low.js';
@@ -163,11 +164,11 @@ export function createWorld({ canvas, baked, ui }) {
   const wrap = (P) => { const s = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), x = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), half = (l) => { const h = []; for (const q of l) { while (h.length > 1 && x(h.at(-2), h.at(-1), q) <= 0) h.pop(); h.push(q); } h.pop(); return h; }; return [...half(s), ...half(s.slice().reverse())]; };
   const meet = (P, r) => { const Q = [[r.left, r.top], [r.right, r.top], [r.right, r.bottom], [r.left, r.bottom]], apart = (A) => A.some(([x, y], i) => { const [u, w] = A[(i + 1) % A.length], nx = w - y, ny = x - u, a = P.map((q) => q[0] * nx + q[1] * ny), b = Q.map((q) => q[0] * nx + q[1] * ny); return Math.max(...a) < Math.min(...b) || Math.max(...b) < Math.min(...a); }); return !apart(P) && !apart(Q); };
   function chipView(p) {
-    const n = ui.narrow(), f = ui.free(), q = room(), wide = stage?.wide, whole = !here.beat && !here.open, box = whole ? { x0: f.x0, x1: f.x1, y0: q.y0 + (n ? 26 : 38), y1: n ? q.y1 : f.y1 } : n ? { x0: f.x0, x1: f.x1 - (wide ? 0 : 104), y0: q.y0 + (wide ? 40 : 0), y1: q.y1 } : { x0: wide ? 30 : Math.min(178, f.x1 * 0.26), x1: f.x1, y0: f.y0 + (wide ? 34 : 0), y1: f.y1 };
-    const w = stage?.id === p.id ? stage.view(here.beat, here.open) : { pts: corners({ c: new THREE.Vector3(p.x, 5, p.z), q: new THREE.Vector3(9.4, 5, 7.4) }), c: new THREE.Vector3(p.x, 5, p.z), dir: new THREE.Vector3(-0.47, 0.47, 0.75).normalize() };
+    const n = ui.narrow(), f = ui.free(), q = room(), own = stage?.id === p.id && stage, wide = own?.wide, whole = !own, box = whole ? { x0: f.x0, x1: f.x1, y0: q.y0 + (n ? 26 : 38), y1: n ? q.y1 : f.y1 } : n ? { x0: f.x0, x1: f.x1 - (wide ? 0 : 104), y0: q.y0 + (wide ? 40 : 0), y1: q.y1 } : { x0: wide ? 30 : Math.min(178, f.x1 * 0.26), x1: f.x1, y0: f.y0 + (wide ? 34 : 0), y1: f.y1 };
+    const w = own ? own.view(here.beat, true) : front.view();
     // 从合适的大小开始试：碰到底下那条、讲解，就往旁边让一点，还不行再缩小一点
     let go = null; const k0 = whole ? 0.74 : wide ? 0.94 : n ? 0.97 : 0.9; for (let k = k0; k > k0 - 0.32; k -= 0.03) {
-      go = frame(w.pts, w.c, w.dir, k, 200, box); if (!w.sets) break; probe.position.copy(go.pos); probe.lookAt(go.tgt); probe.updateMatrixWorld(); const hulls = w.sets.map((l) => wrap(l.map((o) => { v.copy(o).project(probe); return [((v.x + 1) * W) / 2 - go.off[0], ((1 - v.y) * H) / 2 - go.off[1]]; }))), slack = [((1 - k) * (box.x1 - box.x0)) / 2, ((1 - k) * (box.y1 - box.y0)) / 2];
+      go = frame(w.pts, w.c, w.dir, k, 200, box); probe.position.copy(go.pos); probe.lookAt(go.tgt); probe.updateMatrixWorld(); const hulls = w.sets.map((l) => wrap(l.map((o) => { v.copy(o).project(probe); return [((v.x + 1) * W) / 2 - go.off[0], ((1 - v.y) * H) / 2 - go.off[1]]; }))), slack = [((1 - k) * (box.x1 - box.x0)) / 2, ((1 - k) * (box.y1 - box.y0)) / 2];
       for (const [a, b] of [[0, 0], [0, -0.5], [-0.5, 0], [0, -1], [-1, 0], [-0.5, -0.5], [0.5, 0], [0.5, -0.5], [-1, -1], [0.5, 0.5]]) { const dx = a * slack[0], dy = b * slack[1]; if (hulls.every((h) => { const P = h.map(([x, y]) => [x + dx, y + dy]); return q.S.every((r) => (r.top < 30 && r.height < 90) || !meet(P, { left: r.left - 5, right: r.right + 5, top: r.top - 5, bottom: r.bottom + 5 })); })) { go.off = [go.off[0] - dx, go.off[1] - dy]; return go; } }
     }
     return go;
@@ -186,15 +187,33 @@ export function createWorld({ canvas, baked, ui }) {
   /* ---------- 拆解台：点开一颗芯片才下载、才搭 ---------- */
   const shut = (s) => !!s.town && !s.did && !s.step && !s.road && s.town.startsWith('chip'); // 现在是不是在看一颗芯片的构造
   // 点了首页的芯片，要等镜头停稳、再过一小会儿，点一下才算数：路上多点的那几下，既不拆开，也不退回
-  let stage = null, rest = 0; const arriving = () => shut(here) && !(rest && performance.now() - rest > 600);
+  // front 首页那颗，走到跟前看的就是它；stage 拆开的那颗，人点了才露面；spare 在后台先备好的那颗；left 刚离开的，等虚化退了再放回城里
+  let front = null, stage = null, spare = null, making = null, rest = 0; const left = [], arriving = () => shut(here) && !(rest && performance.now() - rest > 600);
+  const hidden = () => city.hide([...new Set([front, stage, ...left].filter(Boolean).map((o) => o.id))]);
   const base = (k) => { controls.mouseButtons.LEFT = k ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN; controls.mouseButtons.RIGHT = k ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE; controls.touches.ONE = k ? THREE.TOUCH.ROTATE : THREE.TOUCH.PAN; controls.rotateSpeed = k ? 0.6 : 0.32; };
-  function unstage() { if (!stage) return; scene.remove(stage.group); city.hide(null); stage.drop(); stage = null; shade.mood(1); look(active ? V[active].d.plot : CITY); }
-  async function putStage() {
-    const p = placeOf(here.town); if (stage?.id === p.id) return;
-    const made = await hinted((async () => { const rest = () => new Promise((r) => { setTimeout(r); }); env ||= light(rest); const [m] = await Promise.all([import('../chips/stage.js'), env]); return m.createStage(p, KINDS.find((k) => k.id === p.kind).color, { host: labels.domElement, edge, beat: (n) => ui.beat(n), part: () => { if (!arriving() && !twice()) ui.part(); }, narrow: ui.narrow, room }); })().catch((e) => { ui.failed(e); return null; }));
-    if (!made) { rest ||= performance.now(); return; } if (!shut(here) || here.town !== `chip/${p.id}`) return made.drop();
-    dissolve(); unstage(); stage = made; city.hide(p.id); scene.add(stage.group); shade.mood(0.45); shade.over({ x: p.x, z: p.z, w: 20, d: 18 }); focus.shadows(); stage.set(here.beat, false, true); picked = ''; focus.drop(); setFocus(); focus.finish();
-    stage.set(here.beat, here.open, calm); flyTo(viewOf(here), 1100); wake();
+  function unstage(keep) { if (!stage) return; const o = stage; stage = null; if (keep) { spare = o; o.show(false); } else { scene.remove(o.group); o.drop(); } shade.mood(1); look(active ? V[active].d.plot : CITY); }
+  // 换到哪颗、合上、离开：先把跟前的东西换好，再动镜头
+  function toChip(s) {
+    const id = shut(s) ? s.town.slice(5) : null, same = stage && stage.id === id;
+    if (same && s.open) { if (stage.zoom !== s.beat > stage.n1) dissolve(); return; } // 换到再放大的那台戏：淡入淡出
+    if (id && stage) { dissolve(); unstage(same); if (same) front.show(true); focus.drop(); picked = ''; } else if (stage) stage.set(0, false);
+    if (id !== spare?.id) { if (spare) scene.remove(spare.group), spare.drop(); spare = making = null; }
+    if (front?.id === id) return; if (front) { if (front.group.visible) front.mute(), left.push(front); else scene.remove(front.group), front.drop(); front = null; if (!id && !stage) look(CITY); }
+    if (id) { const p = placeOf(s.town); front = createFront(p, colorOf(p), { host: labels.domElement, part: () => { if (!arriving() && !twice() && !here.open) ui.part(); }, room }); scene.add(front.group); }
+    hidden(); focus.shadows();
+  }
+  const colorOf = (p) => KINDS.find((k) => k.id === p.kind).color;
+  // 拆解台在后台备好，不露面；人已经点了要拆，备好就换上
+  function prepare() {
+    const p = placeOf(here.town); if (stage || spare?.id === p.id) return enter();
+    if (making?.id !== p.id) { const job = making = { id: p.id }, rest = () => new Promise((r) => { setTimeout(r); });
+      job.done = (async () => { env ||= light(rest); const [m] = await Promise.all([import('../chips/stage.js'), env]), o = await m.createStage(p, colorOf(p), { host: labels.domElement, edge, beat: (n) => ui.beat(n), narrow: ui.narrow, room }); o.show(false); if (making !== job) return o.drop(); await renderer.compileAsync(o.group, camera, scene).catch(() => {}); if (making !== job) return o.drop(); scene.add(o.group); spare = o; making = null; })().catch((e) => { if (making === job) making = null; if (here.open) ui.failed(e); else console.error(e); }); }
+    return (here.open ? hinted(making.done) : making.done).then(enter);
+  }
+  function enter() {
+    if (stage || !shut(here) || !here.open || spare?.id !== front.id) return; const p = placeOf(here.town);
+    dissolve(); stage = spare; spare = null; front.show(false); stage.show(true); shade.mood(0.45); shade.over({ x: p.x, z: p.z, w: 20, d: 18 }); focus.shadows(); stage.set(here.beat, false, true); picked = ''; focus.drop(); fly = null; setFocus(); focus.finish();
+    stage.set(here.beat, true, calm); flyTo(viewOf(here), 1100); wake();
   }
 
   /* ---------- 飞过去 ---------- */
@@ -249,7 +268,7 @@ export function createWorld({ canvas, baked, ui }) {
   async function land() { // 到站：该补精细模型的补上
     const { did } = here, my = turn; ui.flying(false); live = performance.now() + LIVE;
     if (landed === my) return; landed = my;
-    if (shut(here)) { show(null); return putStage(); } if (stage) { dissolve(); unstage(); }
+    if (shut(here)) { show(null); return prepare(); } if (stage) { dissolve(); unstage(); hidden(); }
     if (!did) { show(null); return; }
     if (active === did) { pose(); return; }
     const f = await hinted(load(did)); if (!f || my !== turn) return;
@@ -260,11 +279,12 @@ export function createWorld({ canvas, baked, ui }) {
   let picked = '';
   function setFocus() {
     const { did, i, beat, step } = here, f = did && active === did && V[did].full, a = f && i ? aims(did, i)[step && !beat ? step.at || 0 : beat] : null;
-    const on = stage && here.town === `chip/${stage.id}` && shut(here), list = on ? stage.list : a && !a.road ? f.parts[byId[did].stations[i].id] : null, key = on ? here.town : list ? `${did}/${i}` : '';
+    const top = shut(here) && (stage || front), list = top ? top.list : a && !a.road ? f.parts[byId[did].stations[i].id] : null, key = top ? here.town + (stage ? '/open' : '') : list ? `${did}/${i}` : '';
     document.body.classList.toggle('focus', !!list); if (key === picked) return; wake();
     if (!list) { picked = key; focus.pick(null); return; }
     if (focus.amount > 0.02) { focus.pick(null); return; } // 先让上一台退回背景，再虚化新的
     if (fly && fly.k < 0.45) return; // 快到了再虚化
+    if (top === front && top) shade.over({ x: placeOf(here.town).x, z: placeOf(here.town).z, w: 84, d: 70 }), focus.shadows(); // 只算跟前这一片，影子的边才清楚
     picked = key; focus.pick(f?.res.hero ? [...list, ...f.res.hero()] : list);
   }
 
@@ -281,12 +301,12 @@ export function createWorld({ canvas, baked, ui }) {
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), hull = new THREE.Box3(); ray.layers.enable(1); ray.layers.enable(2); let down = null;
   const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
   // 双击、手抖连点，只算第一下
-  const taps = [{ t: -9999, x: 0, y: 0 }, { t: -9999, x: 0, y: 0 }], near2 = (a, b) => b.t - a.t < 500 && Math.hypot(b.x - a.x, b.y - a.y) < 24, twice = () => near2(...taps);
+  const taps = [{ t: -9999, x: 0, y: 0 }, { t: -9999, x: 0, y: 0 }], near2 = (a, b) => b.t - a.t < 500 && Math.hypot(b.x - a.x, b.y - a.y) < 24, twice = () => performance.now() - taps[1].t < 400 && near2(...taps);
   document.addEventListener('pointerup', (e) => { taps.shift(); taps.push({ t: performance.now(), x: e.clientX, y: e.clientY }); }, true);
   const wheel = { left: 0, x: 0, y: 0 }, grab = () => { if (fly) { fly = null; shift(off.tx, off.ty); land(); } live = performance.now() + LIVE; wake(400); };
   canvas.addEventListener('pointerdown', (e) => { if (arriving() || near2(taps[1], { t: performance.now(), x: e.clientX, y: e.clientY })) { down = null; e.stopImmediatePropagation(); return; } down = [e.clientX, e.clientY]; grab(); }, true);
   canvas.addEventListener('pointermove', (e) => {
-    if (e.buttons) wake(400); else if (stage && shut(here) && e.pointerType === 'mouse') { const r = canvas.getBoundingClientRect(); ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2); ray.setFromCamera(ptr, camera); const k = arriving() ? -1 : stage.hit(ray); stage.light(k > 0 ? k : -1); canvas.style.cursor = k > 0 ? 'pointer' : ''; } else canvas.style.cursor = '';
+    if (e.buttons) wake(400); else if ((stage || front) && shut(here) && e.pointerType === 'mouse') { const r = canvas.getBoundingClientRect(); ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2); ray.setFromCamera(ptr, camera); const k = arriving() ? -1 : (stage || front).hit(ray); stage?.light(k > 0 ? k : -1); canvas.style.cursor = k > 0 ? 'pointer' : ''; } else canvas.style.cursor = '';
   });
   canvas.addEventListener('wheel', (e) => { // 滚轮一格一格的，拆成平滑的小步
     if (e.soft) return; if (arriving()) { e.preventDefault(); e.stopImmediatePropagation(); return; } grab(); if (e.ctrlKey || Math.abs(e.deltaY) < 40) return; e.preventDefault(); e.stopImmediatePropagation();
@@ -296,7 +316,7 @@ export function createWorld({ canvas, baked, ui }) {
   canvas.addEventListener('pointerup', (e) => {
     const from = down; down = null; if (!from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 6) return;
     const r = canvas.getBoundingClientRect(); ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2); ray.setFromCamera(ptr, camera);
-    if (shut(here)) { const k = stage ? stage.hit(ray) : -1; if (k >= 0 && stage.shut) ui.part(); else if (k > 0) ui.beat(k === stage.cur ? 0 : k); else if (k < 0) ui.back(); return; }
+    if (shut(here)) { const k = (stage || front).hit(ray); if (k > 0 && !stage) { if (!here.open) ui.part(); } else if (k > 0) ui.beat(k === stage.cur ? 0 : k); else if (k < 0) ui.back(); return; }
     const pool = [...ORDER.map((id) => V[id].low), ...(active ? V[active].full.picks : [])], hit = ray.intersectObjects(pool, false).find((h) => shown(h.object)), { cityDistrict: did, cityStation: sid } = hit?.object.userData || {};
     if (!here.did) { // 新城：芯片的台座、机器都能点。挨着的取离镜头最近的那个
       const best = [...ZONES.flatMap((q) => q.chips.map((c) => [`chip/${c.id}`, c.x, 5, c.z, 9, 6, 7])), ...MACHINES.map((m) => [`machine/${m.id}`, m.x, 9, m.z, m.w / 2, 9, m.d / 2])].map(([k, x, y, z, a, b, c]) => { hull.min.set(x - a, y - b, z - c); hull.max.set(x + a, y + b, z + c); return [k, ray.ray.intersectBox(hull, v) ? v.distanceTo(camera.position) : Infinity]; }).sort((a, b) => a[1] - b[1])[0];
@@ -357,8 +377,8 @@ export function createWorld({ canvas, baked, ui }) {
     const moving = !!f?.res.moving?.(); if (f?.res.update) try { f.res.update(animT); } catch (e) { f.res.update = null; console.error(e); }
     if (stage?.step(dt)) { busy = true; if (now - shadowT > 90) { shadowT = now; focus.shadows(); } parted = true; } else if (parted) { parted = false; focus.shadows(); }
     if ((moving && now - shadowT > 160) || (wasMoving && !moving)) { shadowT = now; focus.shadows(); } if (moving) focus.touch(); wasMoving = moving; busy ||= moving;
-    const wide = reach() > (far ? 215 : 230); if (wide !== far) { far = wide; setSigns(); } if (signs.turn(camera, target)) focus.shadows(); draw(); mark(); cover(); labels.render(scene, camera); if (stage) { const on = shut(here); document.body.classList.toggle('chipping', on); if (on) stage.tags(camera, W, H); } else document.body.classList.remove('chipping');
-    if (!fly && !rest && stage && here.town === `chip/${stage.id}` && shut(here)) rest = performance.now();
+    const wide = reach() > (far ? 215 : 230); if (wide !== far) { far = wide; setSigns(); } if (signs.turn(camera, target)) focus.shadows(); draw(); mark(); cover(); labels.render(scene, camera); { const top = shut(here) && (stage || front); document.body.classList.toggle('chipping', !!top); if (top) top.tags(camera, W, H); }
+    if (!fly && !rest && shut(here) && !focus.fading && picked.startsWith(here.town)) rest = performance.now(); if (left.length && (!focus.amount || (front && picked === `chip/${front.id}`))) { for (const o of left.splice(0)) scene.remove(o.group), o.drop(); hidden(); focus.shadows(); }
     return busy;
   }
   // 在全城里自己放大到某个小区跟前：把它补成精细的
@@ -374,7 +394,8 @@ export function createWorld({ canvas, baked, ui }) {
 
   /* ---------- 对外 ---------- */
   function sync(dur) {
-    const s = ui.state(); if (!shut(s) || !shut(here) || s.town !== here.town) rest = 0; here = { ...s }; turn++; setPlace(s.town); base(shut(s)); if (stage && shut(s) && s.town === `chip/${stage.id}` && stage.set(s.beat, s.open, calm)) dissolve(); else if (stage && !shut(s)) stage.set(0, false);
+    const s = ui.state(); if (!shut(s) || !shut(here) || s.town !== here.town) rest = 0; const back = stage && shut(s) && !s.open && s.town === `chip/${stage.id}`; toChip(s); here = { ...s }; turn++; setPlace(s.town); base(shut(s)); if (shut(s)) { if (stage) stage.set(s.beat, true, calm); else if (s.open && spare?.id === front.id) enter(); }
+    if (back) { fly = null; setFocus(); focus.finish(); } // 合上：周围一直虚着
     const w = viewOf(here); close = !!w.near; setDots(); paintDots(); if (active && active === s.did) pose(); live = performance.now() + LIVE; flyTo(w, dur);
   }
   const api = {
@@ -387,7 +408,7 @@ export function createWorld({ canvas, baked, ui }) {
       hinted(load(did)).then((f) => { if (my !== turn) return; if (f) { dissolve(); show(did); } sync(); });
     },
     relayout(dur = 420) { if (W !== innerWidth || H !== innerHeight) resize(); else setSigns(); flyTo(viewOf(here), dur); },
-    get stage() { return stage; },
+    get stage() { return stage; }, get front() { return front; }, get spare() { return spare; },
     zoom(k) { const o = camera.position.clone().sub(target); flyTo({ pos: target.clone().add(o.setLength(THREE.MathUtils.clamp(o.length() * k, 4, 1200))), tgt: target.clone() }, 420); },
     prefetch: (did) => fetchDistrict(did), prebuild: (did) => (lite ? null : load(did, true)), // 手机内存小，只搭正在看的
     test: { V, aims, load, signs: () => signs.list.map((it) => ({ id: it.id, text: it.name, go: !!it.go, at: outline(it) })),
@@ -396,7 +417,7 @@ export function createWorld({ canvas, baked, ui }) {
         const A = aims(s.did, s.i); return { dots: s.step ? [] : A.slice(1).map((a) => at(a.dot || a.p)), main: at(s.step ? (A[s.step.at] || A[0]).p : w.tgt), free: ui.free() };
       },
       renderer, camera, target, focus, scene, shade, get frames() { return frames; }, get calls() { return renderer.info.render.calls; }, get state() { return { ...here, active, fly: !!fly, focus: focus.amount, picked, speed }; },
-      async settle() { for (let n = 0; n < 1200 && (fly || (here.did && active !== here.did) || (shut(here) && here.town !== `chip/${stage?.id}`)); n++) { if (fly) { fly.at(1, camera.position, target); zoomTo(fly.f1); fly = fly.next ? fly.next() : null; if (!fly) { shift(off.tx, off.ty); camera.lookAt(target); await land(); } } else await new Promise((r) => { setTimeout(r, 30); }); } stage?.step(1, true); focus.shadows(); for (let k = 0; k < 3; k++) { setFocus(); focus.finish(); } const n = frames, beat = () => new Promise((r) => { requestAnimationFrame(r); }); wake(); do await beat(); while (frames === n); const s = owed.at(-1); while (owed.includes(s)) { behind(); await beat(); } while (stage && arriving()) await beat(); }, get owed() { return owed.length; }, get pending() { return !!raf; } },
+      async settle() { for (let n = 0; n < 1200 && (fly || (here.did && active !== here.did) || (shut(here) && here.town !== `chip/${(here.open ? stage : front)?.id}`)); n++) { if (fly) { fly.at(1, camera.position, target); zoomTo(fly.f1); fly = fly.next ? fly.next() : null; if (!fly) { shift(off.tx, off.ty); camera.lookAt(target); await land(); } } else await new Promise((r) => { setTimeout(r, 30); }); } stage?.step(1, true); focus.shadows(); for (let k = 0; k < 3; k++) { setFocus(); focus.finish(); } const n = frames, beat = () => new Promise((r) => { requestAnimationFrame(r); }); wake(); do await beat(); while (frames === n); const s = owed.at(-1); while (owed.includes(s)) { behind(); await beat(); } while (arriving()) await beat(); }, get owed() { return owed.length; }, get pending() { return !!raf; } },
   };
   return api;
 }

@@ -50,6 +50,12 @@ let seed = 23; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 2332
 const wood = (x0, z0, x1, z1, n, keep = () => true) => { const g = new THREE.Group(); for (let i = 0; i < n; i++) { const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0); if (!keep(x, z)) continue; const t = tree(x, z, 1.5 + rnd() * 1.1); t.position.y = LOW; g.add(t); } return g; };
 const alley = (pts, y = LOW, s = 1.7) => { const g = new THREE.Group(); for (const [x, z] of pts) { const t = tree(x, z, s); t.position.y = y; g.add(t); } return g; };
 
+// 一颗芯片和它的台座：芯片斜靠在台上，朝着正面
+export function stand(k, c) {
+  const W = 17.6, D = 13.6, s = new THREE.Group(), o = chip(k.id); s.position.set(k.x, 0.16, k.z); s.userData.tag = k.id; s.userData.chip = o; o.scale.setScalar(3.8); o.rotation.x = 0.3; o.position.set(0, 5.3, -0.2);
+  s.add(box(W - 1.2, 0.5, D - 1.2, C.wallDark, 0, 0, 0, { cast: false }), box(W, 3.2, D, C.tanPale, 0, 0.4, 0, { r: 0.4 }), box(W + 0.36, 0.6, D + 0.36, c, 0, 2.2, 0, { r: 0.18 }), o, box(W - 3.4, 2.2, 1.6, C.tanPale, 0, 3.5, -4.1, { r: 0.2 })); return s;
+}
+
 function build() { // 分三块：城墙和路，新城，路上的三色线。进了小区，看不见的不用画；选中一颗芯片时，三色线整个收起来，只留它那一条
   const old = new THREE.Group(), g = new THREE.Group(), ink = new THREE.Group(), { x: X, z0, z1, road: R } = TOWN, E = WALL.gates[1].x;
   old.add(...terrace(-WALL.x, WALL.z0, WALL.x, WALL.z1, LAWN), wall()); // 老城的草地和墙
@@ -65,8 +71,7 @@ function build() { // 分三块：城墙和路，新城，路上的三色线。�
   const A = []; arrows(rounded([[last - 12, R], [-E, R], [-E, 0], [byId.design.plot.x + byId.design.plot.w / 2 - 3, 0]], 8), 6, A); old.add(A[0]); // 需求：从机器出来，进城，到设计小区
   const plot = (m, top, edge) => [box(m.w, BASE, m.d, C.side, m.x, -BASE, m.z), box(m.w - 0.6, 0.18, m.d - 0.6, top, m.x, 0, m.z, { cast: false }), ...(edge ? [box(m.w - 0.8, 0.5, 0.5, edge, m.x, 0, m.z + m.d / 2 - 0.5, { cast: false }), box(m.w - 0.8, 0.5, 0.5, edge, m.x, 0, m.z - m.d / 2 + 0.5, { cast: false })] : [])];
   for (const q of ZONES) { const c = kind[q.kind]; g.add(...plot(q, C.white, c));
-    for (const k of q.chips) { const W = 17.6, D = 13.6, s = new THREE.Group(); s.position.set(k.x, 0.16, k.z); s.userData.tag = k.id; s.add(box(W - 1.2, 0.5, D - 1.2, C.wallDark, 0, 0, 0, { cast: false }), box(W, 3.2, D, C.tanPale, 0, 0.4, 0, { r: 0.4 }), box(W + 0.36, 0.6, D + 0.36, c, 0, 2.2, 0, { r: 0.18 }));
-      const o = chip(k.id); o.scale.setScalar(3.8); o.rotation.x = 0.3; o.position.set(0, 5.3, -0.2); s.add(o, box(W - 3.4, 2.2, 1.6, C.tanPale, 0, 3.5, -4.1, { r: 0.2 })); g.add(s); } }
+    for (const k of q.chips) g.add(stand(k, c)); }
   for (const m of MACHINES) { g.add(...plot(m, C.plot)); const o = machine(m.id, kind); o.position.set(m.x, 0.16, m.z); o.scale.setScalar(m.k); g.add(o); }
   greens(old); return [old, g, ink];
 }
@@ -75,8 +80,8 @@ function arrows(pts, gap, out) { const s = new THREE.Shape([[-0.95, -1.1], [0, 0
   for (let i = 0; i + 1 < pts.length; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], l = Math.hypot(x1 - x0, z1 - z0); let t = left; for (; t < l; t += gap) L.push([x0 + ((x1 - x0) * t) / l, z0 + ((z1 - z0) * t) / l, Math.atan2(-(x1 - x0), -(z1 - z0))]); left = t - l; }
   const m = new THREE.InstancedMesh(geo, mat(C.tan), L.length), o = new THREE.Object3D(); o.scale.setScalar(1.25); L.forEach(([x, z, a], i) => { o.position.set(x, 0.29, z); o.rotation.y = a; o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.receiveShadow = true; out.push(m); }
 /* ---------- 对外：整座新城 ---------- */
-export function createTown() { const l = build().map(solid), group = new THREE.Group(); group.add(...l); let gone = null; const flip = (id, on) => l[1].traverse((o) => { const S = o.geometry?.userData.spans?.[id]; if (!S) return; const ix = o.geometry.index; for (const [a, b] of S) { const was = (S.was ||= {})[a] ||= ix.array.slice(a, b); if (on) ix.array.set(was, a); else ix.array.fill(0, a, b); } ix.needsUpdate = true; });
-  const hide = (id) => { if (gone) flip(gone, true); gone = id; if (id) flip(id, false); }; // 拆开看哪颗芯片，它原来的台座就先收起来
+export function createTown() { const l = build().map(solid), group = new THREE.Group(); group.add(...l); let gone = []; const flip = (id, on) => l[1].traverse((o) => { const S = o.geometry?.userData.spans?.[id]; if (!S) return; const ix = o.geometry.index; for (const [a, b] of S) { const was = (S.was ||= {})[a] ||= ix.array.slice(a, b); if (on) ix.array.set(was, a); else ix.array.fill(0, a, b); } ix.needsUpdate = true; });
+  const hide = (ids) => { for (const id of gone) if (!ids.includes(id)) flip(id, true); for (const id of ids) if (!gone.includes(id)) flip(id, false); gone = ids; }; // 单独拿出来的那颗，它在城里的位置先空着
   return { group, hide, ink: l[2], mats: [...new Set(l.flatMap((g) => g.children.map((o) => o.material)))] }; }
 /* 一颗芯片走过的路：老城里一站跳到下一站，出城门，到它的台座，再到用它的机器 */
 export function glow(stops, c, machines, fat = 1) { // fat：手机上画粗一点
