@@ -15,9 +15,9 @@ export function solid(root) {
   root.traverse((o) => { if (!o.isMesh || !o.visible) return; trim(o); const k = o.material, clear = k.transparent && !k.map; (k.map || clear ? pics.get(k) || pics.set(k, []).get(k) : plain).push(o); });
   const join = (list, paint) => { // paint：颜色写进顶点；不写的就留着贴图坐标
     let nv = 0, ni = 0; for (const o of list) { const g = o.geometry, k = o.isInstancedMesh ? o.count : 1; nv += g.attributes.position.count * k; ni += (g.index ? g.index.count : g.attributes.position.count) * k; }
-    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), C = paint && new Uint8Array(nv * 3), U = !paint && new Float32Array(nv * 2), I = new Uint32Array(ni); let vo = 0, io = 0;
+    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), C = paint && new Uint8Array(nv * 3), U = !paint && new Float32Array(nv * 2), I = new Uint32Array(ni); let vo = 0, io = 0; const spans = {};
     for (const o of list) {
-      const g = o.geometry, p = g.attributes.position.array, n = g.attributes.normal.array, ix = g.index?.array, nv1 = p.length / 3, cnt = ix ? ix.length : nv1; if (U) for (let k = 0; k < (o.isInstancedMesh ? o.count : 1); k++) U.set(g.attributes.uv.array, (vo + k * nv1) * 2);
+      const i0 = io; let tag = o; while (tag && !tag.userData.tag) tag = tag.parent; tag = tag?.userData.tag; const g = o.geometry, p = g.attributes.position.array, n = g.attributes.normal.array, ix = g.index?.array, nv1 = p.length / 3, cnt = ix ? ix.length : nv1; if (U) for (let k = 0; k < (o.isInstancedMesh ? o.count : 1); k++) U.set(g.attributes.uv.array, (vo + k * nv1) * 2);
       for (let k = 0; k < (o.isInstancedMesh ? o.count : 1); k++) {
         m.copy(o.matrixWorld); if (o.isInstancedMesh) { o.getMatrixAt(k, im); m.multiply(im); } const e = m.elements, q = n3.getNormalMatrix(m).elements, flip = m.determinant() < 0; if (C) { c.copy(o.material.color); if (o.instanceColor) c.multiply((o.getColorAt(k, t), t)); }
         for (let i = 0, j = vo * 3; i < p.length; i += 3, j += 3) {
@@ -26,8 +26,9 @@ export function solid(root) {
         }
         for (let i = 0; i < cnt; i++) { const j = flip ? i - (i % 3) + (2 - (i % 3)) : i; I[io + i] = vo + (ix ? ix[j] : j); } vo += nv1; io += cnt;
       }
+      if (tag) (spans[tag] ||= []).push([i0, io]);
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); if (C) g.setAttribute('color', new THREE.BufferAttribute(C, 3, true)); if (U) g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); return g;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); if (C) g.setAttribute('color', new THREE.BufferAttribute(C, 3, true)); if (U) g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); g.userData.spans = spans; return g;
   };
   const skin = lift(new THREE.MeshLambertMaterial({ vertexColors: true }), LIFT), out = new THREE.Group(), add = (g, k, cast) => { const o = new THREE.Mesh(g, k); o.castShadow = cast; o.receiveShadow = true; o.matrixAutoUpdate = false; out.add(o); };
   for (const cast of [true, false]) { const l = plain.filter((o) => o.castShadow === cast); if (l.length) add(join(l, true), skin, cast); }

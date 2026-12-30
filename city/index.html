@@ -36,7 +36,7 @@
     <button type="button" class="grab" data-a="grab" aria-label="拉高或放低"><i></i></button>
     <div class="p-body v-home" tabindex="0">
       <h2 id="pTitle" tabindex="-1">跟着一颗芯片，走完整座城</h2>
-      <p class="key">城墙里是老城，五个小区讲芯片怎么造。城墙外是新城，18 种芯片和三台拆开的机器讲芯片用在哪。点一颗芯片，就亮出它走过的路。</p>
+      <p class="key">城墙里是老城，五个小区讲芯片怎么造。城墙外是新城，18 种芯片和三台拆开的机器讲芯片用在哪。点一颗芯片，就能凑近把它一层层拆开看。</p>
       <div class="h-chips" role="group" aria-label="18 种芯片"><p><b class="calc">算</b><button type="button" data-hash="chip/cpu">CPU</button><button type="button" data-hash="chip/gpu">GPU</button><button type="button" data-hash="chip/ai">AI 芯片</button><button type="button" data-hash="chip/soc">手机 SoC</button><button type="button" data-hash="chip/mcu">单片机</button><button type="button" data-hash="chip/fpga">FPGA</button></p><p><b class="store">存</b><button type="button" data-hash="chip/hbm">HBM</button><button type="button" data-hash="chip/dram">内存 DRAM</button><button type="button" data-hash="chip/nand">闪存 NAND</button><button type="button" data-hash="chip/nor">NOR 闪存</button><button type="button" data-hash="chip/rcd">内存接口</button><button type="button" data-hash="chip/ctrl">存储控制</button></p><p><b class="power">管电和感知</b><button type="button" data-hash="chip/pmic">电源管理</button><button type="button" data-hash="chip/igbt">硅功率器件</button><button type="button" data-hash="chip/sic">碳化硅器件</button><button type="button" data-hash="chip/rf">射频</button><button type="button" data-hash="chip/signal">信号链</button><button type="button" data-hash="chip/cis">图像传感器</button></p></div>
       <div class="h-go"><button type="button" class="btn main" data-tour="first">开始参观（39 步）</button><button type="button" class="btn" data-tour="last" hidden></button></div>
       <p class="h-prog" hidden></p>
@@ -59,6 +59,7 @@
   <div id="grip" role="separator" aria-orientation="vertical" aria-valuemin="340" aria-valuemax="720" aria-valuenow="430" aria-label="拖动改讲解的宽窄，双击恢复" title="左右拖，改讲解的宽窄；双击恢复" tabindex="0"></div>
   <button type="button" id="unfold" hidden>打开讲解</button>
   <nav id="rail" aria-label="这里的站点" hidden></nav>
+  <div id="kit" role="group" aria-label="看这颗芯片" hidden></div>
   <div id="side"><div id="mini"></div><div id="zoomer" role="group" aria-label="看模型"><button type="button" data-z="in" aria-label="放大" title="放大">＋</button><button type="button" data-z="out" aria-label="缩小" title="缩小">－</button><button type="button" data-z="l" title="往左转">左转</button><button type="button" data-z="r" title="往右转">右转</button><button type="button" data-z="home" title="回到正面">回到正面</button><button type="button" data-z="motion" aria-pressed="true">动画</button></div></div>
 </main>
 <div id="find" class="dlg" role="dialog" aria-modal="true" aria-labelledby="fT" hidden><div class="f-box">

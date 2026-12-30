@@ -37,7 +37,7 @@ export const TOUR = [
   { ch: 4, d: 'packaging', s: 'cowos', st: 'cowos', from: 'diced', at: 1, view: 'whole', t: '你这颗 AI 芯片，走另一条路', x: '它不打金线，而是和 HBM 内存一起贴在中介层上，再装到大基板上。刚才的“粘、接、包”换成了更贵的做法。' },
   { ch: 4, d: 'packaging', s: 'final-test', st: 'test', at: 0, t: '最后一次体检', x: '两条路到这里会合：装好以后再测一遍功能、速度和温度，合格的按等级卖。' },
   { ch: 5, d: 'packaging', s: 'shipping', st: 'ship', at: 0, t: '出厂', x: '小芯片装进编带，大芯片装进托盘，送到客户工厂焊上主板。从画图纸到这里，常常要两三年。接下来送它出城，装进机器。' },
-  { ch: 6, town: 'chip/ai', st: 'gate', from: null, t: '出城门，来到新城', x: '城墙里讲芯片怎么造，城墙外讲芯片用在哪。亮着的这条线，就是你这颗 AI 芯片刚走过的路。旁边另外 17 种芯片，也各有各的路，点哪颗就亮哪条。', chips: ['ai', 'gpu', 'cpu', 'soc'] },
+  { ch: 6, town: 'chip/ai', st: 'gate', from: null, t: '出城门，来到新城', x: '城墙里讲芯片怎么造，城墙外讲芯片用在哪。亮着的这条线，就是你这颗 AI 芯片刚走过的路。旁边另外 17 种芯片，也各有各的路。参观完点开一颗，能一层层拆开看，也能看它的路。', chips: ['ai', 'gpu', 'cpu', 'soc'] },
   { ch: 6, town: 'machine/server', st: 'rack', from: null, t: '装进 AI 服务器', x: '一颗芯片单独什么也干不了。它要和 HBM、CPU、内存条、固态硬盘、供电芯片凑到同一台机器里，才能开工。', chips: ['ai', 'hbm', 'cpu', 'dram', 'nand', 'pmic'] },
   { ch: 6, town: 'machine/server', st: 'near', from: null, t: '数据从远到近，一趟趟搬过来', x: '模型平时存在固态硬盘里，开工前搬进内存条，马上要用的再搬进贴在身边的 HBM。越近越快、越贵、装得越少。算得再快，料送慢了也得等。', chips: ['nand', 'dram', 'hbm', 'ai'] },
   { ch: 6, town: 'machine/server', view: 'city', st: 'loop', from: null, t: '机器又提出新要求，回到图纸', x: '模型越做越大，机器就要更宽的路、更省电的芯片。新要求顺着左边那条路进城，回到设计小区，下一代又从头开始。你已经走完了一颗芯片的一生。' },

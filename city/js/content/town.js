@@ -20,6 +20,7 @@ export const MACHINES = [
   { id: 'pc', name: '电脑', x: 0, z: 210, w: 68, d: 42, k: 0.84, pins: [['cpu', -21.5, 24, 1], ['dram', -12, 27, 2], ['gpu', -21, 18.5, 9], ['nand', -13, 11, 3], ['pmic', -30, 22, -2]] },
   { id: 'car', name: '智能电车', x: 70.5, z: 210, w: 68, d: 42, k: 0.9, pins: [['soc', -2.4, 11.5, 6], ['dram', 2, 11, 9.5], ['mcu', 6, 11.5, 5], ['sic', -20, 13, 2], ['igbt', 20.5, 13, 2], ['cis', 8.6, 21, -5], ['rf', 32, 8.5, 1], ['signal', -9, 9, 8]] },
 ];
+export const PLINTH = 2.2; // 拆解台多高
 // 两座城的大牌子
 export const CITIES = [{ id: 'old', name: '老城', tag: '造芯片', x: -92, z: -84, small: [-64, -88] }, { id: 'new', name: '新城', tag: '用芯片', x: -92, z: 246, small: [56, 251] }];
 // 地址栏里的 chip/hbm、machine/server → 对应的那一条；写错了就是 undefined

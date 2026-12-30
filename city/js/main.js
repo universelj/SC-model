@@ -6,7 +6,7 @@ import { onPop, leave, depth as dialogs } from './ui/dialog.js';
 
 const $ = (s) => document.querySelector(s), root = document.documentElement, body = document.body, panel = $('#panel'), rail = $('#rail');
 const narrow = matchMedia('(max-width: 760px), (orientation: portrait) and (max-width: 1024px)');
-const S = { did: null, i: 0, beat: 0, tour: null, town: null, tab: 'talk' }; // 在哪个小区、第几站、第几个看点、参观第几步（从 0 数）、新城的哪颗芯片或哪台机器（chip/hbm、machine/pc）、哪个页签
+const S = { did: null, i: 0, beat: 0, tour: null, town: null, road: false, open: true, tab: 'talk' }; // road 看一颗芯片的制造路线；open 芯片是不是拆开着； 在哪个小区、第几站、第几个看点、参观第几步（从 0 数）、新城的哪颗芯片或哪台机器（chip/hbm、machine/pc）、哪个页签
 const inside = () => !!(S.did || S.town || S.tour != null);
 let P = null, world = null, voice = null, fold = false, auto = false, list = false, sheet = 'half';
 
@@ -17,16 +17,16 @@ const pack = () => (packing ||= Promise.all([import('./ui/panel.js'), import('./
 }).catch((e) => { packing = null; toast('讲解没有加载出来，请检查网络后刷新页面。'); throw e; }));
 
 /* ---------- 地址 ---------- */
-const hashOf = (s) => (s.tour != null ? `tour/${s.tour + 1}` : s.town ? s.town : !s.did ? '' : !s.i && !s.beat ? s.did : `${s.did}/${byId[s.did].stations[s.i].id}${s.beat ? '/' + s.beat : ''}`);
+const hashOf = (s) => (s.tour != null ? `tour/${s.tour + 1}` : s.town ? s.town + (s.road ? '/road' : s.beat ? `/${s.beat}` : '') : !s.did ? '' : !s.i && !s.beat ? s.did : `${s.did}/${byId[s.did].stations[s.i].id}${s.beat ? '/' + s.beat : ''}`);
 const TOWN = /^(tour|chip|machine)(\/|$)/; // 这几种地址，上一层都是全城
-const levelOf = (h) => (!h ? 0 : TOWN.test(h) ? 1 : h.split('/').length);
-const parentOf = (h) => (TOWN.test(h) ? '' : h.split('/').slice(0, -1).join('/'));
+const levelOf = (h) => (!h ? 0 : TOWN.test(h) ? Math.max(1, h.split('/').length - 1) : h.split('/').length);
+const parentOf = (h) => (TOWN.test(h) ? h.split('/').slice(0, -1).filter((x, i, l) => l.length > 1).join('/') : h.split('/').slice(0, -1).join('/'));
 const OVER = /^(find|topic|co|term)(\/|$)/, OLD = { 'packaging/bond': 'packaging/bonding', 'equip/anneal': 'equip/furnace' };
 function parse(h) {
   h = OLD[h] || h; const [a, b, c] = h.split('/');
   if (a === 'tour') return { tour: Math.max(0, (parseInt(b, 10) || 1) - 1) };
-  if (!byId[a]) return { did: null, i: 0, beat: 0, tour: null, town: placeOf(h) ? h : null };
-  const s = b && (stationOf(a, b) || byId[a].stations[+b]); return { did: a, i: s ? s.index : 0, beat: s ? Math.max(0, parseInt(c, 10) || 0) : 0, tour: null, town: null };
+  if (!byId[a]) { const p = placeOf(h), chip = p && a === 'chip'; return { did: null, i: 0, beat: chip ? Math.max(0, parseInt(c, 10) || 0) : 0, road: chip && c === 'road', tour: null, town: p ? `${a}/${b}` : null }; }
+  const s = b && (stationOf(a, b) || byId[a].stations[+b]); return { did: a, i: s ? s.index : 0, beat: s ? Math.max(0, parseInt(c, 10) || 0) : 0, road: false, tour: null, town: null };
 }
 /* 往里走才新增历史记录，每次补齐中间的层级：这样浏览器后退永远是“退回上一层” */
 let after = null;
@@ -59,9 +59,9 @@ const openOver = (h, o) => pack().then(() => (h.startsWith('term') ? P.openFind(
 let jumped = false; // 现在这一页是不是跳过来的
 function enter(h) {
   jumped = !!history.state?.jump;
-  const t = parse(h), was = { ...S }; if (t.tour != null) { S.tour = t.tour; S.beat = 0; S.tab = 'talk'; } else Object.assign(S, t); list = false; stopVoice();
+  const t = parse(h), was = { ...S }; if (t.tour != null) { S.tour = t.tour; S.beat = 0; S.road = false; S.tab = 'talk'; } else Object.assign(S, t); list = false; stopVoice();
   if (S.did !== was.did || S.i !== was.i || S.tour !== was.tour || S.town !== was.town) { if (narrow.matches && sheet === 'full') setSheet('half'); }
-  if (S.beat && S.beat !== was.beat) S.tab = 'talk'; return apply();
+  if (S.town && S.town !== was.town) S.open = true; if ((S.beat && S.beat !== was.beat) || S.road !== was.road) S.tab = 'talk'; return apply();
 }
 // 参观中点了圆点：只换讲解，不换步
 function toBeat(n) { if (S.tour != null) { S.beat = n === P.stepBeat(S.tour) ? 0 : n; S.tab = 'talk'; list = false; stopVoice(); return apply(); } S.tab = 'talk'; return visit(hashOf({ ...S, beat: n })); }
@@ -69,15 +69,16 @@ let turn = 0;
 async function apply(dur) {
   const my = ++turn; body.classList.toggle('in', inside()); body.classList.toggle('touring', S.tour != null);
   if (inside() && !P) { wait(); await pack(); if (my !== turn) return; }
-  if (S.tour != null) { S.tour = Math.min(S.tour, P.TOUR.length - 1); const T = P.TOUR[S.tour]; S.town = T.town || null; S.did = T.d || null; S.i = T.d ? stationOf(T.d, T.s).index : 0; store.set('sc-tour', S.tour); }
-  if (S.town) { S.beat = 0; store.see(S.town); }
+  if (S.tour != null) { S.tour = Math.min(S.tour, P.TOUR.length - 1); const T = P.TOUR[S.tour]; S.town = T.town || null; S.did = T.d || null; S.road = false; S.i = T.d ? stationOf(T.d, T.s).index : 0; store.set('sc-tour', S.tour); }
+  if (S.town) { S.beat = S.tour == null && S.town.startsWith('chip') ? Math.min(S.beat, P.beatsIn(S.town.slice(5))) : 0; if (S.beat) S.open = true; store.see(S.town); }
   if (S.did) { S.beat = Math.min(S.beat, P.beatsOf(S.did, S.i).length - 1); if (S.i) store.see(`${S.did}/${byId[S.did].stations[S.i].id}`); }
   render(); world?.sync(dur); if (auto) runAuto();
 }
 function advance(k) {
   if (!inside()) return k > 0 ? (visit(ORDER[0]), true) : false;
   if (S.tour != null) { if (S.beat) { S.beat = 0; apply(); return true; } const n = S.tour + k; if (n < 0) return false; if (n >= P.TOUR.length) { setAuto(false); visit('machine/server'); toast('走完了。接下来可以点别的芯片，或者去“查一查”看专题。'); return false; } visit(`tour/${n + 1}`); return true; }
-  if (S.town) { const n = PLACES.indexOf(S.town) + k; if (n < 0 || n >= PLACES.length) { if (k > 0) visit(''); return false; } visit(PLACES[n]); return true; }
+  if (S.town) { const L = S.town.startsWith('chip') && !S.road && S.tab === 'talk' ? P.beatsIn(S.town.slice(5)) : 0; if (k > 0 ? S.beat < L : S.beat && L) { visit(hashOf({ ...S, beat: S.beat + k })); return true; }
+    const n = PLACES.indexOf(S.town) + k; if (n < 0 || n >= PLACES.length) { if (k > 0) visit(''); return false; } visit(PLACES[n] + (S.road && PLACES[n].startsWith('chip') ? '/road' : '')); return true; }
   const B = P.beatsOf(S.did, S.i).length - 1, d = byId[S.did];
   if (S.tab === 'talk' && k > 0 && S.beat < B) { visit(hashOf({ ...S, beat: S.beat + 1 })); return true; }
   if (S.tab === 'talk' && k < 0 && S.beat) { visit(hashOf({ ...S, beat: S.beat - 1 })); return true; }
@@ -94,15 +95,22 @@ function render() {
     const keep = same ? panel.querySelector('.p-body')?.scrollTop : 0; P.render(panel, S, { voice: voice?.TTS }); panel.querySelector('.p-body').scrollTop = keep || 0; if (list) paintList();
   }
   const s = S.did && byId[S.did].stations[S.i]; document.title = S.tour != null ? `${P.TOUR[S.tour].t} · 参观半导体城` : S.town ? `${placeOf(S.town).name} · 半导体城` : s ? `${s.name}${S.i ? ` · ${byId[S.did].name}` : ''} · 半导体城` : '半导体城：在 3D 城市里看懂一颗芯片';
-  $('#back').hidden = !inside(); $('#back span').textContent = S.tour != null ? (S.beat ? '回到这一步' : '退出参观') : S.beat ? byId[S.did].stations[S.i].name : S.i ? byId[S.did].short + '总览' : '全城'; $('#back').setAttribute('aria-label', `返回：${$('#back span').textContent}`);
+  $('#back').hidden = !inside(); $('#back span').textContent = S.tour != null ? (S.beat ? '回到这一步' : '退出参观') : S.town ? (S.beat || S.road ? placeOf(S.town).name : '全城') : S.beat ? byId[S.did].stations[S.i].name : S.i ? byId[S.did].short + '总览' : '全城'; $('#back').setAttribute('aria-label', `返回：${$('#back span').textContent}`);
   for (const b of $('#dnav').children) { const on = (b.dataset.d || null) === S.did; // 新城没有单独的按钮，亮“全城”
     b.classList.toggle('on', on); if (on) { b.setAttribute('aria-current', 'page'); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } else b.removeAttribute('aria-current'); }
-  renderRail(); paintSay(voice?.isSpeaking()); mini?.render(); body.style.setProperty('--go', S.tour != null ? `${((S.tour + 1) / P.TOUR.length) * 100}%` : '0%');
+  paintKit(); renderRail(); paintSay(voice?.isSpeaking()); mini?.render(); body.style.setProperty('--go', S.tour != null ? `${((S.tour + 1) / P.TOUR.length) * 100}%` : '0%');
 }
 function paintHome() {
   const n = store.get('sc-tour', null), all = DISTRICTS.reduce((a, d) => a + d.stations.length - 1, 0), seen = DISTRICTS.reduce((a, d) => a + d.stations.slice(1).filter((s) => store.seen(`${d.id}/${s.id}`)).length, 0), b = panel.querySelector('[data-tour="last"]');
   if (b) { b.hidden = !n; b.textContent = `接着上次，从第 ${n + 1} 步走`; } const p = panel.querySelector('.h-prog'); if (p) { p.hidden = !seen; p.innerHTML = `<span>看过 <b>${seen}</b> / ${all} 站</span><i class="meter"><i style="width:${(seen / all) * 100}%"></i></i>`; }
 }
+/* 模型下面那几个按钮：合上、拆开、再放大、看制造路线。只在看一颗芯片时出来 */
+const kit = $('#kit');
+function paintKit() {
+  const id = S.town?.startsWith('chip') && S.tour == null ? S.town.slice(5) : null; kit.hidden = !id || !world; if (kit.hidden) return; const n = P.layersOf(id), z = S.beat > n;
+  kit.dataset.z = z ? 1 : 0; kit.innerHTML = S.road ? `<button type="button" class="btn main" data-hash="chip/${id}">回到芯片，拆开看</button>` : `<p>${z ? '放大示意，不按真实比例' : '拖动可以转着看，点一层看讲解。厚度放大过'}</p>${z ? `<button type="button" class="btn" data-hash="chip/${id}">看整颗芯片</button>` : `<button type="button" class="btn" data-k="open" aria-pressed="${S.open}">${S.open ? '合上' : '拆开'}</button><button type="button" class="btn" data-hash="chip/${id}/${n + 1}">再放大</button>`}<button type="button" class="btn" data-hash="chip/${id}/road">看制造路线</button>`;
+}
+kit.addEventListener('click', (e) => { if (!e.target.closest('[data-k="open"]')) return; S.open = !S.open; if (!S.open && S.beat) return visit(S.town); render(); world?.sync(); });
 /* 新城的 18 种芯片和三台机器，按类分好 */
 const townGroups = () => [...KINDS.map((k) => [k.name, CHIPLIST.filter((c) => c.kind === k.id).map((c) => ({ key: `chip/${c.id}`, name: c.name, css: k.css }))]), ['机器', MACHINES.map((m) => ({ key: `machine/${m.id}`, name: m.name }))]];
 /* 站点单子、参观目录：盖在面板里，不另开窗 */
@@ -200,10 +208,10 @@ const setPW = (w) => { if (w) root.style.setProperty('--pw', `${Math.round(Math.
 /* ---------- 3D 世界 ---------- */
 let motion = store.get('sc-motion', 1) !== 0, mini = null;
 const ui = {
-  state: () => ({ did: S.did, i: S.i, beat: S.beat, town: S.town, step: S.tour == null ? null : { st: P.TOUR[S.tour].st, at: P.stepBeat(S.tour), view: P.TOUR[S.tour].view } }),
+  state: () => ({ did: S.did, i: S.i, beat: S.beat, town: S.town, road: S.road, open: S.open, step: S.tour == null ? null : { st: P.TOUR[S.tour].st, at: P.stepBeat(S.tour), view: P.TOUR[S.tour].view } }),
   beats: (d, i) => P.beatsOf(d, i), route: (id) => P.CHIPS[id].path.map(([k]) => { const [d, s] = k.split('/'); return [d, stationOf(d, s).index]; }), inside: (id) => P.usedIn(id), visit: (h) => go(h), narrow: () => narrow.matches,
   free() { const t = topH(), n = narrow.matches; return n ? { x0: 10, x1: innerWidth - 10, y0: t + 6, y1: innerHeight - (sheet === 'peek' ? PEEK : SNAP.half()) - 8 } : { x0: 20, x1: innerWidth - (fold ? 60 : panel.offsetWidth) - 20, y0: t + 8, y1: innerHeight - (inside() ? 78 : 24) }; },
-  solid: () => [$('#top'), panel, rail, $('#zoomer'), $('#mini')], go: (d, i) => go(hashOf({ did: d, i, beat: 0, tour: null })), beat: toBeat, back: goBack,
+  solid: () => [$('#top'), panel, rail, $('#zoomer'), $('#mini'), $('#kit')], go: (d, i) => go(hashOf({ did: d, i, beat: 0, tour: null })), beat: toBeat, back: goBack,
   flying: (on) => body.classList.toggle('flying', on), busy: (on) => { $('#soon').hidden = !on; }, eye: (p) => mini?.eye(p), failed(e) { console.error(e); toast('这个小区的模型没有加载出来，先看简化的。'); },
 };
 const paintMotion = () => { const b = $('#zoomer [data-z="motion"]'); b.setAttribute('aria-pressed', motion); b.title = motion ? '机器会动，点一下关掉' : '机器不动，点一下打开'; };

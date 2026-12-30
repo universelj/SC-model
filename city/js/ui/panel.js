@@ -19,9 +19,9 @@ import { esc, linker, refs, refText, coRow, splitLead, ICON, FOOT } from './text
 import { bomHTML, tearsOf } from './bom.js';
 import { trendChart, figure } from './chart.js';
 import { xsec } from './xsec.js';
-import { CHIPS, usedIn, tabsOf, townBody, townHead, townChips, intoHTML } from './town.js';
+import { CHIPS, usedIn, tabsOf, townBody, townHead, townChips, intoHTML, PARTS, layersOf, beatsIn, partAt } from './town.js';
 
-export { TOUR, CHAPTERS, CHIPS, usedIn };
+export { TOUR, CHAPTERS, CHIPS, usedIn, PARTS, layersOf, beatsIn };
 export const PAGES = { design, fab, equip, materials, packaging };
 export const TABS = [['talk', '讲解'], ['tear', '拆解图'], ['list', '清单'], ['num', '数字'], ['co', '公司']];
 const NONE = [];
@@ -69,19 +69,22 @@ function cos({ did, i }) { const k = byId[did].stations[i].id; return coList(PAG
 const VIEW = { talk, tear, list: ({ did, i }) => bomHTML(did, byId[did].stations[i]), num: nums, co: cos };
 
 /* ---------- 整块面板 ---------- */
-export const title = ({ did, i, beat, tour, town }) => (tour != null && !beat ? TOUR[tour].t : town ? townHead(town).title : beatsOf(did, i)[beat].t);
+export const title = ({ did, i, beat, tour, town, road }) => (tour != null && !beat ? TOUR[tour].t : town ? townHead(town, beat, road).title : beatsOf(did, i)[beat].t);
 const head = (S, where, sub, tabs, tab, voice, nt = 0) => `<button type="button" class="grab" data-a="grab" aria-label="拉高或放低讲解"><i></i></button>
   <header class="p-head"><div class="p-top"><button type="button" class="where" data-a="list" title="${S.tour != null ? '看全部步骤' : S.town ? '看全部芯片和机器' : '看全部站点'}">${esc(where)}${ICON.next}</button>${voice ? '<button type="button" class="ico say" data-a="say"></button>' : ''}<button type="button" class="ico fold" data-a="fold" aria-label="收起讲解" title="收起讲解，看完整画面">${ICON.side}</button></div>
-  <h2 id="pTitle" tabindex="-1">${S.beat ? `<i>${S.beat}</i>` : ''}${esc(title(S))}</h2>${sub ? `<p class="p-sub">${esc(sub)}</p>` : ''}
+  <h2 id="pTitle" tabindex="-1">${S.town ? (townHead(S.town, S.beat).no ? `<i>${townHead(S.town, S.beat).no}</i>` : '') : S.beat ? `<i>${S.beat}</i>` : ''}${esc(title(S))}</h2>${sub ? `<p class="p-sub">${esc(sub)}</p>` : ''}
   <div class="tabs" role="tablist" aria-label="${S.town ? '这一页的资料' : '这一站的资料'}">${tabs.map(([id, name]) => `<button type="button" role="tab" id="tab-${id}" aria-controls="pBody" aria-selected="${id === tab}" tabindex="${id === tab ? 0 : -1}" data-tab="${id}">${name}${id === 'tear' && nt > 1 ? `<sup>${nt}</sup>` : ''}</button>`).join('')}</div></header>`;
 const foot = (dots, after, full = '') => `<footer class="p-foot"><button type="button" class="btn ico2" data-a="prev" aria-label="上一处">${ICON.back}</button><div class="dots">${dots}</div><button type="button" class="btn main" data-a="next"${full}><span>${esc(after)}</span>${ICON.next}</button></footer>`;
 const body = (tab, html) => `<div class="p-body v-${tab}" id="pBody" role="tabpanel" aria-labelledby="tab-${tab}" tabindex="0">${html}</div>`;
 const stepNo = (tour) => `第 ${tour + 1} / ${TOUR.length} 步 · ${CHAPTERS[TOUR[tour].ch]}`, stepAfter = (tour) => (tour + 1 < TOUR.length ? '下一步' : '走完了');
 /* 新城的一颗芯片、一台机器，或者参观走到新城的一步 */
 function renderTown(el, S, voice) {
-  const { town, tour } = S, h = townHead(town), tabs = tabsOf(town), tab = tabs.some(([id]) => id === S.tab) ? S.tab : 'talk', T = tour != null && TOUR[tour];
-  const html = T && tab === 'talk' ? `<p class="key">${linker('town')(T.x)}</p>${drawing(tour)}${T.chips ? townChips(T.chips) : ''}` : townBody(town, tab, { pages: PAGES, cos: coList });
-  el.innerHTML = head(S, T ? stepNo(tour) : h.where, T ? h.title : h.sub, tabs, tab, voice) + body(tab, html) + foot('', T ? stepAfter(tour) : town.startsWith('chip') ? '下一颗' : '下一台');
+  const { town, tour, road } = S, beat = tour != null ? 0 : S.beat || 0, h = townHead(town, beat, road), tabs = tabsOf(town), tab = tabs.some(([id]) => id === S.tab) ? S.tab : 'talk', T = tour != null && TOUR[tour], id = town.slice(5), chip = !T && !road && town.startsWith('chip');
+  const html = T && tab === 'talk' ? `<p class="key">${linker('town')(T.x)}</p>${drawing(tour)}${T.chips ? townChips(T.chips) : ''}` : townBody(town, tab, { pages: PAGES, cos: coList, beat, road });
+  const n = chip ? layersOf(id) : 0, all = chip ? beatsIn(id) : 0, z = beat > n, dot = (k, w, t) => `<button type="button" data-beat="${k}"${k === beat ? ' class="on" aria-current="true"' : ''} title="${esc(t)}" aria-label="${esc(t)}">${w}</button>`, l = z ? PARTS[id]?.zoom.parts : PARTS[id]?.parts;
+  const dots = chip ? dot(0, z ? '↑' : '<i></i>', '整颗芯片') + (z ? dot(n + 1, '<i></i>', PARTS[id].zoom.name) : '') + l.map((p, k) => dot((z ? n + 2 : 1) + k, k + 1, p[1])).join('') + (z ? '' : dot(n + 1, '＋', `再放大：${PARTS[id].zoom.name}`)) : '';
+  const after = T ? stepAfter(tour) : !chip || tab !== 'talk' || beat === all ? (town.startsWith('chip') ? '下一颗' : '下一台') : beat === n ? '再放大' : z ? '下一样' : '下一层';
+  el.innerHTML = head({ ...S, beat }, T ? stepNo(tour) : h.where, T ? h.title : h.sub, tabs, tab, voice) + body(tab, html) + foot(dots, after); if (chip) el.querySelector('.dots').classList.add('many');
 }
 export function render(el, S, { voice }) {
   if (S.town) return renderTown(el, S, voice);
@@ -91,4 +94,4 @@ export function render(el, S, { voice }) {
   el.innerHTML = head(S, where, beat || tour != null ? s.name : '', TABS, tab, voice, i ? nt : 0) + body(tab, VIEW[tab](S)) + foot(n ? B.map((b, k) => `<button type="button" data-beat="${k}"${k === beat ? ' class="on" aria-current="true"' : ''} title="${esc(k ? b.t : '整体介绍')}" aria-label="${esc(k ? `看点 ${k}：${b.t}` : '整体介绍')}">${k || '<i></i>'}</button>`).join('') : '', after, full);
   return undefined;
 }
-export const plain = (el) => { const b = el.querySelector('.p-body').cloneNode(true); b.querySelectorAll('.quiz, .stops, .road, .into, .chipset, .xsec, .xleg, .ref, svg').forEach((x) => x.remove()); b.querySelectorAll('h3').forEach((h) => h.append('：')); return `${el.querySelector('h2').textContent}。${b.textContent}`; };
+export const plain = (el) => { const b = el.querySelector('.p-body').cloneNode(true); b.querySelectorAll('.layers, .acts, .zoomin, .quiz, .stops, .road, .into, .chipset, .xsec, .xleg, .ref, svg').forEach((x) => x.remove()); b.querySelectorAll('h3').forEach((h) => h.append('：')); return `${el.querySelector('h2').textContent}。${b.textContent}`; };

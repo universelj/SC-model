@@ -8,7 +8,7 @@ import { BASE } from '../kit.js';
 
 const SUN = new THREE.Vector3(70, 105, 50), RINGS = [[0.4, 0.28], [1.3, 0.34], [4.2, 0.38]]; // 太阳在哪边；天光往外看多远（米）、各占多少
 const F = (n) => n.toFixed(4), VARY = 'varying vec3 vAt;\n';
-const head = (size) => `uniform sampler2D hMap, nMap; uniform highp sampler2DShadow sMap; uniform mat4 sMat; uniform vec4 hBox, hSet, sSet; vec3 nook = vec3(1.);
+const head = (size) => `uniform sampler2D hMap, nMap; uniform highp sampler2DShadow sMap; uniform mat4 sMat; uniform vec4 hBox, hSet, sSet; uniform float sDim; vec3 nook = vec3(1.);
 float sunAt(vec3 n) { // 0 = 全在影子里，1 = 全晒到。先沿着面往外挪一点再比，免得自己挡自己；取四处平均，影子的边就是软的
   float c = dot(n, sSet.xyz); if (c <= 0.) return 0.; // 背着太阳，本来就晒不到
   vec3 p = (sMat * vec4(vAt + n * (sSet.w * 2.4 * sqrt(max(0., 1. - c * c)) + .004), 1.)).xyz;
@@ -33,15 +33,15 @@ export function createShade(renderer, scene, { size }) {
   const sky = new THREE.HemisphereLight(0xf4f7fd, 0xe2d3ba, 1.25), sun = new THREE.DirectionalLight(0xfffaf0, 2.7), fill = new THREE.DirectionalLight(0xffffff, 0.7);
   fill.position.set(-25, 40, 90); scene.add(sky, sun, sun.target, fill);
   // hSet：天光暗多少、一米几格（取 log2）、太阳光跟着暗几成、环境贴图给漫反射留几成。sSet：太阳方向、深度图一格几米
-  const U = { hMap: { value: null }, nMap: { value: null }, sMap: { value: null }, sMat: { value: new THREE.Matrix4() }, hBox: { value: new THREE.Vector4(0, 0, 1, 1) }, hSet: { value: new THREE.Vector4(0, 0, 0.35, 0.3) }, sSet: { value: new THREE.Vector4(0, 1, 0, 0) } };
-  const HEAD = head(size), dark = 0.9;
+  const U = { hMap: { value: null }, nMap: { value: null }, sMap: { value: null }, sMat: { value: new THREE.Matrix4() }, hBox: { value: new THREE.Vector4(0, 0, 1, 1) }, hSet: { value: new THREE.Vector4(0, 0, 0.35, 0.3) }, sSet: { value: new THREE.Vector4(0, 1, 0, 0) }, sDim: { value: 0 } };
+  const HEAD = head(size); let dark = 0.9;
   // 所有受光的材质都接上（按钮、文字、线条不受光，不管）
   THREE.Material.prototype.onBeforeCompile = function (s) {
     if (!s.fragmentShader.includes('#include <lights_fragment_begin>')) return;
     Object.assign(s.uniforms, U);
     s.vertexShader = VARY + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 at = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\nat = instanceMatrix * at;\n#endif\nvAt = (modelMatrix * at).xyz; }');
     s.fragmentShader = VARY + s.fragmentShader.replace('void main() {', HEAD + 'void main() {')
-      .replace('#include <lights_fragment_begin>', 'vec3 worldN = inverseTransformDirection(normal, viewMatrix); float sunny = hSet.x > 0. ? sunAt(worldN) : 1.;\n' + THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n#if UNROLLED_LOOP_INDEX == 0\ndirectLight.color *= sunny;\n#endif'))
+      .replace('#include <lights_fragment_begin>', 'vec3 worldN = inverseTransformDirection(normal, viewMatrix); float sunny = hSet.x > 0. ? mix(sDim, 1., sunAt(worldN)) : 1.;\n' + THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n#if UNROLLED_LOOP_INDEX == 0\ndirectLight.color *= sunny;\n#endif'))
       .replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('getIBLIrradiance( geometryNormal )', 'getIBLIrradiance( geometryNormal ) * hSet.w'))
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nnook = mix(vec3(1.), vec3(.40, .34, .30), clamp(nookAt(worldN) * hSet.x, 0., 1.));\nreflectedLight.indirectDiffuse *= nook; reflectedLight.indirectSpecular *= nook; reflectedLight.directDiffuse *= mix(vec3(1.), nook, hSet.z);');
   };
@@ -64,6 +64,8 @@ export function createShade(renderer, scene, { size }) {
       sun.target.position.set(x, 0, z); sun.position.copy(SUN).add(sun.target.position); Object.assign(ray, { left: -r, right: r, top: r, bottom: -r }); ray.position.copy(sun.position); ray.lookAt(sun.target.position); ray.updateProjectionMatrix(); ray.updateMatrixWorld();
       U.sMat.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(ray.projectionMatrix).multiply(ray.matrixWorldInverse); const n = SUN.clone().normalize(); U.sSet.value.set(n.x, n.y, n.z, (2 * r) / size);
     },
+    // 拆开看时影子和暗角都淡一点：上面悬着的一层，不能把下面的全压黑
+    mood(k) { dark = 0.9 * k; U.sDim.value = 1 - k; },
     // 重拍：只拍会投影子的（细小零件、玻璃、吊顶不算）
     shoot() {
       const hid = [], back = scene.background, was = renderer.getRenderTarget(), color = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
