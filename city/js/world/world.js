@@ -204,6 +204,7 @@ export function createWorld({ canvas, baked, ui }) {
     Object.assign(veil.style, { transition: 'none', opacity: 1 }); void veil.offsetWidth; Object.assign(veil.style, { transition: 'opacity .7s ease', opacity: 0 });
   }
   function flyTo(w, quick) {
+    wheel.left = 0; // 滚轮没走完的那一截不要了，免得到了地方又自己缩放一下
     [off.tx, off.ty] = w.off || [off.tx, off.ty]; const g = glide(camera.position.clone(), target.clone(), w.pos, w.tgt), o0 = [off.x, off.y], f0 = camera.fov, f1 = w.fov || (w.off ? lens : f0), run = (o) => ({ t: 0, k: 0, ease, o0, f0, f1, ...o }); wake();
     if (calm && !quick) { dissolve(); fly = null; camera.position.copy(w.pos); target.copy(w.tgt); zoomTo(f1); shift(off.tx, off.ty); land(); return; }
     if (g.turn > TURN) { // 转向很大：旧画面往后退着淡出，新画面从稍远处推近，不在画面里转圈
