@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { C, FONT } from '../kit.js';
 
 const TILT = THREE.MathUtils.degToRad(44), PX = 72, SIZE = 2048; // 斜面往后仰多少；一行字在图上多少像素高；整张字图多大
-const INK = '#1f1b16', PALE = '#fbf7ee', TAN = '#8a7150', LINE = '#c3ab85';
+const INK = '#5f4b34', PALE = '#fbf7ee', TAN = '#8a7150', LINE = '#e0d3bc', TAG = '#ebe1cf'; // 字用棕色、不用黑色，边也淡：牌子退到模型后面去
 
 /* 牌子 it：{ id, key, text, short, tag, css 底色, dot 色点, x, z, a, c 模型半宽半深, y 地面高, h 牌面高, max 最宽, gap 离模型多远, slide 往旁边挪多少（按朝向 0 南 1 东 2 北 3 西）, side 某个朝向单独的 gap 和 slide, lift 底座垫高多少, to / row 机器里的芯片：细线指到哪、和谁排一排, style: 'plate' | 'ground' | 'plaque' } */
 export function createSigns(soft) {
@@ -13,25 +13,25 @@ export function createSigns(soft) {
   const wire = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, side: THREE.DoubleSide, toneMapped: false })); wire.renderOrder = 10; wire.visible = false; // 细线画在最上面，不会被机箱挡断
   const group = new THREE.Group(); group.add(body, face, wire); for (const o of [face, body, wire]) o.frustumCulled = false;
   const cells = new Map(); let sx = 0, sy = 0, row = 0, full = false, list = [], side = -1, stamp = '';
-  const font = (px, w = 700) => `${w} ${px}px ${FONT}`;
+  const font = (px, w = 500) => `${w} ${px}px ${FONT}`;
 
   // 一块牌面画一次，记住它在图上的位置
   function cell(it) {
     const key = [it.style, it.text, it.tag, it.css, it.dot, it.sub].join('|'); if (cells.has(key)) return cells.get(key);
     const big = it.style === 'ground' ? 2.4 : it.style === 'plaque' ? 1.3 : 1, H = Math.round(PX * big), fs = Math.round(H * (it.style === 'ground' ? 0.86 : 0.66)), ts = Math.round(H * (it.style === 'ground' ? 0.42 : 0.42)), pad = it.style === 'ground' ? 8 : Math.round(H * 0.26), gap = Math.round(H * 0.2);
-    g.font = font(fs); const tw = g.measureText(it.text).width; g.font = font(ts, 700); const gw = it.tag ? g.measureText(it.tag).width + ts * 0.9 : 0; g.font = font(fs * 0.7, 700); const uw = it.sub ? g.measureText(it.sub).width + gap * 1.4 : 0; const dw = it.dot ? fs * 0.42 : 0;
+    const heavy = it.style === 'ground' ? 700 : undefined; g.font = font(fs, heavy); const tw = g.measureText(it.text).width; g.font = font(ts); const gw = it.tag ? g.measureText(it.tag).width + ts * 0.9 : 0; g.font = font(fs * 0.7); const uw = it.sub ? g.measureText(it.sub).width + gap * 1.4 : 0; const dw = it.dot ? fs * 0.42 : 0;
     const w = Math.ceil(pad * 2 + tw + (gw && gw + gap) + (dw && dw + gap * 0.8) + uw); if (sx + w + 6 > SIZE) { sx = 0; sy += row + 6; row = 0; } if (sy + H > SIZE) { if (full) console.warn('字图放不下', it.text); full = true; return { u0: 0, v0: 0, u1: 0, v1: 0, k: w / H }; }
     const X = sx, Y = sy, cy = Y + H / 2; let x = X + pad; g.textBaseline = 'middle'; g.textAlign = 'left';
-    if (it.style !== 'ground') { g.fillStyle = it.css || (it.style === 'plaque' ? TAN : PALE); g.fillRect(X - 1, Y - 1, w + 2, H + 2); g.lineWidth = 3; g.strokeStyle = it.css || it.style === 'plaque' ? 'rgba(255,255,255,.55)' : LINE; g.strokeRect(X + 6, Y + 6, w - 12, H - 12); }
+    if (it.style !== 'ground') { g.fillStyle = it.css || (it.style === 'plaque' ? TAN : PALE); g.fillRect(X - 1, Y - 1, w + 2, H + 2); g.lineWidth = 2; g.strokeStyle = it.css || it.style === 'plaque' ? 'rgba(255,255,255,.4)' : LINE; g.strokeRect(X + 6, Y + 6, w - 12, H - 12); }
     const light = it.css || it.style === 'plaque', main = light ? '#fff' : it.style === 'ground' ? TAN : INK;
     if (dw) { g.fillStyle = it.dot; g.beginPath(); g.roundRect(x, cy - dw / 2, dw, dw, 5); g.fill(); x += dw + gap * 0.8; }
-    if (gw) { g.fillStyle = TAN; g.beginPath(); g.roundRect(x, cy - ts * 0.78, gw, ts * 1.56, ts * 0.4); g.fill(); g.fillStyle = '#fff'; g.font = font(ts); g.fillText(it.tag, x + ts * 0.45, cy + ts * 0.06); x += gw + gap; }
-    g.fillStyle = main; g.font = font(fs); g.fillText(it.text, x, cy + fs * 0.05); x += tw; if (uw) { g.font = font(fs * 0.7, 700); g.fillText(it.sub, x + gap * 1.4, cy + fs * 0.1); }
+    if (gw) { const soft = it.style === 'plate'; g.fillStyle = soft ? TAG : TAN; g.beginPath(); g.roundRect(x, cy - ts * 0.78, gw, ts * 1.56, ts * 0.4); g.fill(); g.fillStyle = soft ? TAN : '#fff'; g.font = font(ts); g.fillText(it.tag, x + ts * 0.45, cy + ts * 0.06); x += gw + gap; }
+    g.fillStyle = main; g.font = font(fs, heavy); g.fillText(it.text, x, cy + fs * 0.05); x += tw; if (uw) { g.font = font(fs * 0.7); g.fillText(it.sub, x + gap * 1.4, cy + fs * 0.1); }
     sx += w + 6; row = Math.max(row, H); tex.needsUpdate = true; const c = { u0: X / SIZE, v0: 1 - (Y + H) / SIZE, u1: (X + w) / SIZE, v1: 1 - Y / SIZE, k: w / H }; cells.set(key, c); return c;
   }
 
   // 摆：q = 0 南 1 东 2 北 3 西，镜头在哪边就摆哪边
-  const col = new THREE.Color(), paint = (h) => col.setHex(h).toArray(), BODY = paint(C.tanLight), TRIM = paint(C.tan);
+  const col = new THREE.Color(), paint = (h) => col.setHex(h).toArray(), BODY = paint(C.tanPale), TRIM = paint(C.tanLight);
   function lay() {
     let P = [], K = [], I = []; const LP = [], LK = [], LI = [], FP = [], FU = [], FI = [], quad = (a, b, c, d, color) => { const o = P.length / 3; for (const p of [a, b, c, d]) { P.push(p.x, p.y, p.z); K.push(...color); } I.push(o, o + 1, o + 2, o, o + 2, o + 3); };
     const lead = (p, e, color) => { const keep = [P, K, I], k = col.setHex(color).toArray(); [P, K, I] = [LP, LK, LI]; for (const w of [new THREE.Vector3(0.13, 0, 0), new THREE.Vector3(0, 0.13, 0), new THREE.Vector3(0, 0, 0.13)]) quad(p.clone().sub(w), p.clone().add(w), e.clone().add(w), e.clone().sub(w), k);

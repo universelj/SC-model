@@ -13,7 +13,7 @@ const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return f
 const MIN = 0.26; // 比这还小的零件，远看不到一个像素，不要了
 
 // 一个网格 → 一条记录。盒子 [色,x,y,z,半宽,半高,半深,朝向]；圆柱 [色,x,y,z,上半径,下半径,高,边数,(四元数)]；球 [色,x,y,z,rx,ry,rz,0 整球 1 上半球 2 树冠]；其他存三角面（顶点和序号都只记和前一个的差）
-function shrink(root, out) {
+function shrink(root, out, fine = 1) { // fine：放大了的小区，门槛跟着放大，零件不会因此变多
   const m = new THREE.Matrix4(), im = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), re = new THREE.Matrix4(), e = new THREE.Euler();
   root.updateMatrixWorld(true);
   root.traverse((o) => {
@@ -27,11 +27,11 @@ function shrink(root, out) {
     for (let i = 0; i < n; i++) {
       m.copy(o.matrixWorld); if (o.isInstancedMesh) { o.getMatrixAt(i, im); m.multiply(im); }
       m.decompose(p, q, s); const k = Math.max(Math.abs(s.x), Math.abs(s.y), Math.abs(s.z)), r = g.boundingSphere.radius * k;
-      if (r < MIN) continue;
+      if (r < MIN * fine) continue;
       const c = mat.color.clone(); if (o.isInstancedMesh && o.instanceColor) { const t = new THREE.Color(); o.getColorAt(i, t); c.multiply(t); } if (mat.map) c.set(0xb9bfc6);
       const col = palOf(c), exact = re.compose(p, q, s).elements.every((v, j) => Math.abs(v - m.elements[j]) < 1e-3), ctr = g.boundingBox.getCenter(new THREE.Vector3()), size = g.boundingBox.getSize(new THREE.Vector3()).multiply(s);
       const flat = Math.abs(q.x) + Math.abs(q.z) < 1e-3; e.setFromQuaternion(q, 'YXZ');
-      const [, mid, long] = [Math.abs(size.x), Math.abs(size.y), Math.abs(size.z)].sort((x, y) => x - y); if (mid < (long > 20 ? 0.12 : 0.07)) continue; // 细线远看不到一个像素，镜头一动就一闪一闪
+      const [, mid, long] = [Math.abs(size.x), Math.abs(size.y), Math.abs(size.z)].sort((x, y) => x - y); if (mid < (long > 20 ? 0.12 : 0.07) * fine) continue; // 细线远看不到一个像素，镜头一动就一闪一闪
       const w = ctr.clone().applyMatrix4(m), Q = [R(q.x, 1000), R(q.y, 1000), R(q.z, 1000), R(q.w, 1000)];
       if (exact && /Box|Plane/.test(g.type) && g.attributes.position.count > 3) { // 盒子（含圆角的）
         const rec = [col, ...V(w), R(size.x / 2), R(size.y / 2), R(size.z / 2)];
@@ -43,8 +43,8 @@ function shrink(root, out) {
         const half = (P.thetaLength ?? 3.2) < 1.7, b = m.clone(); out.sph.push([col, ...V(half ? w.setY(w.y - size.y / 2) : w), R(size.x / 2), R(half ? size.y : size.y / 2), R(size.z / 2), half ? 1 : 0]);
       } else if (exact && /Icosahedron/.test(g.type) && g.attributes.position.count === 60) { out.sph.push([col, ...V(w), ...arr(s.toArray().map((k) => k * (P.radius || 1))), 2]);
       } else { // 其他形状：顶点并到格子上，去掉重复的面
-        if (r < 0.45) continue;
-        const cell = Math.min(0.5, Math.max(0.14, r * 0.17)), a = g.attributes.position, idx = g.index, N = idx ? idx.count : a.count, map = new Map(), vs = [], of = [];
+        if (r < 0.45 * fine) continue;
+        const cell = Math.min(0.5, Math.max(0.14, (r / fine) * 0.17)) * fine, a = g.attributes.position, idx = g.index, N = idx ? idx.count : a.count, map = new Map(), vs = [], of = [];
         for (let j = 0; j < a.count; j++) { p.fromBufferAttribute(a, j).applyMatrix4(m); const key = [p.x, p.y, p.z].map((x) => Math.round(x / cell)).join(); let id = map.get(key); if (id === undefined) { id = vs.length; map.set(key, id); vs.push(V(p)); } of.push(id); }
         const seen = new Set(), tri = [];
         for (let j = 0; j < N; j += 3) { const [x, y, z] = [0, 1, 2].map((k) => of[idx ? idx.getX(j + k) : j + k]); if (x === y || y === z || x === z) continue; const key = [x, y, z].sort((u, v) => u - v).join(); if (seen.has(key)) continue; seen.add(key); tri.push(x, y, z); }
@@ -94,7 +94,7 @@ for (const id of ORDER) {
   // 小地图上的建筑轮廓
   const foot = []; g.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !shown(o)) return; box3.setFromObject(o); box3.getSize(size); if (size.y < 0.6 || size.x * size.z < 2.5 || size.x > 60 || size.z > 60) return; foot.push([box3.min.x, box3.min.z, size.x, size.z]); });
   D.foot = foot.sort((x, y) => y[2] * y[3] - x[2] * x[3]).slice(0, 60).map((f) => f.map((n) => R(n, 10)));
-  shrink(a.frame, D.low); shrink(g, D.low); const fat = part(D.low.box) + part(D.low.tilt); result.d[id] = D;
+  shrink(a.frame, D.low); shrink(g, D.low, Math.max(1, (byId[id].k || 1) / 1.05)); const fat = part(D.low.box) + part(D.low.tilt); result.d[id] = D;
   stat[id] = { ...Object.fromEntries(Object.entries(D.low).map(([k, v]) => [k, v.length])), 胖一圈: fat };
 }
 window.__bake = { result, stat };

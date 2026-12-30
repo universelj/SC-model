@@ -15,7 +15,7 @@ import { createSigns } from './signs.js';
 import { BASE } from '../kit.js';
 
 const BG = 0xece7de, UP = new THREE.Vector3(0, 1, 0), TURN = THREE.MathUtils.degToRad(50), LIVE = 14000; // 机器动画：到站或动手操作后再动 14 秒，然后慢慢停下
-const CITY = { x: 0, z: 31, w: 258, d: 304 }, BOUND = { x0: -130, x1: 130, z0: -120, z1: 184 }; // 平移范围：镜头看的点不跑出城外
+const CITY = { x: 0, z: (WALL.z0 + TOWN.z1) / 2, w: TOWN.x * 2 + 8, d: TOWN.z1 - WALL.z0 + 10 }, BOUND = { x0: -WALL.x - 5, x1: WALL.x + 5, z0: WALL.z0 - 5, z1: TOWN.z1 + 6 }; // 平移范围：镜头看的点不跑出城外
 const V3 = (a) => new THREE.Vector3(a[0] / 100, a[1] / 100, a[2] / 100);
 const el = (cls, html, fn) => { const d = document.createElement('button'); d.type = 'button'; d.className = cls; d.innerHTML = html; d.tabIndex = -1; d.addEventListener('pointerdown', (e) => e.stopPropagation()); d.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); return d; };
 
@@ -51,20 +51,20 @@ export function createWorld({ canvas, baked, ui, motion }) {
   /* ---------- 说明牌：字都在模型脚下。远处看小区名，进了小区才摆出各站的；凑近了，小区的牌子收小，不挡后面的模型 ---------- */
   // 手机上 18 个芯片名写在讲解栏最上面，模型上只留三片的牌子。窗口小的时候，牌子做大一点、用短名，才看得清
   const signs = createSigns(soft); scene.add(signs.group); let far = true;
-  const PLATE = { fab: { h: 2.6, gap: 1.9 }, equip: { h: 2.4, gap: 0.7, pitch: 10.2 }, materials: { h: 2, gap: 0.6, pitch: 14 }, design: { h: 1.7, gap: 0.6, pitch: 8.3, front: 2.4, from: 15 }, packaging: { h: 1.7, gap: 0.6, pitch: 7.2, front: 2.9 } }; // front 最前面一排的牌子再往外放一点（封测的展台前面有矮墙）；pitch 两站隔多远：牌子比这还宽，就一前一后错成两排
+  const PLATE = { fab: { h: 2.6, gap: 1.9 }, equip: { h: 3.4, gap: 0.9, pitch: 17 }, materials: { h: 2, gap: 0.6, pitch: 14 }, design: { h: 1.7, gap: 0.6, pitch: 8.3, front: 2.4, from: 15 }, packaging: { h: 1.7, gap: 0.6, pitch: 7.2, front: 2.9 } }; // front 最前面一排的牌子再往外放一点（封测的展台前面有矮墙）；pitch 两站隔多远：牌子比这还宽，就一前一后错成两排
   const SIDE = { design: [, , , { gap: -7, slide: 14 }], fab: [, , { gap: -7, slide: -20 }], materials: [, , { gap: -7 }] }; // 从东、北、西看过去，这几块往里收，不站到路上和河里
   function setSigns() {
     const n = ui.narrow(), f = ui.free(), { did, i, step, town: at } = here, p = placeOf(at), view = !did && at && step?.view !== 'city' ? p : null, chip = view?.kind && view, L = [], close = !!did || !!view || !far, big = n ? 1 : THREE.MathUtils.clamp(930 / (f.x1 - f.x0), 1, 1.38), small = n || big > 1.2;
     const add = (id, name, go, o) => L.push({ id, name, go, text: name, style: 'plate', y: 0, ...o });
     if (chip && shut(here)) { put(L); return; } // 拆开看一颗芯片：层名由拆解台自己标
-    if (!view) for (const d of DISTRICTS) if (d.id !== did) add(d.id, d.name, () => ui.go(d.id, 0), { text: small ? d.short : d.name, tag: d.tier, x: d.plot.x, z: d.plot.z, a: d.plot.w / 2, c: d.plot.d / 2, y: -0.9, lift: d.plot.z > -10 ? (close ? 2.6 : 1.5) : close ? 0.95 : 0.45, gap: close ? 3 : 1.3, h: close ? 2.7 : 6 * (n ? 1.75 : big), slide: { 1: -14, 3: 14 }, side: SIDE[d.id] });
+    if (!view) for (const d of DISTRICTS) if (d.id !== did) add(d.id, d.name, () => ui.go(d.id, 0), { text: small ? d.short : d.name, tag: d.tier, x: d.plot.x, z: d.plot.z, a: d.plot.w / 2, c: d.plot.d / 2, y: -0.9, lift: d.plot.z > -10 ? (close ? 2.6 : 1.5) : close ? 0.95 : 0.45, gap: close ? 3 : 1.3, h: close ? 2.7 : 6 * (n ? 2.1 : big), slide: { 0: d.id === 'equip' ? -10 : 0, 1: -14, 3: 14 }, side: SIDE[d.id] });
     if (did && !i && !step) { const k = PLATE[did], d = framed(here, (lens = lensOf(here))).d, tall = THREE.MathUtils.clamp(((n ? 10.5 : 12.5) / 0.66) * ((Math.tan((lens * Math.PI) / 360) * d * 2) / H), k.h, k.h * 2.4), two = k.pitch && tall * 3.7 > k.pitch; // 字至少十来个像素高，看得清
       const st = V[did].st, row = (i) => st.filter((q, j) => j && Math.abs(q.p.z - st[i].p.z) < 1.5), odd = (i) => row(i).filter((q) => q.p.x < st[i].p.x).length % 2, rim = (i) => Math.max(...row(i).map((q) => q.box.c.z + q.box.q.z)); // 同一排的牌子对齐成一条线，太挤就隔一块往前错一步
-      for (const s of byId[did].stations.slice(1)) { const { box: b, p: o } = st[s.index], q = b?.q || new THREE.Vector3(2, 1, 2), c = b?.c || o, r = b?.r || 0, a = Math.abs(q.x * Math.cos(r)) + Math.abs(q.z * Math.sin(r)); add(`${did}/${s.id}`, s.name, () => ui.go(did, s.index), { text: small ? s.short : s.name.replace(/（.+?）/g, ''), short: s.short, x: c.x, z: c.z, a, c: k.pitch < 14 ? rim(s.index) - c.z : Math.abs(q.x * Math.sin(r)) + Math.abs(q.z * Math.cos(r)), y: 0.3, lift: k.front && c.z > (k.from || 5) ? 1 : 0, gap: k.gap + (k.front && c.z > (k.from || 5) ? k.front : two && odd(s.index) ? tall * 1.95 : 0), h: tall, max: !k.pitch ? a * 2 + 3 : k.front && c.z > (k.from || 5) ? 11.4 : k.pitch * (two ? 2 : 1) - 0.8 }); }
+      for (const s of byId[did].stations.slice(1)) { const { box: b, p: o } = st[s.index], q = b?.q || new THREE.Vector3(2, 1, 2), c = b?.c || o, r = b?.r || 0, a = Math.abs(q.x * Math.cos(r)) + Math.abs(q.z * Math.sin(r)); add(`${did}/${s.id}`, s.name, () => ui.go(did, s.index), { text: small ? s.short : s.name.replace(/（.+?）/g, ''), short: s.short, x: c.x, z: c.z, a, c: k.pitch && did !== 'materials' ? rim(s.index) - c.z : Math.abs(q.x * Math.sin(r)) + Math.abs(q.z * Math.cos(r)), y: 0.3, lift: k.front && c.z > (k.from || 5) ? 1 : 0, gap: k.gap + (k.front && c.z > (k.from || 5) ? k.front : two && odd(s.index) ? tall * 1.95 : 0), h: tall, max: !k.pitch ? a * 2 + 3 : k.front && c.z > (k.from || 5) ? 11.4 : k.pitch * (two ? 2 : 1) - 0.8 }); }
       for (const m of baked.d[did].marks) add(m.text, m.text, null, { text: m.text.split(' · ')[0], x: m.w[0] / 100, z: m.w[2] / 100, a: 2, c: 2, y: 0.3, gap: k.gap, h: tall, max: k.pitch }); }
     if (!did && !view) for (const q of ZONES) { const k = KINDS.find((x) => x.id === q.kind); add(`kind-${q.kind}`, k.name, () => near(q.x, q.z, q.w + 6, q.d + 14), { css: k.css, x: q.x, z: q.z, slide: { 0: q.kind === 'power' ? -14 : -11.3 }, a: q.w / 2, c: q.d / 2, gap: big > 1.2 ? 4.2 : 1.9, h: n ? 10 : 5 * Math.min(big, 1.1) }); }
     if (!did && !(n && !chip)) for (const q of ZONES) for (const c of q.chips) if (!view || chip === c) add(`chip-${c.id}`, c.name, () => ui.visit(`chip/${c.id}`), { text: small ? c.short : c.name, short: c.short, x: c.x, z: c.z, a: 8.8, c: 6.8, y: 0.18, gap: 0.4, h: 5.5 * big, max: 21.8 });
-    if (!did) for (const m of MACHINES) if (!view || (chip && ui.inside(chip.id).includes(m.id))) add(`machine-${m.id}`, m.name, () => ui.visit(`machine/${m.id}`), { tag: '下游', x: m.x, z: m.z, a: m.w / 2, c: m.d / 2, gap: 0.4, h: 6 * (n ? 1.6 : Math.min(big, 1.15)), max: 64 });
+    if (!did) for (const m of MACHINES) if (!view || (chip && ui.inside(chip.id).includes(m.id))) add(`machine-${m.id}`, m.name, () => ui.visit(`machine/${m.id}`), { tag: '下游', x: m.x, z: m.z, a: m.w / 2, c: m.d / 2, gap: 0.4, h: 6 * (n ? 1.9 : Math.min(big, 1.15)), max: 64 });
     if (view?.pins) { const row = view.pins.map(([id, x, y, z]) => ({ id, at: new THREE.Vector3(view.x + x * view.k, y * view.k, view.z + z * view.k) })); // 机器里的芯片：牌子在机器脚下排一排，细线指到芯片上
       for (const t of row) { const c = placeOf(`chip/${t.id}`), text = t.id === 'soc' ? '智驾 SoC' : small ? c.short : c.name; add(`pin-${t.id}`, text, () => ui.visit(`chip/${t.id}`), { short: c.short, dot: css[c.kind], line: KINDS.find((k) => k.id === c.kind).color, to: t.at, row, x: view.x, z: view.z, a: view.w / 2, c: view.d / 2, gap: 0.6, h: 2.7 * Math.min(big, 1.2), pitch: Math.min(view.w / row.length, 12.5), max: Math.min(view.w / row.length, 12.5) - 0.5 }); } }
     if (!did && !view) for (const g of WALL.gates) add(g.id, g.name, null, { style: 'plaque', x: g.x, z: WALL.z1, a: 3.7, c: 3.7, y: 5.4, gap: 0, h: n ? 7 : 5 });
@@ -135,11 +135,11 @@ export function createWorld({ canvas, baked, ui, motion }) {
     return { pos: c.clone().addScaledVector(dir, d), tgt: c.clone(), d, near: true, off: [-(f.x0 + f.x1 - W) / 2, -(f.y0 + f.y1 - H) / 2] };
   }
   // 全城和小区总览都从西南角斜着往下看：两面墙、屋顶、影子都看得到，才显得出立体。方向一样，点进小区时画面不转圈。竖屏更斜一点，正好占满
-  const aslant = (city) => { const [a, b] = (city ? (ui.narrow() ? [-12, 48] : [-10, 42]) : ui.narrow() ? [-50, 47] : here.did === 'equip' ? [-12, 40] : [-30, 42]).map(THREE.MathUtils.degToRad); return new THREE.Vector3(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)); }; // 全城更正一点：两排才看得出是两排
+  const aslant = (city) => { const [a, b] = (city ? (ui.narrow() ? [-7, 48] : [-5, 42]) : ui.narrow() ? [-50, 47] : here.did === 'equip' ? [-12, 40] : [-30, 42]).map(THREE.MathUtils.degToRad); return new THREE.Vector3(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)); }; // 全城更正一点：两排才看得出是两排
   function cityView() {
     const n = ui.narrow(), pts = [];
     for (const s of [-1, 1]) for (const [x, z, y] of [[WALL.x, WALL.z0, 9], [WALL.x, WALL.z1, 0], [WALL.gates[1].x, WALL.z1, 18], [TOWN.x, TOWN.z1, -2]]) pts.push(new THREE.Vector3(s * x, y, z));
-    return frame(pts, new THREE.Vector3(0, 0, 33), aslant(true), n ? 0.96 : 0.985, 1400);
+    return frame(pts, new THREE.Vector3(0, 0, CITY.z), aslant(true), n ? 0.96 : 0.985, 1400);
   }
   // 每个看点指着哪里、从哪边看
   function aims(did, i) {
@@ -155,7 +155,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
   function placeView(at) {
     const p = placeOf(at), d = aslant(true), n = ui.narrow(); if (shut(here)) return chipView(p); if (!p.kind) return frame([...corners({ c: new THREE.Vector3(p.x, 8, p.z), q: new THREE.Vector3(p.w * 0.46, 8, p.d * 0.44) }), ...[-1, 1].map((k) => new THREE.Vector3(p.x + k * p.w * 0.46, 0, p.z + p.d / 2 + 4))], new THREE.Vector3(p.x, 5, p.z), d, n ? 0.98 : 0.92, 500);
     const pts = [...stopsOf(p).flatMap((x) => (n ? [-26, 26] : [-13, 13]).map((k) => x.p.clone().setX(x.p.x + k))), ...corners({ c: new THREE.Vector3(p.x, 3, p.z), q: new THREE.Vector3(9, 4, 9) }), new THREE.Vector3(WALL.gates[1].x, 18, WALL.z1), new THREE.Vector3(WALL.gates[1].x + 4, 0, TOWN.road)]; for (const m of ui.inside(p.id)) { const q = placeOf(`machine/${m}`); pts.push(new THREE.Vector3(q.x - 20, 0, q.z + q.d / 2 + 6), new THREE.Vector3(q.x + 20, 0, q.z + q.d / 2 + 6)); }
-    return frame(pts, new THREE.Vector3(0, 0, 33), d, n ? 0.94 : 0.92, 1400);
+    return frame(pts, new THREE.Vector3(0, 0, CITY.z), d, n ? 0.94 : 0.92, 1400);
   }
   // 拆开看：芯片摆在空位正中，一侧留给名牌，底下留给按钮
   function room() { const f = ui.free(), n = ui.narrow(), S = ui.solid().map((e) => e?.getBoundingClientRect()).filter((r) => r?.width); return n ? { x0: f.x0, x1: W - 6, full: W - 6, S, y0: f.y0 + 4, y1: f.y1 - 40 } : { x0: 12, x1: f.x1 * 0.5, full: f.x1, S, y0: f.y0, y1: Math.min(f.y1, ...S.filter((r) => r.left < 60 && r.top > H / 2).map((r) => r.top - 8)) }; }

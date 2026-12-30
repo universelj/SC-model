@@ -1,16 +1,20 @@
-// 搭建设备园区：洁净室参观通道、天车轨道，以及一字排开的设备
+// 搭建设备园区：洁净室参观通道、天车轨道，以及分两排摆开的设备
 import * as THREE from 'three';
 import { COLORS, M, rbox, box, cyl, tube, screen, lightTower, vents, doorPanel, tag, contactShadow, makeFoup, nameplate, waferMapScreen, loadFront } from './base.js';
 import { buildFurnace, buildPlating, buildParts } from './more.js';
 
 /* ---------- 洁净室车间 ---------- */
-// 展位从左到右一字排开，宽度在这里改；x0/x1 自动算，厂房总是居中
-const WIDTH = { entry: 7.5, clean: 6.4, furnace: 9, depo: 7, track: 9.5, scanner: 10, etch: 9, strip: 6, implant: 8.4, plating: 9.4, cmp: 8.4, metro: 7, parts: 9.6 };
+// 展位分两排，每排从左到右，按工序接着走：后排六台，前排六台。宽度在这里改，两排要一样宽；x0/x1 自动算，厂房总是居中
+// z 这一排往后、往前挪多少；wall 背墙多高：前排的矮一些，不挡后排的机器
+export const ROWS = [
+  { z: -8.1, wall: 5.4, bays: { entry: 9, clean: 7.8, furnace: 10.2, depo: 8.4, track: 10.9, scanner: 11.5 } },
+  { z: 8.1, wall: 2.6, bays: { etch: 9, strip: 6, implant: 8.4, plating: 9.4, cmp: 8.4, metro: 7, parts: 9.6 } },
+];
 const NAME = { clean: '清洗', furnace: '炉管和退火', depo: '薄膜沉积', track: '涂胶显影', scanner: '光刻', etch: '刻蚀', strip: '去胶', implant: '离子注入', plating: '电镀铜', cmp: 'CMP 抛光', metro: '量检测', parts: '零部件' };
-const TOTAL = Object.values(WIDTH).reduce((a, b) => a + b, 0);
+const TOTAL = Math.max(...ROWS.map((r) => Object.values(r.bays).reduce((a, b) => a + b, 0)));
 export const HALL = { x0: -TOTAL / 2, x1: TOTAL / 2, back: -9, front: 4.5, ceil: 5.4 };
 export const BAYS = {};
-{ let x = HALL.x0, n = 0; for (const [id, w] of Object.entries(WIDTH)) { BAYS[id] = { x0: x, x1: x + w, cx: x + w / 2, ...(id === 'entry' ? {} : { num: String(++n).padStart(2, '0'), name: NAME[id] }) }; x += w; } }
+{ let n = 0; for (const row of ROWS) { let x = HALL.x0; for (const [id, w] of Object.entries(row.bays)) { BAYS[id] = { row, z: row.z, x0: x, x1: x + w, cx: x + w / 2, ...(id === 'entry' ? {} : { num: String(++n).padStart(2, '0'), name: NAME[id] }) }; x += w; } } }
 export const STATION_ORDER = Object.keys(NAME);
 
 function floorTexture() {
@@ -28,7 +32,7 @@ function floorTexture() {
   return t;
 }
 
-function buildHall(scene) {
+function buildHall(scene, high) {
   const W = HALL.x1 - HALL.x0, cx = (HALL.x0 + HALL.x1) / 2;
   const D = HALL.front - HALL.back, cz = (HALL.front + HALL.back) / 2;
 
@@ -59,13 +63,13 @@ function buildHall(scene) {
 
   // 后墙：浅色墙板 + 竖向分缝
   const wallMat = new THREE.MeshStandardMaterial({ color: 0xe2ddd5, roughness: 0.9 });
-  scene.add(box(W, HALL.ceil, 0.2, wallMat, cx, HALL.ceil / 2, HALL.back));
+  scene.add(box(W, high, 0.2, wallMat, cx, high / 2, HALL.back));
   const seamMat = new THREE.MeshStandardMaterial({ color: 0xd2ccc2 });
-  for (let x = HALL.x0; x <= HALL.x1; x += 1.5) scene.add(box(0.015, HALL.ceil - 0.6, 0.02, seamMat, x, HALL.ceil / 2, HALL.back + 0.11));
+  for (let x = HALL.x0; x <= HALL.x1; x += 1.5) scene.add(box(0.015, high - 0.6, 0.02, seamMat, x, high / 2, HALL.back + 0.11));
   scene.add(box(W, 0.3, 0.06, M.tanMatte, cx, 0.15, HALL.back + 0.12));
   // 两端墙
-  scene.add(box(0.2, HALL.ceil, D, wallMat, HALL.x0, HALL.ceil / 2, cz));
-  scene.add(box(0.2, HALL.ceil, D, wallMat, HALL.x1, HALL.ceil / 2, cz));
+  scene.add(box(0.2, high, D, wallMat, HALL.x0, high / 2, cz));
+  scene.add(box(0.2, high, D, wallMat, HALL.x1, high / 2, cz));
 
   // 天花板：只从下面看得见（俯视时自动隐藏），带发光的过滤器灯板
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ color: 0xf2f0ec, roughness: 0.9, side: THREE.BackSide }));
@@ -76,7 +80,7 @@ function buildHall(scene) {
   const yLampMat = new THREE.MeshBasicMaterial({ color: 0xffbf47, side: THREE.BackSide }); // 光刻区黄光灯板
   for (let x = HALL.x0 + 1; x < HALL.x1; x += 2.4) {
     for (const z of [-7, -4.2, -1.4, 2]) {
-      const inLitho = x > BAYS.track.x0 && x < BAYS.scanner.x1 && z < 0;
+      const inLitho = high > 5 && x > BAYS.track.x0 && x < BAYS.scanner.x1 && z < 0;
       const lamp = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.35), inLitho ? yLampMat : lampMat);
       lamp.rotation.x = -Math.PI / 2;
       lamp.position.set(x, HALL.ceil - 0.01, z);
@@ -86,7 +90,7 @@ function buildHall(scene) {
 }
 
 // 每个展位：地面区域、两侧玻璃隔断、后墙编号牌
-function buildBay(scene, x0, x1, num, title, zoneColor) {
+function buildBay(scene, x0, x1, num, title, zoneColor, high) {
   const cx = (x0 + x1) / 2;
   const pad = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 - 0.3, 8.6), new THREE.MeshStandardMaterial({ color: zoneColor || 0xeeeae3, roughness: 0.85, transparent: true, opacity: 0.55 }));
   pad.rotation.x = -Math.PI / 2;
@@ -109,26 +113,26 @@ function buildBay(scene, x0, x1, num, title, zoneColor) {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }));
-  sign.position.set(cx, 4.2, HALL.back + 0.17);
+  sign.position.set(cx, Math.min(4.2, high - 0.45), HALL.back + 0.17);
   scene.add(sign);
 }
 
 /* ---------- 天车轨道（AMHS） ---------- */
 export const RAIL = { y: 4.55, z: -1.0 };
-function buildRail(scene) {
+function buildRail(scene, starts) {
   const W = HALL.x1 - HALL.x0 - 1, cx = (HALL.x0 + HALL.x1) / 2;
   scene.add(rbox(W, 0.1, 0.16, M.steel, cx, RAIL.y, RAIL.z, 0.03));
   scene.add(box(W, 0.04, 0.3, M.panel, cx, RAIL.y + 0.08, RAIL.z));
   for (let x = HALL.x0 + 1; x <= HALL.x1 - 1; x += 3) scene.add(box(0.04, HALL.ceil - RAIL.y, 0.04, M.steel, x, (HALL.ceil + RAIL.y) / 2, RAIL.z));
   const carts = [];
-  for (let i = 0; i < 3; i++) {
+  for (const [i, at] of starts) {
     const c = new THREE.Group();
     c.add(rbox(0.55, 0.28, 0.42, M.body, 0, -0.12, 0, 0.05));
     c.add(box(0.57, 0.05, 0.44, M.tan, 0, 0.02, 0));
     const f = makeFoup(); f.position.y = -0.66; c.add(f);
     c.add(box(0.02, 0.38, 0.02, M.dark, 0.16, -0.36, 0));
     c.add(box(0.02, 0.38, 0.02, M.dark, -0.16, -0.36, 0));
-    c.position.set(HALL.x0 + 4 + i * 34, RAIL.y - 0.06, RAIL.z);
+    c.position.set(HALL.x0 + at, RAIL.y - 0.06, RAIL.z);
     c.userData.speed = (i % 2 ? -1 : 1) * (1.3 + i * 0.3);
     scene.add(c);
     carts.push(c);
@@ -908,7 +912,7 @@ function buildImplanter() {
   fanShape.moveTo(0, 0); fanShape.lineTo(0.55, -0.32); fanShape.lineTo(0.55, 0.32); fanShape.closePath();
   const fanMat = beamMat(0.18); fanMat.side = THREE.DoubleSide;
   const fan = new THREE.Mesh(new THREE.ShapeGeometry(fanShape), fanMat);
-  fan.rotation.x = -Math.PI / 2; fan.position.set(0.25, BY, -0.2);
+  fan.rotation.x = -Math.PI / 2; fan.position.set(0.25, BY - 0.005, -0.2);
   line.add(fan);
   const ribbon = new THREE.Mesh(new THREE.PlaneGeometry(1.08, 0.64), fanMat);
   ribbon.rotation.x = -Math.PI / 2; ribbon.position.set(1.34, BY, -0.2);
@@ -1161,22 +1165,23 @@ const MACHINES = {
 };
 
 export function* buildFactory(scene) {
-  buildHall(scene); yield;
-  const carts = buildRail(scene);
+  const rows = new Map(ROWS.map((r) => { const g = new THREE.Group(); g.position.z = r.z; scene.add(g); return [r, g]; })), of = (id) => rows.get(BAYS[id].row), carts = [];
+  for (const [r, g] of rows) { buildHall(g, r.wall); yield; carts.push(...buildRail(g, r === ROWS[0] ? [[0, 4], [1, 34]] : [[2, 22]])); }
+  for (const x of [HALL.x0 + 0.5, HALL.x1 - 0.5]) scene.add(rbox(0.16, 0.1, ROWS[1].z - ROWS[0].z, M.steel, x, RAIL.y, RAIL.z, 0.03)); // 两排的天车轨道，两头接成一圈
   const stations = {};
-  for (const [id, b] of Object.entries(BAYS)) if (b.num) { buildBay(scene, b.x0, b.x1, b.num, b.name, id === 'track' || id === 'scanner' ? 0xf0d08a : null); yield; }
+  for (const [id, b] of Object.entries(BAYS)) if (b.num) { buildBay(of(id), b.x0, b.x1, b.num, b.name, id === 'track' || id === 'scanner' ? 0xf0d08a : null, b.row.wall); yield; }
   for (const [id, [make, dx, z]] of Object.entries(MACHINES)) {
     const st = make(); st.group.position.set(BAYS[id].cx + dx, 0, z);
-    scene.add(st.group, contactShadow(st.group)); stations[id] = st; yield;
+    const dark = contactShadow(st.group); of(id).add(st.group, dark); stations[id] = st; yield;
   }
   const { clean, depo, track, scanner, etch, strip, metro } = stations;
 
   // 光刻区的黄光：两盏暖黄灯 + 琥珀色墙面
   for (const x of [BAYS.track.cx, BAYS.scanner.cx]) {
-    const yl = new THREE.PointLight(0xffc860, 40, 13, 1.3); yl.position.set(x, 4.9, -2.2); scene.add(yl);
+    const yl = new THREE.PointLight(0xffc860, 40, 13, 1.3); yl.position.set(x, 4.9, -2.2); of('track').add(yl);
   }
   const yw = BAYS.scanner.x1 - BAYS.track.x0, amberWall = new THREE.Mesh(new THREE.PlaneGeometry(yw, HALL.ceil - 0.4), new THREE.MeshBasicMaterial({ color: 0xf3d79a, transparent: true, opacity: 0.55, depthWrite: false }));
-  amberWall.position.set(BAYS.track.x0 + yw / 2, HALL.ceil / 2 + 0.1, HALL.back + 0.16); scene.add(amberWall);
+  amberWall.position.set(BAYS.track.x0 + yw / 2, HALL.ceil / 2 + 0.1, HALL.back + 0.16); of('track').add(amberWall);
 
   // 入口：晶圆盒停靠台
   const dock = new THREE.Group();
@@ -1195,10 +1200,10 @@ export function* buildFactory(scene) {
   stock.add(box(3.22, 0.08, 1.22, M.tan, 0, 2.5, 0));
   const pl = nameplate('晶圆盒仓库', 0.6, 0.14); pl.position.set(-0.9, 2.3, 0.63); stock.add(pl);
   stock.position.set(BAYS.entry.cx, 0, -4.2);
-  scene.add(stock);
+  of('entry').add(stock);
   dock.add(box(0.05, RAIL.y - 1.4, 0.05, M.steel, -0.45, (RAIL.y + 1.4) / 2, 0.3)); // 天车放货的吊带示意
   dock.position.set(BAYS.entry.cx, 0, -1.6);
-  scene.add(dock);
+  of('entry').add(dock);
   // 阴影：实体投影，透明的玻璃不投影
   scene.traverse((o) => {
     if (o.isMesh) {

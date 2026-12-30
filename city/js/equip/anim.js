@@ -1,7 +1,7 @@
 // 设备园区的动画：机器内部的运动，以及参观路线里那片“你的晶圆”。
 // 全部写成时间 t 的函数，方便暂停和合并模型。
 import * as THREE from 'three';
-import { makeHeroWafer, RAIL, HALL } from './factory.js';
+import { makeHeroWafer, RAIL, HALL, ROWS } from './factory.js';
 
 export function machineUpdater(factory) {
   const A = factory.anim;
@@ -107,7 +107,7 @@ export function heroWafer(factory, group) {
   const MORE = { oxide: on('furnace', -0.9, 2.64, -0.22), anneal: on('furnace', 2.35, 1.28, -0.4), seed: on('depo', 0.95, 1.45, -0.75), fill: on('plating', -0.1, 1.56, 0.05), implant: on('implant', 0, 1.35, 1.9), cmp: on('cmp', 0, 1.35, 1.9) };
   const place = (st) => (ANCHOR[st] ? A[ANCHOR[st]] : MORE[st]);
   let state = null, move = null; const tmp = new THREE.Vector3();
-  const Y = RAIL.y - 0.55, Z = 2.1;
+  const Y = RAIL.y - 0.55, aisle = (z) => 2.1 + ROWS[z > 0.5 ? 1 : 0].z; // 这一排的参观通道
   function show(st, animate) {
     if (!st || !LOOK[st]) { hero.visible = false; state = null; move = null; return; }
     if (state === st && hero.visible) return;
@@ -117,7 +117,7 @@ export function heroWafer(factory, group) {
     hero.userData.topMat.map = tex[st]; hero.userData.topMat.needsUpdate = true;
     if (!from || !animate) { hero.position.copy(a.pos); move = null; return; }
     const entry = a.approach ? a.approach.map((p) => p.clone()) : [];
-    const pts = [from, new THREE.Vector3(from.x, from.y, Z), new THREE.Vector3(from.x, Y, Z), new THREE.Vector3(a.pos.x, Y, Z), new THREE.Vector3(entry[0]?.x ?? a.pos.x, entry[0]?.y ?? a.pos.y, Z), ...entry, a.pos.clone()];
+    const Z0 = aisle(from.z), Z = aisle(a.pos.z), pts = [from, new THREE.Vector3(from.x, from.y, Z0), new THREE.Vector3(from.x, Y, Z0), new THREE.Vector3(a.pos.x, Y, Z), new THREE.Vector3(entry[0]?.x ?? a.pos.x, entry[0]?.y ?? a.pos.y, Z), ...entry, a.pos.clone()];
     const lens = pts.slice(1).map((p, i) => p.distanceTo(pts[i]));
     move = { pts, lens, total: lens.reduce((x, y) => x + y, 0), start: performance.now(), dur: 2600 };
   }
