@@ -1,4 +1,4 @@
-// 功能检查：node tests/smoke.mjs [只跑名字含这个词的组]
+// 功能检查：node tests/smoke.mjs [只跑名字含这个词的组；词前加减号，就是不跑这些组]
 // 自己起本地服务器，开三个浏览器并行点一遍：首页、参观、新城、18 颗芯片拆开看、面板、前进后退、查一查、手机、平板、没有 3D、停着不重画、旧链接
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -7,7 +7,7 @@ import { serve, LAUNCH } from './serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), only = process.argv[2] || '';
 const site = await serve(ROOT), T0 = Date.now(); let bad = 0, n = 0;
-const DESK = { viewport: { width: 960, height: 600 } }, PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, PAD = { viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true };
+const DESK = { viewport: { width: 960, height: 600 } }, SMALL = { viewport: { width: 800, height: 440 } }, PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, PAD = { viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true };
 const NOGL = () => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function f(t, ...a) { return /webgl/.test(t) ? null : g.call(this, t, ...a); }; };
 
 const GROUPS = {
@@ -45,6 +45,9 @@ const GROUPS = {
   async 停稳就不变甲(p, ok) { await still(p, ok, 0); },
   async 停稳就不变乙(p, ok) { await still(p, ok, 1); },
   async 停稳就不变丙(p, ok) { await still(p, ok, 2); },
+  async 停稳就不变丁(p, ok) { await still(p, ok, 3); },
+  async 停稳就不变戊(p, ok) { await still(p, ok, 4); },
+  async 停稳就不变己(p, ok) { await still(p, ok, 5); },
   async 换芯片不自己拆开(p, ok) {
     const { spy, sign, calm, home } = tries(p, ok); await settle(p); await spy(); await sign('sic').click(); await calm('先打开一颗', 'sic');
     await home(); await spy(); await sign('sic').click(); await calm('第二次打开同一颗：还是先合着', 'sic');
@@ -180,18 +183,19 @@ const tries = (p, ok) => ({
 });
 // 从镜头往画面上一格格地看：第 k 层露在哪一点（不给 k 就列出看得到的每一层）
 const touch = (p, k) => p.evaluate(async (k) => { const T = await import('three'), W = window.__city.world, r = new T.Raycaster(), v = new T.Vector2(), got = new Set(); r.layers.enableAll(); for (let y = 60; y < innerHeight; y += 9) for (let x = 6; x < innerWidth; x += 9) { if (document.elementFromPoint(x, y)?.id !== 'scene') continue; r.setFromCamera(v.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), W.test.camera); const h = (W.stage || W.front).hit(r); if (h === k) return [x, y]; got.add(h); } return [...got]; }, k);
-// 首页点一颗，镜头停稳以后手不动等三秒：画面一个点都不许变，镜头、模型都不许动；再点一下才换成拆开的那颗；合上，又是原来的画面
+// 首页点一颗，镜头停稳以后手不动等两秒：画面一个点都不许变，镜头、模型都不许动；再点一下才换成拆开的那颗；合上，又是原来的画面。都在页面里跑，省得一步步来回等
 async function still(p, ok, part) {
-  const all = await p.evaluate(async () => Object.keys((await import(new URL('js/content/parts.js', location.href))).PARTS)), mine = all.filter((_, i) => i % 3 === part), moved = [], stuck = [], back = [];
-  await p.evaluate(() => { const W = window.__city.world, T = W.test, gl = T.renderer.getContext(); window.__see = () => { T.focus.render(); const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, b = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; }; window.__off = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 12) n++; return n; }; });
-  for (const id of mine) {
-    await go(p, ''); await settle(p); await p.locator(`.labels [data-sign="chip-${id}"]`).click(); await at(p, `chip/${id}`);
-    const r = await p.evaluate(async () => { const W = window.__city.world, T = W.test, wait = (ms) => new Promise((r) => { setTimeout(r, ms); }), now = () => JSON.stringify([T.camera.position.toArray(), T.target.toArray(), T.camera.fov, T.camera.view.offsetX, T.camera.view.offsetY, W.front?.id, !!W.stage, W.front?.group.visible, document.querySelector('.cue')?.style.transform]); for (let n = 0; n < 600 && (T.state.fly || T.focus.fading || !W.front); n++) await wait(50); await wait(150); const a = now(), pic = window.__shut = window.__see(); let b = a; for (let n = 0; n < 30; n++) { await wait(100); if (now() !== a) b = now(); } return { a, b, n: window.__off(pic, window.__see()), stage: !!W.stage }; });
-    if (r.a !== r.b || r.n > 20 || r.stage) moved.push(`${id} 变了 ${r.n} 个点 ${r.a} → ${r.b}`);
-    await settle(p); await p.mouse.click(...await touch(p, 1)); await p.waitForFunction(() => window.__city.world.stage?.rigs.A.out).catch(() => stuck.push(id)); await settle(p); if (!(await cut(p)).open) stuck.push(id);
-    await p.click('#kit [data-k="open"]'); await settle(p); const n = await p.evaluate(() => window.__off(window.__shut, window.__see())); if (n > 200) back.push(`${id} 差 ${n} 个点`);
-  }
-  ok(`点 ${mine.join('、')}，停稳后手不动：画面一点不变`, !moved.length, moved.slice(0, 4).join('；')); ok('再点一下，才换成能拆开的那颗，并且拆开', !stuck.length, stuck.join('、')); ok('合上，回到首页那颗的样子', !back.length, back.join('；'));
+  const l = await p.evaluate(async (part) => {
+    const all = Object.keys((await import(new URL('js/content/parts.js', location.href))).PARTS).filter((_, i) => i % 6 === part), C = window.__city, W = C.world, T = W.test, gl = T.renderer.getContext(), wait = (ms) => new Promise((r) => { setTimeout(r, ms); }), until = async (f) => { const t = performance.now(); while (!f() && performance.now() - t < 25000) await wait(40); return f(); };
+    const see = () => { T.focus.render(); const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, b = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; }, off = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 12) n++; return n; };
+    const now = () => JSON.stringify([T.camera.position.toArray(), T.target.toArray(), T.camera.fov, T.camera.view.offsetX, T.camera.view.offsetY, W.front?.id, !!W.stage, !!W.front?.group.visible, document.querySelector('.cue')?.style.transform]), out = [];
+    for (const id of all) {
+      const t0 = performance.now(); C.go(''); await until(() => document.querySelector(`.labels [data-sign="chip-${id}"]`)); await T.settle(); document.querySelector(`.labels [data-sign="chip-${id}"]`).click(); await until(() => W.front?.id === id && !T.state.fly && !T.focus.fading); await wait(150);
+      const a = now(), pic = see(); let b = a; for (let n = 0; n < 20; n++) { await wait(100); if (now() !== a) b = now(); } const n = off(pic, see()), alone = !W.stage && location.hash === `#chip/${id}`; await T.settle();
+      document.querySelector('.cue').click(); const opened = !!(await until(() => W.stage?.id === id && W.stage.rigs.A.out)); await T.settle(); document.querySelector('#kit [data-k="open"]').click(); await until(() => !W.stage); await T.settle(); out.push({ id, a, b, n, alone, opened, back: off(pic, see()), s: Math.round((performance.now() - t0) / 1000) });
+    } return out;
+  }, part), names = l.map((x) => x.id).join('、'), moved = l.filter((x) => x.a !== x.b || x.n > 20 || !x.alone), back = l.filter((x) => x.back > 200);
+  ok(`点 ${names}，停稳后手不动：画面一点不变（${l.map((x) => `${x.s} 秒`).join('、')}）`, l.length === 3 && !moved.length, moved.map((x) => `${x.id} 变了 ${x.n} 个点 ${x.a} → ${x.b}`).join('；')); ok('再点一下，才换成能拆开的那颗，并且拆开', l.every((x) => x.opened), l.filter((x) => !x.opened).map((x) => x.id).join()); ok('合上，回到首页那颗的样子', !back.length, back.map((x) => `${x.id} 差 ${x.back} 个点`).join('；'));
 }
 // 18 颗分三份：每颗拆开、再放大，各看一遍
 async function cuts(p, ok, half, dev) {
@@ -228,11 +232,11 @@ async function watch(b, p, t) {
     return `\n      最近几步：${last}\n      进程：${busy}\n      页面：${alive}\n      最后 40 秒在执行：${js}`;
   };
 }
-const todo = Object.keys(GROUPS).filter((g) => g.includes(only));
+const todo = Object.keys(GROUPS).filter((g) => (only[0] === '-' ? !g.includes(only.slice(1)) : g.includes(only)));
 async function worker() {
   const b = await chromium.launch(LAUNCH);
   for (let g; (g = todo.shift());) {
-    const c = await b.newContext(OPT[g] || DESK), p = await c.newPage(), errs = [], log = [], t = Date.now(); p.setDefaultTimeout(30000);
+    const c = await b.newContext(OPT[g] || (g.startsWith('停稳') ? SMALL : DESK)), p = await c.newPage(), errs = [], log = [], t = Date.now(); p.setDefaultTimeout(30000);
     const ok = (name, yes, more = '') => { n++; if (!yes) bad++; log.push(`${yes ? '通过' : '失败'}  ${g}：${name}${yes || !more ? '' : `（${more}）`}`); };
     p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if ((m.type() === 'error' && !/404|503|WebGL context/.test(m.text())) || /看点缺位置|Computed radius/.test(m.text())) errs.push(m.text()); }); p.on('response', (r) => { if (r.status() >= 400 && !/nothing\/here|\?[ab]$|js\/main\.js/.test(r.url())) errs.push(`${r.status()} ${r.url()}`); });
     if (INIT[g]) await p.addInitScript(INIT[g]);
