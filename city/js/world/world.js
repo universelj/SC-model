@@ -133,11 +133,19 @@ export function createWorld({ canvas, baked, ui, motion }) {
     return frame(pts, new THREE.Vector3(0, 0, 80), d, n ? 0.94 : 0.92, 1400);
   }
   // 拆开看：芯片摆在空位正中，一侧留给名牌，底下留给按钮
-  function room() { const f = ui.free(), n = ui.narrow(), S = ui.solid().map((e) => e?.getBoundingClientRect()).filter((r) => r?.width), y1 = innerHeight - (n ? H - f.y1 : 128) - (n ? 50 : 0); return n ? { x0: f.x0, x1: W - 6, full: W - 6, S, y0: f.y0 + 4, y1 } : { x0: 12, x1: f.x1 * 0.5, full: f.x1, S, y0: f.y0, y1: Math.min(y1, ...S.filter((r) => r.left < 60 && r.top > H / 2).map((r) => r.top - 8)) }; }
+  function room() { const f = ui.free(), n = ui.narrow(), S = ui.solid().map((e) => e?.getBoundingClientRect()).filter((r) => r?.width); return n ? { x0: f.x0, x1: W - 6, full: W - 6, S, y0: f.y0 + 4, y1: f.y1 - 40 } : { x0: 12, x1: f.x1 * 0.5, full: f.x1, S, y0: f.y0, y1: Math.min(f.y1, ...S.filter((r) => r.left < 60 && r.top > H / 2).map((r) => r.top - 8)) }; }
+  // 一圈点的外框（凸多边形）和一个方块碰不碰得到
+  const wrap = (P) => { const s = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), x = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), half = (l) => { const h = []; for (const q of l) { while (h.length > 1 && x(h.at(-2), h.at(-1), q) <= 0) h.pop(); h.push(q); } h.pop(); return h; }; return [...half(s), ...half(s.slice().reverse())]; };
+  const meet = (P, r) => { const Q = [[r.left, r.top], [r.right, r.top], [r.right, r.bottom], [r.left, r.bottom]], apart = (A) => A.some(([x, y], i) => { const [u, w] = A[(i + 1) % A.length], nx = w - y, ny = x - u, a = P.map((q) => q[0] * nx + q[1] * ny), b = Q.map((q) => q[0] * nx + q[1] * ny); return Math.max(...a) < Math.min(...b) || Math.max(...b) < Math.min(...a); }); return !apart(P) && !apart(Q); };
   function chipView(p) {
-    const n = ui.narrow(), f = ui.free(), q = room(), wide = stage?.wide, box = n ? { x0: f.x0, x1: f.x1 - (wide ? 0 : 104), y0: q.y0 + (wide ? 40 : 0), y1: q.y1 - (wide ? 24 : 0) } : { x0: wide ? 40 : Math.min(178, f.x1 * 0.26), x1: f.x1 - 8, y0: f.y0, y1: H - 128 };
-    const w = stage?.id === p.id ? stage.view(here.beat, here.open) : { pts: corners({ c: new THREE.Vector3(p.x, 5, p.z), q: new THREE.Vector3(8.6, 4, 6.6) }), c: new THREE.Vector3(p.x, 5, p.z), dir: new THREE.Vector3(-0.47, 0.47, 0.75).normalize() };
-    return frame(w.pts, w.c, w.dir, 0.95, 160, box);
+    const n = ui.narrow(), f = ui.free(), q = room(), wide = stage?.wide, whole = !here.beat && !here.open, box = whole ? { x0: f.x0, x1: f.x1, y0: q.y0 + (n ? 26 : 38), y1: n ? q.y1 : f.y1 } : n ? { x0: f.x0, x1: f.x1 - (wide ? 0 : 104), y0: q.y0 + (wide ? 40 : 0), y1: q.y1 } : { x0: wide ? 30 : Math.min(178, f.x1 * 0.26), x1: f.x1, y0: f.y0 + (wide ? 34 : 0), y1: f.y1 };
+    const w = stage?.id === p.id ? stage.view(here.beat, here.open) : { pts: corners({ c: new THREE.Vector3(p.x, 5, p.z), q: new THREE.Vector3(9.4, 5, 7.4) }), c: new THREE.Vector3(p.x, 5, p.z), dir: new THREE.Vector3(-0.47, 0.47, 0.75).normalize() };
+    // 从合适的大小开始试：碰到底下那条、转向按钮、小地图，就往旁边让一点，还不行再缩小一点
+    let go = null; const k0 = whole ? 0.74 : wide ? 0.94 : n ? 0.97 : 0.9; for (let k = k0; k > k0 - 0.32; k -= 0.03) {
+      go = frame(w.pts, w.c, w.dir, k, 200, box); if (!w.sets) break; probe.position.copy(go.pos); probe.lookAt(go.tgt); probe.updateMatrixWorld(); const hulls = w.sets.map((l) => wrap(l.map((o) => { v.copy(o).project(probe); return [((v.x + 1) * W) / 2 - go.off[0], ((1 - v.y) * H) / 2 - go.off[1]]; }))), slack = [((1 - k) * (box.x1 - box.x0)) / 2, ((1 - k) * (box.y1 - box.y0)) / 2];
+      for (const [a, b] of [[0, 0], [0, -0.5], [-0.5, 0], [0, -1], [-1, 0], [-0.5, -0.5], [0.5, 0], [0.5, -0.5], [-1, -1], [0.5, 0.5]]) { const dx = a * slack[0], dy = b * slack[1]; if (hulls.every((h) => { const P = h.map(([x, y]) => [x + dx, y + dy]); return q.S.every((r) => (r.top < 30 && r.height < 90) || !meet(P, { left: r.left - 5, right: r.right + 5, top: r.top - 5, bottom: r.bottom + 5 })); })) { go.off = [go.off[0] - dx, go.off[1] - dy]; return go; } }
+    }
+    return go;
   }
   function viewOf({ did, i, beat, step, town: at }) {
     if (!did) return at && step?.view !== 'city' ? placeView(at) : cityView();
@@ -155,7 +163,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
   function unstage() { if (!stage) return; scene.remove(stage.group); city.hide(null); stage.drop(); stage = null; shade.mood(1); look(active ? V[active].d.plot : CITY); }
   async function putStage() {
     const p = placeOf(here.town); if (stage?.id === p.id) return;
-    const made = await hinted((async () => { const rest = () => new Promise((r) => { setTimeout(r); }); env ||= light(rest); const [m] = await Promise.all([import('../chips/stage.js'), env]); return m.createStage(p, KINDS.find((k) => k.id === p.kind).color, { host: labels.domElement, edge, beat: (n) => ui.beat(n), narrow: ui.narrow, room }); })().catch((e) => { ui.failed(e); return null; }));
+    const made = await hinted((async () => { const rest = () => new Promise((r) => { setTimeout(r); }); env ||= light(rest); const [m] = await Promise.all([import('../chips/stage.js'), env]); return m.createStage(p, KINDS.find((k) => k.id === p.kind).color, { host: labels.domElement, edge, beat: (n) => ui.beat(n), part: () => ui.part(), narrow: ui.narrow, room }); })().catch((e) => { ui.failed(e); return null; }));
     if (!made) return; if (!shut(here) || here.town !== `chip/${p.id}`) return made.drop();
     dissolve(); unstage(); stage = made; city.hide(p.id); scene.add(stage.group); shade.mood(0.45); shade.over({ x: p.x, z: p.z, w: 20, d: 18 }); focus.shadows(); stage.set(here.beat, false, true); picked = ''; focus.drop(); setFocus(); focus.finish();
     stage.set(here.beat, here.open, calm); flyTo(viewOf(here), 1100); wake();
@@ -295,7 +303,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
   const wheel = { left: 0, x: 0, y: 0 }, grab = () => { if (fly) { fly = null; shift(off.tx, off.ty); land(); } live = performance.now() + LIVE; wake(400); };
   canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; grab(); });
   canvas.addEventListener('pointermove', (e) => {
-    if (e.buttons) wake(400); else if (stage && shut(here) && e.pointerType === 'mouse') { const r = canvas.getBoundingClientRect(); ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2); ray.setFromCamera(ptr, camera); const k = stage.hit(ray); stage.light(k > 0 ? k : -1); canvas.style.cursor = k > 0 ? 'pointer' : ''; } else canvas.style.cursor = '';
+    if (e.buttons) wake(400); else if (stage && shut(here) && e.pointerType === 'mouse') { const r = canvas.getBoundingClientRect(); ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2); ray.setFromCamera(ptr, camera); const k = stage.hit(ray); stage.light(k > 0 ? k : -1); if (stage.hint(k > 0)) wake(400); canvas.style.cursor = k > 0 ? 'pointer' : ''; } else canvas.style.cursor = '';
   });
   canvas.addEventListener('wheel', (e) => { // 滚轮一格一格的，拆成平滑的小步
     if (e.soft) return; grab(); if (e.ctrlKey || Math.abs(e.deltaY) < 40) return; e.preventDefault(); e.stopImmediatePropagation();
@@ -305,7 +313,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
   canvas.addEventListener('pointerup', (e) => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
     const r = canvas.getBoundingClientRect(); ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2); ray.setFromCamera(ptr, camera);
-    if (shut(here)) { const k = stage ? stage.hit(ray) : -1; if (k > 0) ui.beat(k === stage.cur ? 0 : k); else if (k < 0) ui.back(); return; }
+    if (shut(here)) { const k = stage ? stage.hit(ray) : -1; if (k >= 0 && stage.shut) ui.part(); else if (k > 0) ui.beat(k === stage.cur ? 0 : k); else if (k < 0) ui.back(); return; }
     const pool = [...ORDER.map((id) => V[id].low), ...(active ? V[active].full.picks : [])], hit = ray.intersectObjects(pool, false).find((h) => shown(h.object)), { cityDistrict: did, cityStation: sid } = hit?.object.userData || {};
     if (!here.did) { // 新城：芯片的台座、机器都能点。挨着的取离镜头最近的那个
       const best = [...ZONES.flatMap((q) => q.chips.map((c) => [`chip/${c.id}`, c.x, 5, c.z, 9, 6, 7])), ...MACHINES.map((m) => [`machine/${m.id}`, m.x, 9, m.z, m.w / 2, 9, m.d / 2])].map(([k, x, y, z, a, b, c]) => { hull.min.set(x - a, y - b, z - c); hull.max.set(x + a, y + b, z + c); return [k, ray.ray.intersectBox(hull, v) ? v.distanceTo(camera.position) : Infinity]; }).sort((a, b) => a[1] - b[1])[0];

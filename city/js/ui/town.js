@@ -29,14 +29,14 @@ const zoomCard = (id) => `<button type="button" class="zoomin" data-beat="${laye
 function layerTalk(id, beat, hl) {
   const { zoom, p } = partAt(id, beat); if (!p) return `${say(zoom.lead, hl)}<p class="note">放大示意，不按真实比例。它长在“${esc(PARTS[id].parts.find(([k]) => k === zoom.at)[1])}”这一层。</p><h3>一样样看</h3>${layerList(id, beat)}<p class="acts"><button type="button" class="btn" data-hash="chip/${id}">看整颗芯片</button>${roadBtn(id)}</p>`;
   const [, , x, why, src] = p, on = zoom ? null : PARTS[id].zoom.at === p[0];
-  return `${say(x, hl)}<div class="hard"><h3>为什么重要，难在哪</h3><p>${hl(why)}${src ? refs(src) : ''}</p></div>${on ? zoomCard(id) : ''}<h3>${zoom ? esc(zoom.name) : '从上到下每一层'}</h3>${layerList(id, beat)}`;
+  return `${say(x, hl)}<div class="hard"><h3>为什么重要，难在哪</h3><p>${hl(why)}${src ? refs(src) : ''}</p></div>${on ? zoomCard(id) : ''}<h3>${zoom ? esc(zoom.name) : '从上到下每一层'}</h3>${layerList(id, beat)}<p class="note">${zoom ? '放大示意，不按真实比例。' : '模型是示意，厚度放大过。'}</p>`;
 }
 /* 制造路线：全城亮着它走过的那几站 */
-const roadTalk = (id, hl) => `<p class="key">城里亮着的这条线，就是${esc(name(id))}走过的路。</p><p>从画图纸开始，经过 ${CHIPS[id].path.length} 站做好，再出城门，装进机器。</p><p class="acts"><button type="button" class="btn main" data-hash="chip/${id}">回到芯片，拆开看</button></p><h3>按先后走过这几站</h3>${steps(id, hl)}`;
+const roadTalk = (id, hl) => `<p class="key">城里亮着的这条线，就是${esc(name(id))}走过的路。</p><p>从画图纸开始，经过 ${CHIPS[id].path.length} 站做好，再出城门，装进机器。</p><p class="acts"><button type="button" class="btn main" data-hash="chip/${id}">回到芯片</button></p><h3>按先后走过这几站</h3>${steps(id, hl)}`;
 const steps = (id, hl) => `<ol class="steps">${CHIPS[id].path.map(([k, x], n) => `<li><button type="button" data-go="${k}" data-tab="talk"><i>${n + 1}</i>${esc(stop(k))}</button><p>${hl(x)}</p></li>`).join('')}</ol>`;
 function chipTalk(id, hl) {
   const c = CHIPS[id], kind = placeOf(`chip/${id}`).kind, on = usedIn(id);
-  return `${say(c.lead, hl)}<h3>拆开看，从上到下 ${layersOf(id)} 层</h3>${layerList(id)}${zoomCard(id)}<p class="note">${esc(PARTS[id].by)}模型是示意，厚度放大过，不对应哪一家的具体型号。</p><p class="acts">${roadBtn(id)}</p>
+  return `${say(c.lead, hl)}<h3>拆开看，从上到下 ${layersOf(id)} 层</h3><p class="note">点一下模型就拆开，再点哪一层就讲哪一层。拖动能转着看，滚轮或双指能放大。</p>${layerList(id)}${zoomCard(id)}<p class="note">${esc(PARTS[id].by)}模型是示意，厚度放大过，不对应哪一家的具体型号。</p><p class="acts">${roadBtn(id)}</p>
   ${c.learn.map(([t, x, src]) => `<h3>${esc(t)}</h3><p>${hl(x)}${src ? refs(src) : ''}</p>`).join('')}
   <h3>和谁配合</h3><ul class="mates">${c.mates.map(([m, x]) => `<li>${chipBtn(m)}<p>${hl(x)}</p></li>`).join('')}</ul>
   <h3>装在哪台机器里</h3><ul class="mates">${on.map((m) => `<li><button type="button" data-hash="machine/${m}">${esc(MACHINES.find((x) => x.id === m).name)}</button><p>${esc(MACH[m].uses.find(([x]) => x === id)[1])}。</p></li>`).join('')}</ul>

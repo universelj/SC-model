@@ -6,7 +6,7 @@ import { onPop, leave, depth as dialogs } from './ui/dialog.js';
 
 const $ = (s) => document.querySelector(s), root = document.documentElement, body = document.body, panel = $('#panel'), rail = $('#rail');
 const narrow = matchMedia('(max-width: 760px), (orientation: portrait) and (max-width: 1024px)');
-const S = { did: null, i: 0, beat: 0, tour: null, town: null, road: false, open: true, tab: 'talk' }; // road 看一颗芯片的制造路线；open 芯片是不是拆开着； 在哪个小区、第几站、第几个看点、参观第几步（从 0 数）、新城的哪颗芯片或哪台机器（chip/hbm、machine/pc）、哪个页签
+const S = { did: null, i: 0, beat: 0, tour: null, town: null, road: false, open: false, tab: 'talk' }; // road 看一颗芯片的制造路线；open 芯片是不是拆开着； 在哪个小区、第几站、第几个看点、参观第几步（从 0 数）、新城的哪颗芯片或哪台机器（chip/hbm、machine/pc）、哪个页签
 const inside = () => !!(S.did || S.town || S.tour != null);
 let P = null, world = null, voice = null, fold = false, auto = false, list = false, sheet = 'half';
 
@@ -61,7 +61,8 @@ function enter(h) {
   jumped = !!history.state?.jump;
   const t = parse(h), was = { ...S }; if (t.tour != null) { S.tour = t.tour; S.beat = 0; S.road = false; S.tab = 'talk'; } else Object.assign(S, t); list = false; stopVoice();
   if (S.did !== was.did || S.i !== was.i || S.tour !== was.tour || S.town !== was.town) { if (narrow.matches && sheet === 'full') setSheet('half'); }
-  if (S.town && S.town !== was.town) S.open = true; if ((S.beat && S.beat !== was.beat) || S.road !== was.road) S.tab = 'talk'; return apply();
+  if (S.town !== was.town || was.tour != null) S.open = false; // 换一颗，先看完整的
+  if ((S.beat && S.beat !== was.beat) || S.road !== was.road) S.tab = 'talk'; return apply();
 }
 // 参观中点了圆点：只换讲解，不换步
 function toBeat(n) { if (S.tour != null) { S.beat = n === P.stepBeat(S.tour) ? 0 : n; S.tab = 'talk'; list = false; stopVoice(); return apply(); } S.tab = 'talk'; return visit(hashOf({ ...S, beat: n })); }
@@ -104,11 +105,11 @@ function paintHome() {
   const n = store.get('sc-tour', null), all = DISTRICTS.reduce((a, d) => a + d.stations.length - 1, 0), seen = DISTRICTS.reduce((a, d) => a + d.stations.slice(1).filter((s) => store.seen(`${d.id}/${s.id}`)).length, 0), b = panel.querySelector('[data-tour="last"]');
   if (b) { b.hidden = !n; b.textContent = `接着上次，从第 ${n + 1} 步走`; } const p = panel.querySelector('.h-prog'); if (p) { p.hidden = !seen; p.innerHTML = `<span>看过 <b>${seen}</b> / ${all} 站</span><i class="meter"><i style="width:${(seen / all) * 100}%"></i></i>`; }
 }
-/* 模型下面那几个按钮：合上、拆开、再放大、看制造路线。只在看一颗芯片时出来 */
+/* 拆开、合上、再放大、看制造路线。只在看一颗芯片时出来：电脑上收进底下那一条，手机上贴着讲解的上沿 */
 const kit = $('#kit');
 function paintKit() {
   const id = S.town?.startsWith('chip') && S.tour == null ? S.town.slice(5) : null; kit.hidden = !id || !world; if (kit.hidden) return; const n = P.layersOf(id), z = S.beat > n;
-  kit.dataset.z = z ? 1 : 0; kit.innerHTML = S.road ? `<button type="button" class="btn main" data-hash="chip/${id}">回到芯片，拆开看</button>` : `<p>${z ? '放大示意，不按真实比例' : '拖动可以转着看，点一层看讲解。厚度放大过'}</p>${z ? `<button type="button" class="btn" data-hash="chip/${id}">看整颗芯片</button>` : `<button type="button" class="btn" data-k="open" aria-pressed="${S.open}">${S.open ? '合上' : '拆开'}</button><button type="button" class="btn" data-hash="chip/${id}/${n + 1}">再放大</button>`}<button type="button" class="btn" data-hash="chip/${id}/road">看制造路线</button>`;
+  kit.innerHTML = S.road ? `<button type="button" class="btn main" data-hash="chip/${id}">回到芯片</button>` : `${z ? `<button type="button" class="btn" data-hash="chip/${id}">看整颗</button>` : `<button type="button" class="btn" data-k="open" aria-pressed="${S.open}">${S.open ? '合上' : '拆开'}</button><button type="button" class="btn" data-hash="chip/${id}/${n + 1}">再放大</button>`}<button type="button" class="btn" data-hash="chip/${id}/road">看制造路线</button>`;
 }
 kit.addEventListener('click', (e) => { if (!e.target.closest('[data-k="open"]')) return; S.open = !S.open; if (!S.open && S.beat) return visit(S.town); render(); world?.sync(); });
 /* 新城的 18 种芯片和三台机器，按类分好 */
@@ -158,11 +159,11 @@ document.addEventListener('pointerover', (e) => { const t = e.target.closest?.('
 
 /* ---------- 底部导轨（电脑上） ---------- */
 function renderRail() {
-  rail.hidden = !inside() || narrow.matches; if (rail.hidden) { rail.innerHTML = ''; return; } const T = S.tour != null, d = byId[S.did];
+  rail.hidden = !inside() || narrow.matches; if (rail.hidden) { $('#side').before(kit); rail.innerHTML = ''; return; } const T = S.tour != null, d = byId[S.did];
   const head = `<button type="button" class="btn r-auto${auto ? ' on' : ''}" data-r="auto" aria-pressed="${auto}">${auto ? '停止自动讲解' : '自动讲解'}</button>`;
   rail.innerHTML = T ? `${head}<div class="r-ch">${P.CHAPTERS.map((c, n) => { const now = n === P.TOUR[S.tour].ch; return `<div class="${now ? 'on' : ''}"><button type="button" data-hash="tour/${P.TOUR.findIndex((x) => x.ch === n) + 1}"${now ? ' aria-current="step"' : ''}>${c}</button><p aria-hidden="true">${P.TOUR.map((x, k) => (x.ch === n ? `<i data-hash="tour/${k + 1}" class="${k === S.tour ? 'on' : k < S.tour ? 'done' : ''}" title="第 ${k + 1} 步：${x.t}"></i>` : '')).join('')}</p></div>`; }).join('')}</div><button type="button" class="btn r-exit" data-r="exit">退出参观</button>`
     : `${head}<button type="button" class="r-arrow l" data-r="l" aria-label="往左看更多站点"></button><div class="r-st" tabindex="-1">${S.town ? townGroups().flatMap(([, l]) => l).map((p) => `<button type="button" data-hash="${p.key}" class="${p.key === S.town ? 'on' : ''}${store.seen(p.key) ? ' seen' : ''}"${p.key === S.town ? ' aria-current="page"' : ''}>${p.css ? `<i class="dot" style="background:${p.css}"></i>` : ''}${p.name}</button>`).join('') : d.stations.map((s) => `<button type="button" data-go="${d.id}/${s.id}" class="${s.index === S.i ? 'on' : ''}${s.index && store.seen(`${d.id}/${s.id}`) ? ' seen' : ''}"${s.index === S.i ? ' aria-current="page"' : ''}><i>${s.no}</i>${s.index ? s.name : '总览'}</button>`).join('')}</div><button type="button" class="r-arrow r" data-r="r" aria-label="往右看更多站点"></button>`;
-  const st = rail.querySelector('.r-st'); if (!st) return; const on = st.querySelector('.on'); if (on) st.scrollLeft = on.offsetLeft - st.offsetLeft - st.clientWidth / 2 + on.offsetWidth / 2; st.addEventListener('scroll', fade, { passive: true }); fade();
+  rail.querySelector('.r-auto').after(kit); const st = rail.querySelector('.r-st'); if (!st) return; const on = st.querySelector('.on'); if (on) st.scrollLeft = on.offsetLeft - st.offsetLeft - st.clientWidth / 2 + on.offsetWidth / 2; st.addEventListener('scroll', fade, { passive: true }); fade();
 }
 function fade() { const s = rail.querySelector('.r-st'); if (!s) return; const l = s.scrollLeft > 4, r = s.scrollLeft < s.scrollWidth - s.clientWidth - 4; rail.classList.toggle('ml', l); rail.classList.toggle('mr', r); }
 rail.addEventListener('click', (e) => { const r = e.target.closest('[data-r]')?.dataset.r; if (r === 'auto') setAuto(!auto); else if (r === 'exit') visit(''); else if (r) rail.querySelector('.r-st').scrollBy({ left: (r === 'l' ? -1 : 1) * 320, behavior: 'smooth' }); });
@@ -211,7 +212,7 @@ const ui = {
   state: () => ({ did: S.did, i: S.i, beat: S.beat, town: S.town, road: S.road, open: S.open, step: S.tour == null ? null : { st: P.TOUR[S.tour].st, at: P.stepBeat(S.tour), view: P.TOUR[S.tour].view } }),
   beats: (d, i) => P.beatsOf(d, i), route: (id) => P.CHIPS[id].path.map(([k]) => { const [d, s] = k.split('/'); return [d, stationOf(d, s).index]; }), inside: (id) => P.usedIn(id), visit: (h) => go(h), narrow: () => narrow.matches,
   free() { const t = topH(), n = narrow.matches; return n ? { x0: 10, x1: innerWidth - 10, y0: t + 6, y1: innerHeight - (sheet === 'peek' ? PEEK : SNAP.half()) - 8 } : { x0: 20, x1: innerWidth - (fold ? 60 : panel.offsetWidth) - 20, y0: t + 8, y1: innerHeight - (inside() ? 78 : 24) }; },
-  solid: () => [$('#top'), panel, rail, $('#zoomer'), $('#mini'), $('#kit')], go: (d, i) => go(hashOf({ did: d, i, beat: 0, tour: null })), beat: toBeat, back: goBack,
+  solid: () => [$('#top'), panel, rail, $('#zoomer'), $('#mini'), $('#kit')], go: (d, i) => go(hashOf({ did: d, i, beat: 0, tour: null })), beat: toBeat, back: goBack, part() { S.open = true; render(); world?.sync(); },
   flying: (on) => body.classList.toggle('flying', on), busy: (on) => { $('#soon').hidden = !on; }, eye: (p) => mini?.eye(p), failed(e) { console.error(e); toast('这个小区的模型没有加载出来，先看简化的。'); },
 };
 const paintMotion = () => { const b = $('#zoomer [data-z="motion"]'); b.setAttribute('aria-pressed', motion); b.title = motion ? '机器会动，点一下关掉' : '机器不动，点一下打开'; };
