@@ -1,4 +1,4 @@
-// 记在浏览器里的东西：参观到第几步、看过哪些站、小测验答了什么、动画开关。存不进去（无痕模式等）也不影响用
+// 记在浏览器里的东西：参观到第几步、看过哪些站、小测验答了什么。存不进去（无痕模式等）也不影响用
 const read = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
 const write = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* 存不进去就算了 */ } };
 const seen = new Set(read('sc-seen', [])), quiz = read('sc-quiz', {});

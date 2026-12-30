@@ -34,7 +34,6 @@ function rig(ids, defs, first, edge, spread, more) {
   }
   return {
     root, items, span, box, body: items.reduce((b, x) => b.union(x.b), new THREE.Box3()), get k() { return k; }, get moving() { return busy; }, get out() { return kt === 1; },
-    hint(yes) { const q = yes ? 0.07 : 0; if (kt === 1 || kt === q) return false; kt = q; for (const x of items) x.to = x.open * q; return busy = true; }, // 合着的时候，鼠标放上去，盖子轻轻抬一下
     aim(s, open) { sel = s; kt = open || s >= 0 ? 1 : 0; const top = s < 0 ? null : items[s]; for (const x of items) { const above = spread && top && (x.d.with || x.id) !== (top.d.with || top.id) && x.n < s; x.to = x.open * kt + (above ? UP : 0); x.ft = s >= 0 && x.n !== s ? 1 : 0; } busy = true; },
     step(dt, now) { if (!busy) return false; const q = now ? 1 : 1 - Math.exp(-dt * 5.5); let left = 0; const go = (a, b, e) => { const n = Math.abs(b - a) < e ? b : a + (b - a) * q; left += n === b ? 0 : 1; return n; }; k = go(k, kt, 0.002); for (const x of items) { x.y = go(x.y, x.to, 0.006); x.f = go(x.f, x.ft, 0.01); } place(); busy = left > 0; return true; },
     free() { root.traverse((o) => { o.geometry?.dispose(); }); for (const x of items) for (const m of x.mats) { m.map?.dispose(); m.dispose(); } wire.material.dispose(); },
@@ -75,7 +74,7 @@ export async function createStage(place, color, { host, edge, beat, part, narrow
     o.forEach((q, i) => { const y = Y[i], [ax, ay] = q.at, off = ax < 0 || ax > W || ay < f.y0 - 40 || ay > f.y1 + 60; q.e.style.transform = `translate(${Math.round(right ? x : x - q.w)}px, ${Math.round(y - q.h / 2)}px)`; const mid = x - sign * 12; q.l.setAttribute('d', off ? '' : `M${x} ${y}L${mid} ${y}L${ax} ${ay}`); q.c.setAttribute('cx', off ? -9 : ax); q.c.setAttribute('cy', off ? -9 : ay); });
   }
   const api = {
-    id: place.id, group, list: all, n1, n2, get zoom() { return on === Z; }, get wide() { return on === Z && !!made.zoomOver; }, get cur() { return cur; }, get shut() { return shut(); }, hint: (yes) => shut() && A.hint(yes), rigs: { A, Z }, light,
+    id: place.id, group, list: all, n1, n2, get zoom() { return on === Z; }, get wide() { return on === Z && !!made.zoomOver; }, get cur() { return cur; }, get shut() { return shut(); }, rigs: { A, Z }, light,
     // 换到第几层。0 整颗；1..n1 分层；n1+1 再放大；再往后是小结构的零件。返回是不是换了一台戏（要淡入淡出）
     set(n, open, now) { cur = n; const r = n > n1 ? Z : A, swap = r !== on; on = r; A.root.visible = on === A; Z.root.visible = on === Z; if (on === A) A.aim(n - 1, open); else { Z.aim(n - n1 - 2, true); } if (now || swap) on.step(0, true); paint(); return swap; },
     step(dt, now) { return on.step(dt, now); }, tags,

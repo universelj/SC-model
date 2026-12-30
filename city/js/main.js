@@ -51,7 +51,7 @@ addEventListener('popstate', () => {
 });
 // 新城和老城之间点过来点过去，也另记一条：后退能回到刚才那一页
 const cross = (h) => S.tour == null && !!h && !h.startsWith('tour') && (S.town ? !placeOf(h) : !!S.did && !!placeOf(h));
-const go = (h, tab) => { const jump = dialogs() > 0 || cross(h); leave(() => { if (tab) S.tab = tab; visit(h, jump); }); };
+const go = (h, tab) => { if (auto && h.startsWith('chip')) setAuto(false); const jump = dialogs() > 0 || cross(h); leave(() => { if (tab) S.tab = tab; visit(h, jump); }); };
 const goBack = () => { if (list) return setList(false); if (S.tour != null && S.beat) { S.beat = 0; return apply(); } if (inside()) visit(parentOf(hashOf(S))); };
 const openOver = (h, o) => pack().then(() => (h.startsWith('term') ? P.openFind('find/term', o) : P.openFind(h, o)));
 
@@ -61,7 +61,7 @@ function enter(h) {
   jumped = !!history.state?.jump;
   const t = parse(h), was = { ...S }; if (t.tour != null) { S.tour = t.tour; S.beat = 0; S.road = false; S.tab = 'talk'; } else Object.assign(S, t); list = false; stopVoice();
   if (S.did !== was.did || S.i !== was.i || S.tour !== was.tour || S.town !== was.town) { if (narrow.matches && sheet === 'full') setSheet('half'); }
-  if (S.town !== was.town || was.tour != null) S.open = false; // 换一颗，先看完整的
+  if (S.town !== was.town || S.road !== was.road || was.tour != null) S.open = false; // 换一颗、看完路线回来，都先看完整的
   if ((S.beat && S.beat !== was.beat) || S.road !== was.road) S.tab = 'talk'; return apply();
 }
 // 参观中点了圆点：只换讲解，不换步
@@ -97,9 +97,7 @@ function render() {
   }
   const s = S.did && byId[S.did].stations[S.i]; document.title = S.tour != null ? `${P.TOUR[S.tour].t} · 参观半导体城` : S.town ? `${placeOf(S.town).name} · 半导体城` : s ? `${s.name}${S.i ? ` · ${byId[S.did].name}` : ''} · 半导体城` : '半导体城：在 3D 城市里看懂一颗芯片';
   $('#back').hidden = !inside(); $('#back span').textContent = S.tour != null ? (S.beat ? '回到这一步' : '退出参观') : S.town ? (S.beat || S.road ? placeOf(S.town).name : '全城') : S.beat ? byId[S.did].stations[S.i].name : S.i ? byId[S.did].short + '总览' : '全城'; $('#back').setAttribute('aria-label', `返回：${$('#back span').textContent}`);
-  for (const b of $('#dnav').children) { const on = (b.dataset.d || null) === S.did; // 新城没有单独的按钮，亮“全城”
-    b.classList.toggle('on', on); if (on) { b.setAttribute('aria-current', 'page'); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } else b.removeAttribute('aria-current'); }
-  paintKit(); renderRail(); paintSay(voice?.isSpeaking()); mini?.render(); body.style.setProperty('--go', S.tour != null ? `${((S.tour + 1) / P.TOUR.length) * 100}%` : '0%');
+  paintKit(); renderRail(); paintSay(voice?.isSpeaking()); body.style.setProperty('--go', S.tour != null ? `${((S.tour + 1) / P.TOUR.length) * 100}%` : '0%');
 }
 function paintHome() {
   const n = store.get('sc-tour', null), all = DISTRICTS.reduce((a, d) => a + d.stations.length - 1, 0), seen = DISTRICTS.reduce((a, d) => a + d.stations.slice(1).filter((s) => store.seen(`${d.id}/${s.id}`)).length, 0), b = panel.querySelector('[data-tour="last"]');
@@ -159,13 +157,14 @@ document.addEventListener('pointerover', (e) => { const t = e.target.closest?.('
 
 /* ---------- 底部导轨（电脑上） ---------- */
 function renderRail() {
-  rail.hidden = !inside() || narrow.matches; if (rail.hidden) { $('#side').before(kit); rail.innerHTML = ''; return; } const T = S.tour != null, d = byId[S.did];
+  rail.hidden = !inside() || narrow.matches; if (rail.hidden) { $('main').append(kit); rail.innerHTML = ''; return; } const T = S.tour != null, d = byId[S.did];
   const head = `<button type="button" class="btn r-auto${auto ? ' on' : ''}" data-r="auto" aria-pressed="${auto}">${auto ? '停止自动讲解' : '自动讲解'}</button>`;
   rail.innerHTML = T ? `${head}<div class="r-ch">${P.CHAPTERS.map((c, n) => { const now = n === P.TOUR[S.tour].ch; return `<div class="${now ? 'on' : ''}"><button type="button" data-hash="tour/${P.TOUR.findIndex((x) => x.ch === n) + 1}"${now ? ' aria-current="step"' : ''}>${c}</button><p aria-hidden="true">${P.TOUR.map((x, k) => (x.ch === n ? `<i data-hash="tour/${k + 1}" class="${k === S.tour ? 'on' : k < S.tour ? 'done' : ''}" title="第 ${k + 1} 步：${x.t}"></i>` : '')).join('')}</p></div>`; }).join('')}</div><button type="button" class="btn r-exit" data-r="exit">退出参观</button>`
     : `${head}<button type="button" class="r-arrow l" data-r="l" aria-label="往左看更多站点"></button><div class="r-st" tabindex="-1">${S.town ? townGroups().flatMap(([, l]) => l).map((p) => `<button type="button" data-hash="${p.key}" class="${p.key === S.town ? 'on' : ''}${store.seen(p.key) ? ' seen' : ''}"${p.key === S.town ? ' aria-current="page"' : ''}>${p.css ? `<i class="dot" style="background:${p.css}"></i>` : ''}${p.name}</button>`).join('') : d.stations.map((s) => `<button type="button" data-go="${d.id}/${s.id}" class="${s.index === S.i ? 'on' : ''}${s.index && store.seen(`${d.id}/${s.id}`) ? ' seen' : ''}"${s.index === S.i ? ' aria-current="page"' : ''}><i>${s.no}</i>${s.index ? s.name : '总览'}</button>`).join('')}</div><button type="button" class="r-arrow r" data-r="r" aria-label="往右看更多站点"></button>`;
   rail.querySelector('.r-auto').after(kit); const st = rail.querySelector('.r-st'); if (!st) return; const on = st.querySelector('.on'); if (on) st.scrollLeft = on.offsetLeft - st.offsetLeft - st.clientWidth / 2 + on.offsetWidth / 2; st.addEventListener('scroll', fade, { passive: true }); fade();
 }
 function fade() { const s = rail.querySelector('.r-st'); if (!s) return; const l = s.scrollLeft > 4, r = s.scrollLeft < s.scrollWidth - s.clientWidth - 4; rail.classList.toggle('ml', l); rail.classList.toggle('mr', r); }
+rail.addEventListener('click', (e) => { if (e.detail > 1 && e.target.closest('[data-hash], [data-go], [data-k]')) e.stopPropagation(); }, true); // 双击只算一下：第一下过后，底下这条会挪位置
 rail.addEventListener('click', (e) => { const r = e.target.closest('[data-r]')?.dataset.r; if (r === 'auto') setAuto(!auto); else if (r === 'exit') visit(''); else if (r) rail.querySelector('.r-st').scrollBy({ left: (r === 'l' ? -1 : 1) * 320, behavior: 'smooth' }); });
 
 /* ---------- 朗读和自动讲解：念完（没有语音就按字数等）自动往下走 ---------- */
@@ -207,24 +206,16 @@ const setPW = (w) => { if (w) root.style.setProperty('--pw', `${Math.round(Math.
 }
 
 /* ---------- 3D 世界 ---------- */
-let motion = store.get('sc-motion', 1) !== 0, mini = null;
 const ui = {
   state: () => ({ did: S.did, i: S.i, beat: S.beat, town: S.town, road: S.road, open: S.open, step: S.tour == null ? null : { st: P.TOUR[S.tour].st, at: P.stepBeat(S.tour), view: P.TOUR[S.tour].view } }),
   beats: (d, i) => P.beatsOf(d, i), route: (id) => P.CHIPS[id].path.map(([k]) => { const [d, s] = k.split('/'); return [d, stationOf(d, s).index]; }), inside: (id) => P.usedIn(id), visit: (h) => go(h), narrow: () => narrow.matches,
   free() { const t = topH(), n = narrow.matches; return n ? { x0: 10, x1: innerWidth - 10, y0: t + 6, y1: innerHeight - (sheet === 'peek' ? PEEK : SNAP.half()) - 8 } : { x0: 20, x1: innerWidth - (fold ? 60 : panel.offsetWidth) - 20, y0: t + 8, y1: innerHeight - (inside() ? 78 : 24) }; },
-  solid: () => [$('#top'), panel, rail, $('#zoomer'), $('#mini'), $('#kit')], go: (d, i) => go(hashOf({ did: d, i, beat: 0, tour: null })), beat: toBeat, back: goBack, part() { S.open = true; render(); world?.sync(); },
-  flying: (on) => body.classList.toggle('flying', on), busy: (on) => { $('#soon').hidden = !on; }, eye: (p) => mini?.eye(p), failed(e) { console.error(e); toast('这个小区的模型没有加载出来，先看简化的。'); },
+  solid: () => [$('#top'), panel, rail, kit], go: (d, i) => go(hashOf({ did: d, i, beat: 0, tour: null })), beat: toBeat, back: goBack, part() { S.open = true; render(); world?.sync(); },
+  flying: (on) => body.classList.toggle('flying', on), busy: (on) => { $('#soon').hidden = !on; }, failed(e) { console.error(e); toast('这个小区的模型没有加载出来，先看简化的。'); },
 };
-const paintMotion = () => { const b = $('#zoomer [data-z="motion"]'); b.setAttribute('aria-pressed', motion); b.title = motion ? '机器会动，点一下关掉' : '机器不动，点一下打开'; };
-$('#zoomer').addEventListener('click', (e) => {
-  const z = e.target.closest('[data-z]')?.dataset.z; if (!z || !world) return; if (z === 'in') world.zoom(0.7); else if (z === 'out') world.zoom(1 / 0.7); else if (z === 'l') world.orbit(-Math.PI / 9); else if (z === 'r') world.orbit(Math.PI / 9); else if (z === 'home') world.home();
-  else { motion = !motion; store.set('sc-motion', motion ? 1 : 0); world.setMotion(motion); paintMotion(); }
-}); paintMotion();
 
 /* ---------- 顶栏、键盘、提示 ---------- */
 $('#back').addEventListener('click', () => (S.tour != null && !S.beat && !list ? visit('') : goBack())); $('#brand').addEventListener('click', () => go(''));
-$('#dnav').addEventListener('click', (e) => { const b = e.target.closest('[data-d]'); if (b) go(b.dataset.d); });
-$('#dnav').addEventListener('pointerover', (e) => { const d = e.target.closest('[data-d]')?.dataset.d; if (d) world?.prefetch(d); });
 let toastT = 0; function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { e.hidden = true; }, 5000); }
 addEventListener('keydown', (e) => {
   if (dialogs() || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
@@ -241,10 +232,10 @@ async function start() {
   let h = location.hash.slice(1), over = OVER.test(h) ? h : ''; if (over) h = ''; const t = parse(h); if (t.tour != null) { S.tour = t.tour; } else Object.assign(S, t);
   history.replaceState({ n: 0 }, '', url(hashOf(S)));
   const deep = inside(); body.classList.toggle('in', !!deep); if (deep) wait(); else render();
-  const [mod, baked] = await Promise.all([import('./world/world.js'), fetch(new URL('../assets/overview.json', import.meta.url)).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`overview.json ${r.status}`)))), deep ? pack() : null]).catch((e) => { console.error(e); return []; });
+  const [mod, baked] = await Promise.all([import('./world/world.js'), fetch(document.querySelector('link[as="fetch"]').href).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`overview.json ${r.status}`)))), deep ? pack() : null]).catch((e) => { console.error(e); return []; });
   if (deep) await apply();
-  world = mod && baked ? mod.createWorld({ canvas: $('#scene'), baked, ui, motion }) : null;
-  if (world) { if (!narrow.matches) { const { createMinimap } = await import('./ui/minimap.js'); mini = createMinimap($('#mini'), baked, { state: () => S, go }); mini.render(); } world.start(); } else { body.classList.add('nogl'); await pack(); if (deep) render(); }
+  world = mod && baked ? mod.createWorld({ canvas: $('#scene'), baked, ui }) : null;
+  if (world) { world.start(); } else { body.classList.add('nogl'); await pack(); if (deep) render(); }
   body.classList.add('ready'); window.__city = { S, world, go, advance, setSheet, get P() { return P; } };
   if (over) openOver(over);
   idle(async () => { await pack(); if (!world || navigator.connection?.saveData || /2g|3g/.test(navigator.connection?.effectiveType || '')) return; for (const d of ORDER) await world.prefetch(d).catch(() => {}); for (const d of ORDER) await world.prebuild(d); });

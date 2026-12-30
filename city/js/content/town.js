@@ -22,7 +22,7 @@ export const MACHINES = [
 ];
 export const PLINTH = 2.2; // 拆解台多高
 // 两座城的名字：铺在地上的大字
-export const CITIES = [{ id: 'old', name: '老城', tag: '造芯片', tier: '上中游', x: 0, z: -64.5, h: 11.4 }, { id: 'new', name: '新城', tag: '用芯片', tier: '下游', x: 0, z: 53, h: 9.6 }];
+export const CITIES = [{ id: 'old', name: '老城', tag: '造芯片', tier: '上中游', x: 0, z: -64.5, h: 11.4 }, { id: 'new', name: '新城', tag: '用芯片', tier: '下游', x: 0, z: 50.5, h: 9.6 }];
 // 地址栏里的 chip/hbm、machine/server → 对应的那一条；写错了就是 undefined
 export const CHIPLIST = ZONES.flatMap((q) => q.chips);
 export const PLACES = [...CHIPLIST.map((c) => `chip/${c.id}`), ...MACHINES.map((m) => `machine/${m.id}`)];
