@@ -77,7 +77,7 @@ const result = { pal, base: empty(), d: {} }, stat = {};
 const box3 = new THREE.Box3(), size = new THREE.Vector3();
 for (const id of ORDER) {
   const a = assemble(await fetchDistrict(id), id), { group: g, res } = a, objs = []; g.traverse((o) => objs.push(o));
-  const dyn = dynamicOf(a), D = { n: objs.length, dyn: [...dyn].map((o) => objs.indexOf(o)).sort((x, y) => x - y), foot: [], st: [], low: empty() };
+  const dyn = dynamicOf(a), D = { n: objs.length, dyn: [...dyn].map((o) => objs.indexOf(o)).sort((x, y) => x - y), st: [], low: empty() };
   res.setActive?.(null);
   const M = g.matrixWorld, w = (v) => new THREE.Vector3(...v).applyMatrix4(M);
   // 每一站的整体范围：用来把整台设备摆进画面
@@ -91,9 +91,6 @@ for (const id of ORDER) {
     if (s.at && Object.keys(s.at).length) o.at = Object.fromEntries(Object.entries(s.at).map(([k, v]) => [k, V(w(v))])); return o;
   });
   D.marks = (res.marks || []).map((m) => ({ text: m.text, w: V(w(m.pos)), station: m.station }));
-  // 小地图上的建筑轮廓
-  const foot = []; g.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !shown(o)) return; box3.setFromObject(o); box3.getSize(size); if (size.y < 0.6 || size.x * size.z < 2.5 || size.x > 60 || size.z > 60) return; foot.push([box3.min.x, box3.min.z, size.x, size.z]); });
-  D.foot = foot.sort((x, y) => y[2] * y[3] - x[2] * x[3]).slice(0, 60).map((f) => f.map((n) => R(n, 10)));
   shrink(a.frame, D.low); shrink(g, D.low); const fat = part(D.low.box) + part(D.low.tilt); result.d[id] = D;
   stat[id] = { ...Object.fromEntries(Object.entries(D.low).map(([k, v]) => [k, v.length])), 胖一圈: fat };
 }
