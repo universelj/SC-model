@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { C, BASE, box, cyl, mat, tree } from '../kit.js';
 import { WALL, TOWN, KINDS, ZONES, MACHINES } from '../content/town.js';
+import { RIVER, RING, byId } from '../content/map.js';
 import { chip, put } from './chips.js';
 import { machine } from './machines.js';
 import { solid } from './solid.js';
@@ -54,6 +55,9 @@ function build() { // 分三块：城墙和路，新城，路上的三色线。�
   old.add(...terrace(-WALL.x, WALL.z0, WALL.x, WALL.z1, LAWN), wall()); // 老城的草地和墙
   g.add(...paving([[-X, z0], [-X, z1], [X, z1], [X, z0]], [6, 9, 9, 6])); // 新城的地台：一整块，和城墙隔着空带
   const way = rounded([[-109, 0], [-E, 0], [-E, R], [E, R], [E, 0], [109, 0]], 8); old.add(...street(way, 8.6));
+  // 环路：两头接上主路，从小河北边绕过去；设备、材料的车从这儿过桥，送进制造小区
+  old.add(...street(rounded([[-E, 6], [-E, RING], [E, RING], [E, 6]], 8), 8.6)); const { equip: e, materials: m1, fab } = byId, south = (d) => d.plot.z + d.plot.d / 2;
+  for (const [x, z0, z1] of [[0, fab.plot.z - fab.plot.d / 2, RING], [0, RING, south(e)], [m1.plot.x, RING, south(m1)]]) old.add(...street([[x, z0], [x, z1]], 6)); old.add(...river(E));
   // 三种颜色的路：从制造小区出来，穿过封测小区和出城门，沿新城中间的直路走，在每台机器门口分进去
   const last = MACHINES[0].x; TRIO.forEach(([c, o]) => ink.add(INK(rounded([[33, 0], [E, 0], [E, R], [last + o, R]], 8), c, o)));
   for (const m of MACHINES) { const a = R + 5.3, b = m.z - m.d / 2; g.add(...street1([[m.x, a], [m.x, b + 0.2]], 8.6)); TRIO.forEach(([c, o]) => ink.add(INK([[m.x + o, R + (o ? -o : 0)], [m.x + o, b + 3.4]], c, 0, 0.95, 0.3))); }
@@ -87,18 +91,19 @@ export function glow(stops, c, machines, fat = 1) { // fat：手机上画粗一�
   for (const [w, d, h, m] of [[21, 17, 0.7, bright(0xffffff, THREE.FrontSide)], [19.6, 15.6, 0.9, own]]) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(c.x, 0.2 + h / 2, c.z); g.add(o); } // 台座底下亮一圈
   return g;
 }
-function greens(g) {
-  // 墙里：左下、右下两个角做成带水塘的小公园，靠北两个角种树
-  for (const s of [-1, 1]) {
-    g.add(...park(s * 72, 60, s), wood(s * 42, 31, s * 102, 90, 34, (x, z) => ((x - s * 72) / 23) ** 2 + ((z - 60) / 17) ** 2 > 1.25), wood(s * 62, -61, s * 118, -31, 14));
-  }
-  // 墙外：只在新城的路边和外沿种一排
-  const row = (x0, z0, x1, z1, gap) => { const n = Math.round(Math.hypot(x1 - x0, z1 - z0) / gap); return Array.from({ length: n + 1 }, (_, i) => [x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n]); }, R = TOWN.road, E = WALL.gates[1].x;
-  for (const s of [-1, 1]) g.add(alley(row(s * (E + 7.4), 121, s * (E + 7.4), R - 10, 8), LOW, 1.7));
-  g.add(alley([-105, -35.5, 35.5, 105].flatMap((x) => [[x, R - 8], [x, R + 8]]), LOW, 1.7), alley([-35.3, 35.3].flatMap((x) => [123, 136, 149, 196, 209, 222].map((z) => [x, z])), LOW, 1.7));
+// 小河：从西墙流到东墙，隔开后排的供货和前排的制造；三条路过桥
+function river(E) {
+  const { z, w } = RIVER, X = WALL.x - 1, L = X * 2, out = [box(L, 0.1, w + 2.4, C.tanPale, 0, LOW, z, { cast: false }), box(L, 0.16, w, 0xa9c9d1, 0, LOW, z, { cast: false })];
+  for (const [x, half] of [[-E, 5.4], [0, 4.4], [E, 5.4]]) for (const s of [-1, 1]) { out.push(box(0.6, 1.3, w + 5, C.white, x + s * half, 0.1, z, { r: 0.1 }), box(0.9, 0.25, w + 5.4, C.tan, x + s * half, 1.4, z), ...[-1, 1].map((k) => box(1.2, 2, 1.2, C.white, x + s * half, 0.1, z + k * (w / 2 + 2.6), { r: 0.1 })), ...[-1, 1].map((k) => box(1.4, 0.25, 1.4, C.tan, x + s * half, 2.1, z + k * (w / 2 + 2.6)))); }
+  for (const s of [-1, 1]) out.push(box(1.2, 2.6, w + 1.6, C.wallDark, s * (X + 0.1), LOW, z), box(1.3, 1.9, w - 0.4, 0x8a7f6c, s * (X + 0.02), LOW, z)); return out; // 墙脚的水门
 }
-// 小公园：一汪水、一圈步道
-function park(x, z, s) {
-  const oval = (a, b, h, y, c) => { const m = cyl(1, 1, h, c, x, y, z, { seg: 40, cast: false }); m.scale.set(a, 1, b); m.rotation.y = s * 0.18; return m; };
-  return [oval(20.5, 14.5, 0.1, LOW, C.tanPale), oval(17.8, 11.8, 0.16, LOW, 0xbccda6), oval(13.5, 8, 0.24, LOW, 0xb4cbd0), wood(x - 11, z + s * 2 - 9, x + 11, z + 11, 0)];
+function greens(g) {
+  const row = (x0, z0, x1, z1, gap) => { const n = Math.round(Math.hypot(x1 - x0, z1 - z0) / gap); return Array.from({ length: n + 1 }, (_, i) => [x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n]); }, R = TOWN.road, E = WALL.gates[1].x;
+  // 墙里：河边、墙根一排排种，不留大块空地。背后那片草坪留给“老城”两个大字
+  for (const s of [-1, 1]) { g.add(alley(row(s * 14, -28.6, s * 107, -28.6, 7.2).filter(([x]) => Math.abs(x) > 36), LOW, 1.5)); // 设计、封测背后，沿河
+    g.add(alley([...row(s * 113, -56, s * 113, -109.5, 7), ...row(s * 119, -52.5, s * 119, -106, 7)], LOW, 1.7), alley(row(s * 38, 14, s * 38, 20, 6), LOW, 1.4)); }
+  g.add(alley(row(38, -109.5, 38, -58, 7), LOW, 1.6), alley([...row(-106, -84.5, -106, -109.5, 7), ...row(30, -84.5, 30, -109.5, 7)], LOW, 1.7));
+  // 墙外：只在新城的路边和外沿种一排
+  for (const s of [-1, 1]) g.add(alley(row(s * (E + 7.4), TOWN.z0 + 8, s * (E + 7.4), R - 10, 8), LOW, 1.7));
+  g.add(alley([-105, -35.5, 35.5, 105].flatMap((x) => [[x, R - 8], [x, R + 7.4]]), LOW, 1.7), alley([-35.3, 35.3].flatMap((x) => [56, 69, 82, 125, 138, 151].map((z) => [x, z])), LOW, 1.7));
 }

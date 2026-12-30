@@ -34,7 +34,7 @@ export function* build() {
   const group = new THREE.Group();
   const add = (o) => (group.add(o), o);
   // 内部十字路：四段都从大门口接进来，中间是广场
-  for (const r of [[-33, 0, -5, 0], [5, 0, 33, 0], [0, -31, 0, -5], [0, 5, 0, 23]]) add(road(...r));
+  for (const r of [[-33, 0, -5, 0], [5, 0, 33, 0], [0, -31, 0, -5], [0, 5, 0, 20]]) add(road(...r));
   add(box(10, 0.05, 10, C.road, 0, 0.16, 0, { cast: false }));
   const plaza = cyl(5.6, 5.6, 0.12, C.tanPale, 0, 0.16, 0, { seg: 56, cast: false });
   add(plaza);

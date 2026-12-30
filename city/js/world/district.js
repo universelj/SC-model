@@ -12,8 +12,8 @@ export const fetchDistrict = (id) => LOAD[id]();
 
 // 只搭，不合并。各小区的 build() 每搭好一站就 yield 一次
 function* steps(mod, id) {
-  const { plot: p, at, gaps } = byId[id], frame = plotFrame(p.w, p.d, gaps); yield; const res = yield* mod.build(), g = res.group; yield;
-  frame.position.set(p.x, 0, p.z); g.position.set(at[0], 0, at[1]); g.updateMatrixWorld(true); frame.updateMatrixWorld(true);
+  const { plot: p, at, gaps, k = 1 } = byId[id], frame = plotFrame(p.w, p.d, gaps); yield; const res = yield* mod.build(), g = res.group; yield;
+  frame.position.set(p.x, 0, p.z); g.position.set(at[0], 0, at[1]); g.scale.setScalar(k); g.updateMatrixWorld(true); frame.updateMatrixWorld(true);
   const ws = new THREE.Vector3();
   const all = []; for (const root of [g, frame]) root.traverse((o) => { if (o.isMesh) all.push(o); });
   for (const o of all) {

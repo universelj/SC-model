@@ -1,8 +1,8 @@
 // 小地图（电脑上才有）：俯视的城墙、主路、小区、楼和站点，墙外的芯片和机器，点哪去哪。默认收起，免得挡住模型
-import { DISTRICTS, ROADS } from '../content/map.js';
+import { DISTRICTS, ROADS, RIVER, RING } from '../content/map.js';
 import { WALL, TOWN, KINDS, ZONES, MACHINES } from '../content/town.js';
 
-const B = { x0: -127, x1: 127, z0: -72, z1: 240 }, W = 300, H = Math.round((W * (B.z1 - B.z0)) / (B.x1 - B.x0));
+const B = { x0: -127, x1: 127, z0: -118, z1: 182 }, W = 300, H = Math.round((W * (B.z1 - B.z0)) / (B.x1 - B.x0));
 const mx = (x) => +(((x - B.x0) / (B.x1 - B.x0)) * W).toFixed(1), mz = (z) => +(((z - B.z0) / (B.z1 - B.z0)) * H).toFixed(1), k = W / (B.x1 - B.x0), sz = (w) => +(w * k).toFixed(1);
 export function createMinimap(box, baked, { state, go }) {
   let open = false, eye = null;
@@ -10,7 +10,7 @@ export function createMinimap(box, baked, { state, go }) {
     const { did, i, town } = state(); box.classList.toggle('open', open); eye = null;
     if (!open) { box.innerHTML = '<button type="button" data-mini="1" aria-expanded="false">小地图</button>'; return; }
     const E = WALL.gates.map((g) => g.x), area = (x0, z0, x1, z1, c) => `<rect class="${c}" x="${mx(x0)}" y="${mz(z0)}" width="${sz(x1 - x0)}" height="${sz(z1 - z0)}" rx="3"/>`;
-    let s = area(-WALL.x, WALL.z0, WALL.x, WALL.z1, 'wall') + area(-TOWN.x, TOWN.z0, TOWN.x, TOWN.z1, 'pave') + `<path class="road" fill="none" d="M${mx(-109)} ${mz(0)}H${mx(E[0])}V${mz(TOWN.road)}H${mx(E[1])}V${mz(0)}H${mx(109)}"/>` + ROADS.map(([x0, z0, x1, z1]) => `<line class="road" x1="${mx(x0)}" y1="${mz(z0)}" x2="${mx(x1)}" y2="${mz(z1)}"/>`).join('');
+    let s = area(-WALL.x, WALL.z0, WALL.x, WALL.z1, 'wall') + area(-TOWN.x, TOWN.z0, TOWN.x, TOWN.z1, 'pave') + `<path class="road" fill="none" d="M${mx(-109)} ${mz(0)}H${mx(E[0])}V${mz(TOWN.road)}H${mx(E[1])}V${mz(0)}H${mx(109)}"/><rect class="river" x="${mx(-WALL.x)}" y="${mz(RIVER.z - RIVER.w / 2)}" width="${sz(WALL.x * 2)}" height="${sz(RIVER.w)}"/><path class="road" fill="none" d="M${mx(E[0])} ${mz(0)}V${mz(RING)}H${mx(E[1])}V${mz(0)}M${mx(0)} ${mz(-31)}V${mz(-54)}M${mx(76)} ${mz(RING)}V${mz(-54)}"/>` + ROADS.map(([x0, z0, x1, z1]) => `<line class="road" x1="${mx(x0)}" y1="${mz(z0)}" x2="${mx(x1)}" y2="${mz(z1)}"/>`).join('');
     let dots = '';
     for (const d of DISTRICTS) {
       const p = d.plot, b = baked.d[d.id];

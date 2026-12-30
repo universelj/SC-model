@@ -184,7 +184,7 @@ export function* createMaterialsDistrict() {
   const routeParts = {};   // 每个站点的路线部件，用来高亮
 
   // 地面
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(SIZE, SIZE), M.ground);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(SIZE, 86), M.ground);
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   group.add(ground);
@@ -310,7 +310,7 @@ export function* createMaterialsDistrict() {
     const a = (i / 36) * Math.PI * 2;
     const r = 43.6;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (z < 0 && Math.abs(x) < 9) continue; // 北边是大门
+    if (z > 0 && Math.abs(x) < 9) continue; // 南边是大门
     group.add(tree(x, z, 0.85, M));
   }
 
