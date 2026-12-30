@@ -96,7 +96,7 @@ const GROUPS = {
     await p.addInitScript(() => { HTMLScriptElement.supports = undefined; }); await p.goto(`${site.base}city/?b`); ok('浏览器太旧时提示升级', await tip('old') === 'block');
   },
   async 停着不重画(p, ok) {
-    const still = async () => { await p.waitForFunction(() => { const t = window.__city.world.test, s = t.state; window.__f = !s.fly && !s.speed && window.__f?.n === t.frames ? window.__f : { n: t.frames, at: performance.now() }; return performance.now() - window.__f.at > 2000; }, null, { polling: 200, timeout: 60000 }); const x = await p.evaluate(() => window.__city.world.test.frames); await p.waitForTimeout(3000); return (await p.evaluate(() => window.__city.world.test.frames)) - x; };
+    const still = async () => { await p.waitForFunction(() => { const t = window.__city.world.test, s = t.state; window.__f = !t.pending && !s.fly && !s.speed && window.__f?.n === t.frames ? window.__f : { n: t.frames, at: performance.now() }; return performance.now() - window.__f.at > 2000; }, null, { polling: 200, timeout: 60000 }); const x = await p.evaluate(() => window.__city.world.test.frames); await p.waitForTimeout(3000); return (await p.evaluate(() => window.__city.world.test.frames)) - x; };
     const home = await still(); await go(p, 'equip/etch'); await settle(p); let owed = 0; for (let k = 0; k < 20; k++) { await p.waitForTimeout(100); owed = Math.max(owed, await p.evaluate(() => window.__city.world.test.owed ?? 99)); } ok('机器动着的时候，显卡欠的画面不超过三帧', owed <= 3, `欠 ${owed} 帧`); const st = await still(); ok('画面静止 3 秒，一帧都不重画（首页、机器停下以后的站点）', home === 0 && st === 0, `首页 ${home} 帧，站点 ${st} 帧`);
     const calls = await p.evaluate(async () => { window.__city.go(''); await new Promise((r) => { setTimeout(r, 50); }); await window.__city.world.test.settle(); return window.__city.world.test.calls; }); ok('全城一帧的绘制次数不超过 120', calls <= 120, String(calls));
   },
@@ -165,7 +165,7 @@ async function worker() {
     p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if ((m.type() === 'error' && !/404|503|WebGL context/.test(m.text())) || /看点缺位置|Computed radius/.test(m.text())) errs.push(m.text()); }); p.on('response', (r) => { if (r.status() >= 400 && !/nothing\/here|\?[ab]$|js\/main\.js/.test(r.url())) errs.push(`${r.status()} ${r.url()}`); });
     if (INIT[g]) await p.addInitScript(INIT[g]);
     const why = await watch(b, p, t);
-    try { if (g !== '旧链接') { await p.goto(`${site.base}city/`); await ready(p); } await GROUPS[g](p, ok); } catch (e) { ok('走到一半停了', false, e.message.split('\n')[0] + await why()); }
+    try { if (g !== '旧链接') { await p.goto(`${site.base}city/`); await ready(p); } await Promise.race([GROUPS[g](p, ok), new Promise((_, no) => { setTimeout(() => no(new Error('这一组四分钟还没走完')), 240000).unref(); })]); } catch (e) { ok('走到一半停了', false, e.message.split('\n')[0] + await why()); }
     ok('没有报错', !errs.length, [...new Set(errs)].slice(0, 3).join(' | ')); console.log(`${log.join('\n')}\n      ${((Date.now() - t) / 1000).toFixed(0)} 秒`); await c.close();
   }
   await b.close();

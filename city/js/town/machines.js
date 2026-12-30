@@ -17,7 +17,7 @@ const dimms = (n, gap, h, l, x, y, z, k) => group(...Array.from({ length: n }, (
 function server(K) {
   const g = new THREE.Group(), rx = 29, rz = -4, W = 21, D = 30, H = 16;
   // 机柜：四根立柱、顶板、底座，前面一层层抽屉
-  g.add(bx(W + 1, 1.4, D + 1, C.wallDark, rx, 0, rz, 0.2), bx(W + 1, 1.2, D + 1, CASE, rx, H, rz, 0.3), bx(W + 1.4, 0.5, D + 1.4, C.tan, rx, H + 0.2, rz, 0.15), ...[0, 1, 2, 3, 4, 5, 6].map((k) => b(W - 5, 0.12, 1.3, 0xc9c4ba, rx, H + 1.2, rz - 10.5 + k * 3.5)), bx(W - 1.6, H - 1.4, D - 2.4, 0xeae7e0, rx, 1.4, rz - 0.4), ...[-1, 1].flatMap((a) => [-1, 1].map((c) => bx(1.4, H - 1.4, 1.4, CASE, rx + a * (W / 2 - 0.4), 1.4, rz + c * (D / 2 - 0.4), 0.15))));
+  g.add(bx(W + 1, 1.4, D + 1, C.wallDark, rx, 0, rz, 0.2), bx(W + 1, 1.2, D + 1, CASE, rx, H, rz, 0.3), bx(W + 1.4, 0.5, D + 1.4, C.tan, rx, H + 0.2, rz, 0.15), ...[0, 1, 2, 3, 4, 5, 6].map((k) => b(W - 5, 0.12, 1.3, 0xc9c4ba, rx, H + 1.2, rz - 10.5 + k * 3.5)), bx(W - 1.6, H - 1.4, D - 2.4, 0xeae7e0, rx, 1.4, rz - 0.4), ...[-1, 1].flatMap((a) => [-1, 1].map((c) => bx(1.4, H - 1.5, 1.4, CASE, rx + a * (W / 2 - 0.4), 1.4, rz + c * (D / 2 - 0.4), 0.15))));
   for (let k = 0; k < 3; k++) { const y = 2.2 + k * 4.55, z = rz + D / 2 - 1; g.add(bx(W - 2.6, 3.9, 1.4, k % 3 === 2 ? 0xc6cacd : 0xeceae5, rx, y, z, 0.15), inst(new THREE.BoxGeometry(1.5, 2.2, 0.12), mat(0x7a8086, soft), Array.from({ length: 8 }, (_, i) => [rx - 7.2 + i * 2.05, y + 2.1, z + 0.72])), b(0.5, 2.6, 0.5, C.tan, rx - 8.9, y + 0.6, z + 0.8), b(0.5, 2.6, 0.5, C.tan, rx + 8.9, y + 0.6, z + 0.8), b(0.4, 0.4, 0.14, k % 2 ? K.store : K.calc, rx + 7.9, y + 3.1, z + 0.75)); }
   g.add(...[0, 1, 2, 3, 4, 5].map((k) => b(0.12, H - 7, 2.2, C.tanPale, rx - W / 2 + 0.72, 4, rz - 10 + k * 4)));
   // 抽出来的一层：托在矮台上

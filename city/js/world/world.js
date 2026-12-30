@@ -58,7 +58,9 @@ export function createWorld({ canvas, baked, ui, motion }) {
   for (const k of WALL.gates) note(town, 'pill mark', k.name, k.x, 20, WALL.z1, () => {});
   let sizes = new WeakMap(); // 每块牌子的宽高量一次就记住，换了屏幕宽窄再重量
   // 手机上 18 个芯片名写在讲解栏最上面，模型上只留三片的牌子，不挤成一团
-  const placeSigns = () => { sizes = new WeakMap(); for (const { e, o, chip, at } of town) { const n = ui.narrow(); if (chip) e.textContent = n ? chip.short : chip.name; if (at) [o.position.x, o.position.z] = at[+n]; } for (const { d, so, sign, pills } of Object.values(V)) { const { x, z, w, d: dd } = d.plot, n = ui.narrow(); for (const { e, s } of pills) if (s) e.innerHTML = `<i>${s.no}</i><span>${n ? s.short : s.name}</span>`; sign.innerHTML = n ? d.short : `<i>${d.tier}</i>${d.name}`; so.position.set(x, d.id === 'materials' ? 9 : 1.2, z + (d.id === 'materials' ? 0 : -dd / 2 - 3)); } };
+  // 窗口小、模型那块地方窄的时候（tight），牌子用短名、小一号，18 个名字才放得下
+  let tight = false; const isTight = () => { const f = ui.free(); return !ui.narrow() && f.x1 - f.x0 < 720; };
+  const placeSigns = () => { sizes = new WeakMap(); tight = isTight(); labels.domElement.classList.toggle('tight', tight); for (const { e, o, chip, at } of town) { const n = ui.narrow(); if (chip) e.textContent = n || tight ? chip.short : chip.name; if (at) [o.position.x, o.position.z] = at[+n]; } for (const { d, so, sign, pills } of Object.values(V)) { const { x, z, w, d: dd } = d.plot, n = ui.narrow(); for (const { e, s } of pills) if (s) e.innerHTML = `<i>${s.no}</i><span>${n ? s.short : s.name}</span>`; sign.innerHTML = n || tight ? d.short : `<i>${d.tier}</i>${d.name}`; so.position.set(x, d.id === 'materials' ? 9 : 1.2, z + (d.id === 'materials' ? 0 : -dd / 2 - 3)); } };
   /* 选中一颗芯片：只亮它自己的路，沿路几站标上 1、2、3；选中一台机器：标出里面的芯片 */
   const extra = []; let city = null, lit = null;
   const raise = () => { if (!city) { city = createTown(); scene.add(city.group); } };
@@ -66,7 +68,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
   function setPlace(at) {
     for (const x of extra.splice(0)) scene.remove(x.o), x.e.remove(); if (lit) { scene.remove(lit); lit.traverse((o) => o.geometry?.dispose()); lit = null; }
     const p = placeOf(at), chip = p?.kind && p, k = chip ? 0.8 : 1; for (const m of [soft, ground.material, ...city.mats]) m.color.copy(m.userData.own ||= m.color.clone()).multiplyScalar(k); // 选中芯片时，全城压暗一点，那条路才显眼
-    city.ink.visible = !chip; if (chip) { const L = stopsOf(chip); lit = glow(L.map((x) => x.p), chip, ui.inside(chip.id), ui.narrow() ? 1.6 : 1); scene.add(lit); L.forEach((x, n) => note(extra, 'pill stop', `<i data-c="${css[chip.kind]}" style="background:${css[chip.kind]}">${n + 1}</i>${ui.narrow() ? x.s.short : x.s.name.replace(/（.+?）/g, '')}`, x.p.x, x.p.y + 2.5, x.p.z, () => ui.go(x.did, x.i))); }
+    city.ink.visible = !chip; if (chip) { const L = stopsOf(chip); lit = glow(L.map((x) => x.p), chip, ui.inside(chip.id), ui.narrow() ? 1.6 : 1); scene.add(lit); L.forEach((x, n) => note(extra, 'pill stop', `<i data-c="${css[chip.kind]}" style="background:${css[chip.kind]}">${n + 1}</i>${ui.narrow() || tight ? x.s.short : x.s.name.replace(/（.+?）/g, '')}`, x.p.x, x.p.y + 2.5, x.p.z, () => ui.go(x.did, x.i))); }
     else if (p) for (const [id, x, y, z] of p.pins) { const c = placeOf(`chip/${id}`); note(extra, 'pill pin', dot(c.kind) + (id === 'soc' ? '智驾 SoC' : ui.narrow() ? c.short : c.name), p.x + x * p.k, y * p.k, p.z + z * p.k, () => ui.visit(`chip/${id}`)); }
     const use = chip ? ui.inside(chip.id).map((m) => `machine/${m}`) : []; for (const n of town) { n.o.visible = !at || n.key === at || use.includes(n.key); n.e.classList.toggle('on', n.key === at); }
   }
@@ -231,7 +233,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
   }
   // 能放的几层：rise 往上抬多少像素，cost 算挪了多远，wide 左右最多挪多少，line 细线多长
   function layers(a, m) {
-    const near = Math.max(8, a.w / 2 - 9), up = (r0, len) => [0, 1, 2, 3].map((n) => ({ rise: r0 + n * 30, cost: n * 38, wide: near, line: n && Math.max(0, Math.round(n * 30 + len)) })); if (a.free) return [0, -13, 13, 26, ...(/stop|pin/.test(a.e.className) ? [39, -26, 52, -39, 65, -52, 78] : [])].map((rise) => ({ rise, cost: Math.abs(rise) * 1.2, wide: a.e.classList.contains('town') ? 90 : /stop|pin/.test(a.e.className) ? 94 : /chipn/.test(a.e.className) ? 46 : 30 })); if (!m) return up(0, -13);
+    const near = Math.max(8, a.w / 2 - 9), up = (r0, len) => [0, 1, 2, 3].map((n) => ({ rise: r0 + n * 30, cost: n * 38, wide: near, line: n && Math.max(0, Math.round(n * 30 + len)) })); if (a.free) return [0, -13, 13, 26, ...(/stop|pin|mach/.test(a.e.className) ? [39, -26, 52, -39, 65, -52, 78] : [])].map((rise) => ({ rise, cost: Math.abs(rise) * 1.2, wide: a.e.classList.contains('town') ? 90 : /stop|pin|mach/.test(a.e.className) ? 94 : /chipn/.test(a.e.className) ? 46 : 30 })); if (!m) return up(0, -13);
     if (!m.big) return [...up(a.y + a.h - m.row - 5, m.top - m.row), { rise: a.y - m.foot + 3, cost: 34, wide: near, foot: true }];
     const l = up(0, -13), roof = l[0].wide = Math.max(near, Math.min(a.x - m.left, m.right - a.x) - 16); for (let n = 1; a.y + a.h + n * 30 <= m.bottom; n++) l.push({ rise: -n * 30, cost: n * 30, wide: roof }); return l;
   }
@@ -247,7 +249,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
     rank.clear(); for (;;) { const plan = new Map(), cost = new Map(), placed = []; let sum = 0, stuck = null; // 放不下的先插队，插队也放不下才缩成编号
       for (const a of [2, 1, 0].flatMap((k) => order.filter((x) => (rank.get(x) || 0) === k))) { const k = rank.get(a) || 0, small = k > 1; let got = null, best = Infinity;
         for (const r of small ? (a.few ||= more(a)) : a.all) { if (r.cost >= best) break; if (placed.some((q) => cross(r, q))) continue; let c = r.cost; if (a.s) for (const q of placed) { if (r.line && hits(r, q)) c += 60; if (q.line && q.a.s && hits(q, r)) c += 60; } if (c < best) { best = c; got = r; } }
-        if (!got && a.s && k < 2) { stuck = a; break; } if (got) placed.push(got); const c = got ? best + (small ? 80 : 0) : a.s ? 1000 : 60; plan.set(a, got); cost.set(a, c); sum += c; }
+        if (!got && a.s && k < 2) { stuck = a; break; } if (got) placed.push(got); const c = got ? best + (small ? 80 : 0) : a.s || a.free ? 1000 : 60; plan.set(a, got); cost.set(a, c); sum += c; }
       if (!stuck) return { order, plan, cost, sum, placed, mini: new Set([...rank].filter(([, k]) => k > 1).map(([a]) => a)) }; rank.set(stuck, (rank.get(stuck) || 0) + 1); }
   }
   const sizeOf = (e) => { let b = sizes.get(e); if (!b) { e.classList.remove('mini'); b = { w: e.offsetWidth, h: e.offsetHeight }; if (b.w) sizes.set(e, b); } return b; };
@@ -255,11 +257,11 @@ export function createWorld({ canvas, baked, ui, motion }) {
   function declutter() {
     const still = tidy, cur = here.did, list = [], models = [], at = []; tidy = false; camera.updateMatrixWorld(); if (cur) for (const p of V[cur].pills) if (p.o.visible) list.push(p); for (const id of ORDER) if (V[id].so.visible) list.push({ e: V[id].sign, o: V[id].so }); if (!cur) { const n = ui.narrow(), rank = ({ e }) => (e.classList.contains('on') ? -1 : /stop|pin/.test(e.className) ? 0 : e.classList.contains('chipn') ? (n ? 4 : 0) : e.classList.contains('town') ? 3 : e.classList.contains('mark') ? 4 : 2); list.push(...[...town, ...extra].filter((x) => { const on = !n || rank(x) < 4; x.e.classList.toggle('hide', !on); return x.o.visible && on; })); list.sort((a, b) => rank(a) - rank(b)); }
     const solid = ui.solid().map((e) => e?.getBoundingClientRect()).filter((r) => r?.width); for (const d of dots) { const [x, y, ok] = spot(d.o); if (ok) solid.push({ left: x - 13, right: x + 13, top: y - 13, bottom: y + 13, dot: true }); }
-    for (const { e, s, o } of list) { const { w, h } = sizeOf(e), [x, y, ok] = spot(o), a = { e, s, w, h, x, y: y - h / 2, free: !!e.dataset.free }; if (!w) { if (still) { tidy = true; wake(60); } continue; } // 刚露面，还没量到宽窄，下一帧再排
+    for (const { e, s, o } of list) { const { w, h } = sizeOf(e), [x, y, ok] = spot(o), a = { e, s, w, h, x, y: y - h / 2, free: !!e.dataset.free }; if (!w) { if (still && ok) { tidy = true; wake(60); } continue; } // 刚露面，还没量到宽窄，下一帧再排
       if (cur && (!ok || (s ? x < 0 || x > W || y > H : x - w / 2 < 0 || x + w / 2 > W))) { e.classList.add('hide'); continue; } const box = s && V[cur].st[s.index].box; if (box) models.push(a.m = Object.assign(onScreen(box), { a })); at.push(a); }
     rows(models); for (const a of at) { a.l = a.s ? layers(a, a.m) : layers(a).slice(0, a.free ? 11 : cur ? 4 : 2); a.all = places(a, a.w, solid, models); }
     const more = (a) => places(a, MINI, solid, models), by = (f) => at.slice().sort((a, b) => f(a) - f(b)), old = turnsOf?.did === cur ? by((a) => { const i = turnsOf.list.indexOf(a.e); return i < 0 ? 99 : i; }) : at; let p = arrange(old, more);
-    if (still && cur && at.length > 1) { const t0 = performance.now(), slow = () => performance.now() - t0 > 12, keep = (q) => { if (q.sum <= p.sum) p = q; return q; }; let seed = 7; const pick = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
+    if (still && at.length > 1 && (cur || at.some((a) => a.free && !p.plan.get(a)))) { const t0 = performance.now(), slow = () => performance.now() - t0 > (cur ? 12 : 60), keep = (q) => { if (q.sum <= p.sum) p = q; return q; }; let seed = 7; const pick = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
       for (let order of [at, by((a) => a.x), by((a) => -a.x), by((a) => a.y), by((a) => -a.y)]) for (let k = 0; k < 12 && !slow(); k++) { const q = keep(arrange(order, more)), turn = new Map(order.map((a, n) => [a, n - q.cost.get(a) / (8 + k)])); order = order.slice().sort((a, b) => turn.get(a) - turn.get(b)); }
       for (let k = 0; k < 200 && !slow(); k++) { const order = p.order.slice(), [a] = order.splice(pick(order.length), 1); order.splice(pick(order.length + 1), 0, a); keep(arrange(order, more)); } } // 再随手挪一块的先后，不变差就留下
     turnsOf = { did: cur, list: p.order.map((a) => a.e) };
@@ -370,7 +372,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
       for (const n of town) n.o.visible = false; for (const [id, d] of Object.entries(V)) { d.so.visible = false; d.sign.classList.toggle('dim', id !== did); } jump(w); wake(); const my = turn;
       hinted(load(did)).then((f) => { if (my !== turn) return; if (f) { dissolve(); show(did); } sync(); });
     },
-    relayout(dur = 420) { if (W !== innerWidth || H !== innerHeight) resize(); flyTo(viewOf(here), dur); },
+    relayout(dur = 420) { if (W !== innerWidth || H !== innerHeight) resize(); else if (tight !== isTight()) placeSigns(); flyTo(viewOf(here), dur); },
     home: () => flyTo(viewOf(here), 900),
     zoom(k) { const o = camera.position.clone().sub(target); flyTo({ pos: target.clone().add(o.setLength(THREE.MathUtils.clamp(o.length() * k, 4, 1200))), tgt: target.clone() }, 420); },
     orbit(a) { const o = camera.position.clone().sub(target); flyTo({ pos: target.clone().add(o.applyAxisAngle(UP, a)), tgt: target.clone() }, 900); },
@@ -382,7 +384,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
         const A = aims(s.did, s.i); return { dots: s.step ? [] : A.slice(1).map((a) => at(a.dot || a.p)), main: at(s.step ? (A[s.step.at] || A[0]).p : w.tgt), free: ui.free() };
       },
       renderer, camera, target, focus, scene, shade, get frames() { return frames; }, get calls() { return renderer.info.render.calls; }, get state() { return { ...here, active, fly: !!fly, focus: focus.amount, picked, speed }; },
-      async settle() { for (let n = 0; n < 1200 && (fly || (here.did && active !== here.did)); n++) { if (fly) { fly.at(1, camera.position, target); fly = fly.next ? fly.next() : null; if (!fly) { shift(off.tx, off.ty); camera.lookAt(target); await land(); } } else await new Promise((r) => { setTimeout(r, 30); }); } for (let k = 0; k < 3; k++) { setFocus(); focus.finish(); } const n = frames, beat = () => new Promise((r) => { requestAnimationFrame(r); }); wake(); do await beat(); while (frames === n); const s = owed.at(-1); while (owed.includes(s)) { behind(); await beat(); } }, get owed() { return owed.length; } },
+      async settle() { for (let n = 0; n < 1200 && (fly || (here.did && active !== here.did)); n++) { if (fly) { fly.at(1, camera.position, target); fly = fly.next ? fly.next() : null; if (!fly) { shift(off.tx, off.ty); camera.lookAt(target); await land(); } } else await new Promise((r) => { setTimeout(r, 30); }); } for (let k = 0; k < 3; k++) { setFocus(); focus.finish(); } const n = frames, beat = () => new Promise((r) => { requestAnimationFrame(r); }); wake(); do await beat(); while (frames === n); const s = owed.at(-1); while (owed.includes(s)) { behind(); await beat(); } }, get owed() { return owed.length; }, get pending() { return !!raf; } },
   };
   return api;
 }

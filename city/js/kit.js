@@ -26,7 +26,7 @@ export function roundBox(w, h, d, r, seg = 2) {
     N[i] = x; N[i + 1] = y; N[i + 2] = z; const px = (P[i] = bx * sx + x * r), py = (P[i + 1] = by * sy + y * r), pz = (P[i + 2] = bz * sz + z * r);
     if (face[i]) { U[j] = 0.5 - (face[i] * pz) / d; U[j + 1] = 0.5 + py / h; } else if (face[i + 1]) { U[j] = 0.5 + px / w; U[j + 1] = 0.5 - (face[i + 1] * pz) / d; } else { U[j] = 0.5 + (face[i + 2] * px) / w; U[j + 1] = 0.5 + py / h; }
   }
-  const g = new THREE.BufferGeometry(); g.type = 'RoundBox'; g.setIndex(unit.index); for (const [k, a, m] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2]]) g.setAttribute(k, new THREE.BufferAttribute(a, m));
+  const g = new THREE.BufferGeometry(); g.type = 'RoundBox'; g.userData.size = [w, h, d, r]; g.setIndex(unit.index); for (const [k, a, m] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2]]) g.setAttribute(k, new THREE.BufferAttribute(a, m));
   rounds.set(key, g); return g;
 }
 export function box(w, h, d, color, x = 0, y = 0, z = 0, o = {}) {

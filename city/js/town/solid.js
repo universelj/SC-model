@@ -1,10 +1,18 @@
 // 把整座新城并成一块：颜色记在顶点上，和简化全城用同一种材质，所以两座城的光影一个样，首页也只多画几次
 import * as THREE from 'three';
 import { lift, LIFT } from '../world/low.js';
+import { roundBox } from '../kit.js';
+
+// 小小的圆角远看看不出来：很小的直接用方块，大一点的少分几段。首页要画的三角形少一半，慢的电脑也转得动
+const plainer = new Map(), v = new THREE.Vector3();
+function trim(o) {
+  const z = o.geometry.userData.size; if (!z) return; const r = z[3] * v.setFromMatrixScale(o.matrixWorld).x, k = `${z.join()} ${r < 0.16}`;
+  if (!plainer.has(k)) plainer.set(k, r < 0.16 ? new THREE.BoxGeometry(z[0], z[1], z[2]) : roundBox(z[0], z[1], z[2], z[3], 1)); o.geometry = plainer.get(k);
+}
 
 export function solid(root) {
   root.updateMatrixWorld(true); const plain = [], pics = new Map(), m = new THREE.Matrix4(), im = new THREE.Matrix4(), n3 = new THREE.Matrix3(), c = new THREE.Color(), t = new THREE.Color();
-  root.traverse((o) => { if (!o.isMesh || !o.visible) return; const k = o.material, clear = k.transparent && !k.map; (k.map || clear ? pics.get(k) || pics.set(k, []).get(k) : plain).push(o); });
+  root.traverse((o) => { if (!o.isMesh || !o.visible) return; trim(o); const k = o.material, clear = k.transparent && !k.map; (k.map || clear ? pics.get(k) || pics.set(k, []).get(k) : plain).push(o); });
   const join = (list, paint) => { // paint：颜色写进顶点；不写的就留着贴图坐标
     let nv = 0, ni = 0; for (const o of list) { const g = o.geometry, k = o.isInstancedMesh ? o.count : 1; nv += g.attributes.position.count * k; ni += (g.index ? g.index.count : g.attributes.position.count) * k; }
     const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), C = paint && new Uint8Array(nv * 3), U = !paint && new Float32Array(nv * 2), I = new Uint32Array(ni); let vo = 0, io = 0;
