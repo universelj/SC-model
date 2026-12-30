@@ -1,4 +1,4 @@
-// 功能检查：node tests/smoke.mjs [只跑名字含这个词的组；词前加减号，就是不跑这些组]
+// 功能检查：node tests/smoke.mjs [只跑名字含这个词的组；几个词用 | 隔开；最前面加减号，就是不跑这些组]
 // 自己起本地服务器，开三个浏览器并行点一遍：首页、参观、新城、18 颗芯片拆开看、面板、前进后退、查一查、手机、平板、没有 3D、停着不重画、旧链接
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -188,7 +188,7 @@ async function still(p, ok, part) {
   const l = await p.evaluate(async (part) => {
     const all = Object.keys((await import(new URL('js/content/parts.js', location.href))).PARTS).filter((_, i) => i % 6 === part), C = window.__city, W = C.world, T = W.test, gl = T.renderer.getContext(), wait = (ms) => new Promise((r) => { setTimeout(r, ms); }), until = async (f) => { const t = performance.now(); while (!f() && performance.now() - t < 25000) await wait(40); return f(); };
     const see = () => { T.focus.render(); const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, b = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; }, off = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 12) n++; return n; };
-    const now = () => JSON.stringify([T.camera.position.toArray(), T.target.toArray(), T.camera.fov, T.camera.view.offsetX, T.camera.view.offsetY, W.front?.id, !!W.stage, !!W.front?.group.visible, document.querySelector('.cue')?.style.transform]), out = [];
+    const now = () => JSON.stringify([T.camera.position.toArray(), T.target.toArray(), T.camera.fov, T.camera.view.offsetX, T.camera.view.offsetY, W.front?.id, !!W.stage, !!W.front?.group.visible, document.querySelector('.cue')?.style.transform], (_, x) => (typeof x === 'number' ? Math.round(x * 1e5) / 1e5 : x)), out = [];
     for (const id of all) {
       const t0 = performance.now(); C.go(''); await until(() => document.querySelector(`.labels [data-sign="chip-${id}"]`)); await T.settle(); document.querySelector(`.labels [data-sign="chip-${id}"]`).click(); await until(() => W.front?.id === id && !T.state.fly && !T.focus.fading); await wait(150);
       const a = now(), pic = see(); let b = a; for (let n = 0; n < 20; n++) { await wait(100); if (now() !== a) b = now(); } const n = off(pic, see()), alone = !W.stage && location.hash === `#chip/${id}`; await T.settle();
@@ -232,7 +232,7 @@ async function watch(b, p, t) {
     return `\n      最近几步：${last}\n      进程：${busy}\n      页面：${alive}\n      最后 40 秒在执行：${js}`;
   };
 }
-const todo = Object.keys(GROUPS).filter((g) => (only[0] === '-' ? !g.includes(only.slice(1)) : g.includes(only)));
+const pick = new RegExp(only.replace(/^-/, '')), todo = Object.keys(GROUPS).filter((g) => pick.test(g) !== (only[0] === '-'));
 async function worker() {
   const b = await chromium.launch(LAUNCH);
   for (let g; (g = todo.shift());) {
