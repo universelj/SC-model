@@ -1,6 +1,6 @@
 // “跟着一颗芯片去参观”：按真实生产顺序走一遍（只有数据）
-// d 小区；s 站点；ch 章节；st 走完这一步后的样子（xsec.js 画图）；from 对比用的“之前”，默认是上一步，null 表示不比；at 镜头对准哪个看点：部件 id，或 beats.js 里从 0 数的序号
-export const CHAPTERS = ['画图纸', '备料', '做电路', '叠起来', '封装测试', '出厂'];
+// d 小区；s 站点（走到新城的几步不写 d、s，写 town：chip/ai、machine/server 这样的地址，chips 是这一步说到的芯片）；ch 章节；st 走完这一步后的样子（xsec.js 画图）；from 对比用的“之前”，默认是上一步，null 表示不比；at 镜头对准哪个看点：部件 id，或 beats.js 里从 0 数的序号
+export const CHAPTERS = ['画图纸', '备料', '做电路', '叠起来', '封装测试', '出厂', '装进机器'];
 export const TOUR = [
   { ch: 0, d: 'design', s: 'fabless', st: 'idea', at: 1, t: '一切从“想做什么”开始', x: '这家公司想做一颗数据中心用的 AI 芯片。先定规格：算多快、用多少电、卖多少钱。它自己没有工厂。' },
   { ch: 0, d: 'design', s: 'ip', st: 'blocks', at: 0, t: '能买的模块，就不自己画', x: '处理器内核、内存接口买现成的，自己只做最有特色的部分。现在图纸是一块块功能模块。' },
@@ -36,5 +36,9 @@ export const TOUR = [
   { ch: 4, d: 'packaging', s: 'molding', st: 'mold', at: 0, t: '包上外壳', x: '灌进黑色树脂，加热变硬。平时看到的黑色小方块就是它。' },
   { ch: 4, d: 'packaging', s: 'cowos', st: 'cowos', from: 'diced', at: 1, view: 'whole', t: '你这颗 AI 芯片，走另一条路', x: '它不打金线，而是和 HBM 内存一起贴在中介层上，再装到大基板上。刚才的“粘、接、包”换成了更贵的做法。' },
   { ch: 4, d: 'packaging', s: 'final-test', st: 'test', at: 0, t: '最后一次体检', x: '两条路到这里会合：装好以后再测一遍功能、速度和温度，合格的按等级卖。' },
-  { ch: 5, d: 'packaging', s: 'shipping', st: 'ship', at: 0, t: '出厂', x: '小芯片装进编带，大芯片装进托盘，送到客户工厂焊上主板。从画图纸到这里，常常要两三年。你已经走完了一颗芯片的一生。' },
+  { ch: 5, d: 'packaging', s: 'shipping', st: 'ship', at: 0, t: '出厂', x: '小芯片装进编带，大芯片装进托盘，送到客户工厂焊上主板。从画图纸到这里，常常要两三年。接下来送它出城，装进机器。' },
+  { ch: 6, town: 'chip/ai', st: 'gate', from: null, t: '出城门，来到新城', x: '城墙里讲芯片怎么造，城墙外讲芯片用在哪。亮着的这条线，就是你这颗 AI 芯片刚走过的路。旁边另外 17 种芯片，也各有各的路，点哪颗就亮哪条。', chips: ['ai', 'gpu', 'cpu', 'soc'] },
+  { ch: 6, town: 'machine/server', st: 'rack', from: null, t: '装进 AI 服务器', x: '一颗芯片单独什么也干不了。它要和 HBM、CPU、内存条、固态硬盘、供电芯片凑到同一台机器里，才能开工。', chips: ['ai', 'hbm', 'cpu', 'dram', 'nand', 'pmic'] },
+  { ch: 6, town: 'machine/server', st: 'near', from: null, t: '数据从远到近，一趟趟搬过来', x: '模型平时存在固态硬盘里，开工前搬进内存条，马上要用的再搬进贴在身边的 HBM。越近越快、越贵、装得越少。算得再快，料送慢了也得等。', chips: ['nand', 'dram', 'hbm', 'ai'] },
+  { ch: 6, town: 'machine/server', view: 'city', st: 'loop', from: null, t: '机器又提出新要求，回到图纸', x: '模型越做越大，机器就要更宽的路、更省电的芯片。新要求顺着左边那条路进城，回到设计小区，下一代又从头开始。你已经走完了一颗芯片的一生。' },
 ];

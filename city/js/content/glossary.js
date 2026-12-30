@@ -134,4 +134,17 @@ export const GLOSSARY = [
   { term: '热压键合', aka: ['TCB'], d: 'packaging', plain: '一边加热一边加压，把芯片上的小凸点和下面焊在一起，堆叠 HBM 常用。' },
   { term: 'CP 测试', aka: ['CP'], d: 'packaging', plain: '切割之前，用探针给晶圆上每颗芯片通电体检，把坏的标出来。' },
   { term: 'FT 测试', aka: ['FT', '成品测试'], d: 'packaging', plain: '封装好之后的最后一次测试，合格才出货。' },
+  // 新城
+  { term: '带宽', aka: [], d: 'town', plain: '一秒钟最多能搬多少数据，好比路有几条车道。路越宽，同一时间送到的料越多。' },
+  { term: '延迟', aka: [], d: 'town', plain: '从开口要数据到第一份数据送到，要等多久。和带宽是两回事：路很宽，也可能很远。' },
+  { term: '缓存', aka: [], d: 'town', plain: '做在处理器自己身上的一小块存储，最快、最小，用来放马上又要用的数据。' },
+  { term: 'DDR', aka: ['DDR5'], d: 'town', plain: '电脑和服务器内存条用的 DRAM，后面的数字是第几代，现在主流是 DDR5。' },
+  { term: 'LPDDR', aka: [], d: 'town', plain: '省电版的 DRAM，用在手机、平板和汽车里。LP 就是“低功耗”的意思。' },
+  { term: '显存', aka: ['GDDR'], d: 'town', plain: '显卡上专门给 GPU 用的内存，也是 DRAM 的一种，搬数据比普通内存快。' },
+  { term: 'IGBT', aka: [], d: 'town', plain: '一种硅做的大功率开关，能扛高电压、大电流，用在电机、空调和电动车里。' },
+  { term: 'MOSFET', aka: [], d: 'town', plain: '最常见的一种晶体管。做成大功率的，就是开关很快的“电闸”；用硅、用碳化硅都能做。' },
+  { term: '逆变器', aka: [], d: 'town', plain: '把电池的直流电变成电机要的交流电的部件，电动车、光伏都要用。' },
+  { term: '功率放大器', aka: ['功放'], d: 'town', plain: '把要发射的无线信号放大，让信号传得更远。' },
+  { term: '滤波器', aka: [], d: 'town', plain: '只让想要的频道通过，把别的杂音挡掉。' },
+  { term: '模数转换器', aka: ['ADC'], d: 'town', plain: '把连续变化的电压量成一串数字，芯片才能看懂。' },
 ];

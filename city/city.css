@@ -54,6 +54,11 @@ a { color: var(--tan-d); }
 .pill i { display: inline-block; min-width: 22px; margin-right: 6px; padding: 0 5px; border-radius: 11px; background: var(--tan-b); color: #fff; font-size: 12px; text-align: center; }
 .pill.mini { padding: 3px 4px; } .pill.mini i { margin: 0; } .pill.mini span { display: none; }
 .pill::after { content: ''; position: absolute; left: calc(50% - var(--side, 0px)); top: 100%; width: 1px; height: var(--line, 0px); background: var(--tan-b); opacity: .6; }
+.pill.chipn { --glass: rgba(255, 255, 255, .72); padding: 1.5px 8px 2px; border-radius: 11px; font-size: 12px; font-weight: 700; } /* 新城：芯片、三片广场、机器、两座城的牌子 */
+.dsign.kind { font-size: 14.5px; } .dsign .dot { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 3px; }
+.dsign.town { padding: 7px 18px 8px; border-radius: 20px; font-size: 17px; background: var(--tan-b); color: #fff; } .dsign.town i { margin: 0 0 0 9px; font-size: 14px; color: #f3e9d8; }
+.pill:is(.stop, .pin) { --glass: rgba(255, 255, 255, .86); padding: 2px 10px 3px 3px; font-weight: 700; } .pill.stop i { min-width: 20px; margin-right: 5px; padding: 0; line-height: 20px; } .pill.pin { --glass: rgba(255, 255, 255, .8); padding-left: 9px; } .pill .dot { min-width: 0; width: 9px; height: 9px; padding: 0; border-radius: 3px; } /* 芯片走过的站、机器里的芯片 */
+.pill.chipn.on { padding: 3px 12px 4px; border-radius: 15px; background: var(--ink); color: #fff; font-size: 14px; } .dsign.mach.on { background: var(--tan-b); color: #fff; }
 .pill.mark { --glass: rgba(255, 255, 255, .4); padding: 3px 11px; color: var(--tan-d); }
 .dsign:hover, .pill:hover { --glass: rgba(255, 255, 255, .9); color: var(--red); }
 .labels .hide { opacity: 0; pointer-events: none; }
@@ -142,6 +147,7 @@ blockquote b { display: block; font-size: 13px; color: var(--tan-d); }
 /* ---------- 首页 ---------- */
 .v-home { padding-top: 30px; }
 .v-home .key { margin: 12px 0 20px; font-size: 16px; line-height: 1.8; color: var(--text); }
+.h-chips { display: none; } .h-chips p { margin: 0 !important; padding: 7px 0 8px 11px; border-radius: 10px; background: var(--card); font-size: 13.5px; line-height: 1.75; color: var(--ink); } .h-chips b { display: block; font-size: 14px; } .h-chips button { display: block; width: 100%; min-height: 27px; text-align: left; color: var(--ink); } .h-chips b::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 2px; background: #6d8fae; } .h-chips .store::before { background: #5f9d8c; } .h-chips .power::before { background: #c98a55; } /* 手机上 18 种芯片直接列出来 */
 .h-go { display: flex; flex-wrap: wrap; gap: 10px; }
 .h-go .btn { flex: 1 1 auto; min-height: 48px; border-radius: 24px; font-size: 16px; }
 .h-prog, .prog { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 16px !important; font-size: 13.5px; color: var(--mute); }
@@ -159,6 +165,15 @@ blockquote b { display: block; font-size: 13px; color: var(--tan-d); }
 :is(.h-t, .chips) button:hover, .chip:hover { border-color: var(--tan); background: var(--card); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .chips [aria-pressed="true"] { background: var(--tan-b); border-color: var(--tan-b); color: #fff; font-weight: 700; }
+
+/* ---------- 新城：芯片、机器的讲解 ---------- */
+.dot { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 3px; }
+:is(.mates, .steps, .into, .chipset, .road) button:not(.term) { min-height: 32px; padding: 0 12px; border: 1px solid var(--tan-l); border-radius: 16px; background: rgba(255, 255, 255, .5); font-size: 14px; font-weight: 700; color: var(--ink); } :is(.mates, .steps, .into, .chipset, .road) button:not(.term):hover { border-color: var(--tan); background: var(--card); }
+.mates li, .into li { padding: 10px 0; border-top: 1px solid var(--line); } :is(.mates, .into) li:first-child { border-top: 0; padding-top: 2px; } .mates p { margin: 5px 0 0 !important; }
+.road { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin: 16px 0 4px; padding: 13px 15px; border-radius: 16px; background: var(--card); } .road b { flex: 0 0 100%; font-size: 13px; color: var(--tan-d); } .road i, .steps i { margin-right: 6px; color: var(--tan-d); font-size: 13px; font-weight: 700; }
+.steps li { position: relative; padding: 0 0 16px 17px; } .steps li:not(:last-child)::before { content: ''; position: absolute; left: 3px; top: 16px; bottom: -16px; width: 1px; background: var(--tan-l); } .steps li::after { content: ''; position: absolute; left: 0; top: 12px; width: 7px; height: 7px; border-radius: 50%; background: var(--tan-b); } .steps h4 { padding-top: 3px; font-size: 16px; color: var(--ink); } .steps p { margin: 5px 0 0 !important; }
+.chipset { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; } .chipset button:not(.term) { min-height: 29px; padding: 0 10px; font-size: 13px; font-weight: 400; }
+.nearby { margin-top: 8px; } .nearby li { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; margin: 0 calc(66px - var(--n) * 22px) 6px 0; padding: 9px 14px; border-radius: 12px; background: rgba(95, 157, 140, calc(.42 - var(--n) * .1)); line-height: 1.5; } .nearby b { color: var(--ink); } .nearby em { color: var(--ink); font-size: 14px; } .nearby span { grid-column: 1 / -1; font-size: 13.5px; color: var(--mute); }
 
 /* ---------- 各个页签 ---------- */
 .stops, .h-d { margin-top: 2px; }
@@ -267,7 +282,7 @@ blockquote b { display: block; font-size: 13px; color: var(--tan-d); }
 #rail.mr .r-st { -webkit-mask-image: linear-gradient(270deg, transparent, #000 32px); mask-image: linear-gradient(270deg, transparent, #000 32px); }
 #rail.ml.mr .r-st { -webkit-mask-image: linear-gradient(90deg, transparent, #000 32px calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, transparent, #000 32px calc(100% - 32px), transparent); }
 .r-st button { flex: none; height: 38px; padding: 0 12px; border-radius: 19px; font-size: 14px; color: var(--text); white-space: nowrap; }
-.r-st i { margin-right: 5px; font-size: 12px; color: var(--tan-d); } .r-st .seen i { color: var(--tan); }
+.r-st i { margin-right: 5px; font-size: 12px; color: var(--tan-d); } .r-st .on .dot { box-shadow: 0 0 0 1.5px #fff; } .r-st .seen i { color: var(--tan); }
 .r-st button:hover { background: rgba(255, 255, 255, .5); } .r-st .on { background: var(--tan-b) !important; color: #fff; font-weight: 700; } .r-st .on i { color: #fff; }
 .r-arrow { flex: none; display: none; width: 30px; height: 38px; border-radius: 15px; } .r-arrow:hover { background: rgba(255, 255, 255, .5); }
 .r-arrow::before { content: ''; display: block; width: 8px; height: 8px; margin: auto; border: solid var(--tan-d); border-width: 2px 0 0 2px; transform: translateX(2px) rotate(-45deg); } .r-arrow.r::before { transform: translateX(-2px) rotate(135deg); }
@@ -286,10 +301,11 @@ body.in #zoomer { bottom: calc(80px + env(safe-area-inset-bottom)); }
 #mini { position: fixed; z-index: 14; left: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); border-radius: 19px; font-size: 13.5px; }
 body.in #mini { bottom: calc(80px + env(safe-area-inset-bottom)); }
 #mini > button { height: 38px; padding: 0 16px; } #mini button:hover { color: var(--red); }
-#mini.open { --glass: rgba(255, 255, 255, .52); width: 318px; padding: 6px 10px 10px; } #mini p { display: flex; justify-content: space-between; align-items: center; padding: 0 4px; color: var(--mute); } #mini p button { min-height: 32px; color: var(--tan-d); }
+#mini.open { --glass: rgba(255, 255, 255, .52); width: 288px; padding: 6px 10px 10px; } #mini p { display: flex; justify-content: space-between; align-items: center; padding: 0 4px; color: var(--mute); } #mini p button { min-height: 32px; color: var(--tan-d); }
 #mini svg { display: block; width: 100%; height: auto; font-family: var(--font); }
 #mini .road { stroke: rgba(160, 132, 94, .4); stroke-width: 3; stroke-linecap: round; } #mini .plot { fill: rgba(255, 255, 255, .62); stroke: var(--tan); stroke-width: .8; } #mini .bld { fill: #dccfb9; } #mini g { cursor: pointer; } #mini text { font-size: 13px; text-anchor: middle; fill: var(--tan-d); }
 #mini .pg:hover .plot, #mini .pg.on .plot { fill: var(--tan-l); stroke: var(--tan-d); } #mini .nm rect { fill: rgba(255, 255, 255, .86); stroke: var(--tan-l); stroke-width: .8; } #mini .nm:hover text { fill: var(--red); } #mini .nm.on rect { fill: var(--tan-d); stroke: none; } #mini .nm.on text { fill: #fff; font-weight: 700; }
+#mini .wall { fill: rgba(196, 210, 172, .4); stroke: var(--tan); stroke-width: 2; } #mini .pave { fill: rgba(233, 220, 198, .8); } #mini .chip { fill: var(--c); cursor: pointer; } #mini .chip:hover, #mini .chip.on { stroke: var(--red); stroke-width: 2.4; } #mini .mt { font-size: 12.5px; text-anchor: middle; fill: var(--ink); }
 #mini .st { fill: #fff; stroke: var(--tan-d); stroke-width: 1.2; cursor: pointer; } #mini .st.on { fill: var(--red); stroke: #fff; } #mini .st:hover { fill: var(--tan); } #mini .eye { fill: none; stroke: var(--red); stroke-width: 1.4; pointer-events: none; }
 /* 面板的宽窄、收起 */
 #grip { position: fixed; z-index: 31; top: calc(50% - 30px); right: calc(var(--pw) - 7px); width: 14px; height: 60px; cursor: col-resize; touch-action: none; } /* 只有中间这个小把手能拖：以前整条边都能，鼠标一路过就变样子 */
@@ -364,9 +380,9 @@ g.tl .m { display: none; } g.tl .m circle { fill: #fff; stroke: var(--tan); stro
   /* 只露一条：站名 + 上一处、下一处 */
   body.in #panel[data-sheet="peek"] :is(.tabs, .p-body, .ico) { display: none; } body.in #panel[data-sheet="peek"] :is(.p-head, .p-foot) { border: 0; } body.in #panel[data-sheet="peek"] .p-top { position: absolute; right: var(--pad); top: 13px; } body.in #panel[data-sheet="peek"] h2 { padding: 7px 38% 0 0; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   body.touring .p-head::before { content: ''; display: block; height: 4px; margin: 3px 0 1px; border-radius: 2px; background: linear-gradient(90deg, var(--red) var(--go, 0%), var(--line) 0); }
-  #grip, #mini, #rail, #unfold { display: none; }
+  #grip, #mini, #rail, #unfold { display: none; } .h-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin: 8px 0 14px; } .v-home .key { display: none; }
   #zoomer, body.in #zoomer { left: 8px; right: auto; top: calc(54px + env(safe-area-inset-top)); bottom: auto; grid-template-columns: 78px; border-radius: 17px; } #zoomer button { height: 34px; } #zoomer :is([data-z="in"], [data-z="out"], [data-z="l"], [data-z="r"]) { display: none; } body:not(.in) #zoomer { display: none; }
-  .dsign { padding: 4px 10px 5px; font-size: 13.5px; } .pill { padding-right: 9px; font-size: 12.5px; } .pill i { min-width: 20px; margin-right: 5px; padding: 0 3px; }
+  .dsign { padding: 3px 8px 4px; font-size: 12px; } .pill.chipn { padding: 0 5px 1px; border-radius: 9px; font-size: 10px; } .dsign.kind, .dsign.mach { font-size: 11.5px; } .dsign.town { padding: 4px 10px 5px; font-size: 13px; } .dsign .dot { width: 7px; height: 7px; margin-right: 4px; } .pill { padding-right: 9px; font-size: 12.5px; } .pill i { min-width: 20px; margin-right: 5px; padding: 0 3px; }
   .dlg { padding: 0; } .f-box, .td { height: 100%; border-radius: 0; } .f-box > header { gap: 6px; padding: calc(10px + env(safe-area-inset-top)) 8px 0 16px; } .f-box h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .f-box > .tabs { padding: 0 16px; justify-content: flex-start; gap: 22px; } .f-body { padding: 16px 16px 40px; } .terms, .ask { columns: 1; }
   .td > header { padding: calc(12px + env(safe-area-inset-top)) 8px 10px 16px; } .td h2 { font-size: 18.5px; } .td header p { font-size: 14px; } .td-tabs { padding: 9px 16px; } .td-main { display: flex; flex-direction: column; } .td-pic { flex: none; } .td-pic > svg { flex: none; height: auto; max-height: 44vh; padding: 4px; } g.tl > rect, g.tl > text { display: none; } g.tl .m { display: block; } .td-nav { padding: 4px 12px 10px; } .td-list { flex: 1; min-height: 0; padding: 6px 8px 24px; border-left: 0; border-top: 1px solid var(--line); }
   ol.tl li { grid-template-columns: 1fr; padding-left: 22px; } ol.tl li::before { left: 5px; } ol.tl li::after { left: 0; } ol.tl time { text-align: left; }

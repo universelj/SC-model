@@ -9,11 +9,13 @@ import { QUIZ } from '../content/quiz.js';
 import { store } from '../store.js';
 import { PAGES, beatsOf } from './panel.js';
 import { TOPICS, topicHTML } from './topics.js';
+import { TOWNPOOL, chipCos } from './town.js';
+import { placeOf } from '../content/town.js';
 import { openDialog, closeDialog, turnTo } from './dialog.js';
 import { esc, ICON, venues, FOOT } from './text.js';
 
 const box = document.querySelector('#find'), body = box.querySelector('.f-body'), input = box.querySelector('input'), tabs = box.querySelector('.tabs');
-const DN = { all: '通用', ...Object.fromEntries(DISTRICTS.map((d) => [d.id, d.name])) };
+const DN = { all: '通用', ...Object.fromEntries(DISTRICTS.map((d) => [d.id, d.name])), town: '新城' };
 
 /* ---------- 公司出现在哪几站：正文里的公司页、设备材料清单、拆解图，三处一起算 ---------- */
 let where = null;
@@ -24,11 +26,12 @@ function index() {
     const b = BOM[`${d.id}/${s.id}`]; for (const r of [...(b?.dev || []), ...(b?.mat || [])]) for (const v of vendors(r[2])) { const id = NAME.get(v.v); if (id) put(id, d.id, s.id, r[0]); }
   }
   for (const t of Object.values(TEAR)) { const [d, s] = t.at[0].split('/'); for (const [spec, n] of [[t.make, t.name], ...t.parts.map((p) => [p[3], `${t.name}里的${p[0]}`])]) for (const v of vendors(spec)) { const id = NAME.get(v.v); if (id) put(id, d, s, n); } }
+  for (const [id, k, text] of chipCos()) { const m = where.get(id) || where.set(id, new Map()).get(id); m.set(k, [text]); }
   return where;
 }
 const kind = (c) => { const x = c.codes.map((k) => k.split(':')[0]); return [x.some((k) => /S[HZ]|BJ/.test(k)) && 'a', x.includes('HK') && 'hk', x.some((k) => k === 'OQ' || k === 'N') && 'us', x.some((k) => /TPE|TWO/.test(k)) && 'tw', x.some((k) => /TYO|K[SQ]/.test(k)) && 'jk', x.some((k) => /AMS|ETR|EPA|BIT|SWX|STO|LON/.test(k)) && 'eu', !x.length && 'no'].filter(Boolean); };
 const KIND = { all: '全部', a: 'A 股', hk: '港股', us: '美股', tw: '台湾', jk: '日韩', eu: '欧洲', no: '未单独上市' }; let pick = 'all';
-const coItem = (c) => { const n = index().get(c.id)?.size || 0; return `<li><button type="button" data-co="${c.id}"><b>${esc(c.name)}</b><span>${c.codes.length ? esc(c.codes.map((k) => venue(k).join(' ')).join('，')) : '未单独上市'}</span><i>${n ? `${n} 站` : ''}</i></button></li>`; };
+const coItem = (c) => { const n = index().get(c.id)?.size || 0; return `<li><button type="button" data-co="${c.id}"><b>${esc(c.name)}</b><span>${c.codes.length ? esc(c.codes.map((k) => venue(k).join(' ')).join('，')) : '未单独上市'}</span><i>${n ? `${n} 处` : ''}</i></button></li>`; };
 
 /* ---------- 四页 ---------- */
 export function stationsHTML() {
@@ -42,7 +45,7 @@ function companiesHTML() {
 }
 function companyHTML(id) {
   const c = CO[id]; if (!c) return '<p class="note">没有这家公司。</p>'; const m = index().get(id) || new Map();
-  return `<button type="button" class="link up" data-view="find/co">${ICON.back}全部公司</button><h3 class="big" tabindex="-1">${esc(c.name)}</h3><p class="c-v">${venues(id)}</p><dl>${c.aka.length ? `<dt>也叫</dt><dd>${esc(c.aka.join('、'))}</dd>` : ''}${c.land ? `<dt>国家/地区</dt><dd>${esc(c.land)}</dd>` : ''}${c.note ? `<dt>说明</dt><dd>${esc(c.note)}</dd>` : ''}<dt>核对日期</dt><dd>${CHECKED}</dd></dl><h4>出现在 ${m.size} 站</h4><ul class="hits">${[...m].map(([k, l]) => { const [d, s] = k.split('/'), st = byId[d].stations.find((x) => x.id === s); return `<li><button type="button" data-go="${k}" data-tab="co"><b>${esc(st.name)}</b><span>${esc(l.slice(0, 4).join('；'))}${l.length > 4 ? '……' : ''}</span></button></li>`; }).join('')}</ul>${FOOT}`;
+  return `<button type="button" class="link up" data-view="find/co">${ICON.back}全部公司</button><h3 class="big" tabindex="-1">${esc(c.name)}</h3><p class="c-v">${venues(id)}</p><dl>${c.aka.length ? `<dt>也叫</dt><dd>${esc(c.aka.join('、'))}</dd>` : ''}${c.land ? `<dt>国家/地区</dt><dd>${esc(c.land)}</dd>` : ''}${c.note ? `<dt>说明</dt><dd>${esc(c.note)}</dd>` : ''}<dt>核对日期</dt><dd>${CHECKED}</dd></dl><h4>出现在 ${m.size} 处</h4><ul class="hits">${[...m].map(([k, l]) => { const [d, s] = k.split('/'), st = byId[d]?.stations.find((x) => x.id === s) || { name: `新城：${placeOf(k).name}` }; return `<li><button type="button" ${byId[d] ? 'data-go' : 'data-hash'}="${k}" data-tab="co"><b>${esc(st.name)}</b><span>${esc(l.slice(0, 4).join('；'))}${l.length > 4 ? '……' : ''}</span></button></li>`; }).join('')}</ul>${FOOT}`;
 }
 export const akaOf = (g) => (g.aka || []).filter((a) => !g.term.includes(a)).join('、');
 const termItem = (g) => `<li id="t-${GLOSSARY.indexOf(g)}"><b>${esc(g.term)}</b>${akaOf(g) ? `<i>${esc(akaOf(g))}</i>` : ''}<p>${esc(g.plain)}</p></li>`;
@@ -54,6 +57,7 @@ let pool = null;
 function search(q) {
   const k = q.trim().toLowerCase();
   pool ||= [
+    ...TOWNPOOL,
     ...DISTRICTS.flatMap((d) => d.stations.map((s) => ({ g: '站点', n: s.index ? s.name : d.name, x: `${d.name} · ${s.tag}`, a: `data-go="${d.id}/${s.id}"`, t: PAGES[d.id][s.id].lead }))),
     ...DISTRICTS.flatMap((d) => d.stations.flatMap((s) => beatsOf(d.id, s.index).slice(1).map((b, i) => ({ g: '看点', n: b.t, x: s.name, a: `data-go="${d.id}/${s.id}" data-beat="${i + 1}"`, t: b.x })))),
     ...Object.values(CO).map((c) => ({ g: '公司', n: c.name, x: c.codes.map((v) => venue(v).join(' ')).join('，') || '未单独上市', a: `data-co="${c.id}"`, t: [...c.aka, ...c.codes].join(' ') })),

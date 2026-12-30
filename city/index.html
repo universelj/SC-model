@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>半导体城：在 3D 城市里看懂一颗芯片</title>
-<meta name="description" content="把半导体产业链做成一座 3D 城市。跟着一颗芯片，从画图纸、备料、光刻刻蚀，一路参观到封装出厂；每一站都有原理、操作步骤、难点、设备材料清单、关键数字和公司。">
+<meta name="description" content="把半导体产业链做成一座 3D 城市。跟着一颗芯片，从画图纸、备料、光刻刻蚀，一路参观到封装出厂、装进机器；18 种芯片一眼看全，每一站都有原理、操作步骤、难点、设备材料清单、关键数字和公司。">
 <meta name="theme-color" content="#ece7de">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="canonical" href="https://universelj.github.io/SC-model/city/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="半导体城：在 3D 城市里看懂一颗芯片">
-<meta property="og:description" content="跟着一颗芯片，走完设计、制造、设备、材料、封测五个小区。">
+<meta property="og:description" content="18 种芯片、五个小区、三台机器：看懂芯片怎么造、装在哪。">
 <meta property="og:image" content="https://universelj.github.io/SC-model/city/assets/share.jpg">
 <meta property="og:url" content="https://universelj.github.io/SC-model/city/">
 <meta name="twitter:card" content="summary_large_image">
@@ -31,16 +31,19 @@
   <button type="button" id="look" data-hash="find" data-type="1" aria-label="查一查：搜站点、公司、名词、专题"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5"/></svg><span>查一查</span></button>
 </header>
 <main>
-  <canvas id="scene" role="img" aria-label="半导体城的 3D 模型：设计、制造、设备、材料、封测五个小区。所有内容也能从右边的文字和“查一查”里看到。"></canvas>
+  <canvas id="scene" role="img" aria-label="半导体城的 3D 模型：城墙里是设计、制造、设备、材料、封测五个小区，城墙外是 18 种芯片和三台机器。所有内容也能从右边的文字和“查一查”里看到。"></canvas>
   <aside id="panel" aria-labelledby="pTitle">
     <button type="button" class="grab" data-a="grab" aria-label="拉高或放低"><i></i></button>
     <div class="p-body v-home" tabindex="0">
       <h2 id="pTitle" tabindex="-1">跟着一颗芯片，走完整座城</h2>
-      <p class="key">一颗芯片要经过设计、制造、封测，还要靠设备和材料撑着。这座城把每个环节都摆了出来，点开就能看它怎么工作、难在哪、谁在做。</p>
-      <div class="h-go"><button type="button" class="btn main" data-tour="first">开始参观（35 步）</button><button type="button" class="btn" data-tour="last" hidden></button></div>
+      <p class="key">城墙里是老城，五个小区讲芯片怎么造。城墙外是新城，18 种芯片和三台拆开的机器讲芯片用在哪。点一颗芯片，就亮出它走过的路。</p>
+      <div class="h-chips" role="group" aria-label="18 种芯片"><p><b class="calc">算</b><button type="button" data-hash="chip/cpu">CPU</button><button type="button" data-hash="chip/gpu">GPU</button><button type="button" data-hash="chip/ai">AI 芯片</button><button type="button" data-hash="chip/soc">手机 SoC</button><button type="button" data-hash="chip/mcu">单片机</button><button type="button" data-hash="chip/fpga">FPGA</button></p><p><b class="store">存</b><button type="button" data-hash="chip/hbm">HBM</button><button type="button" data-hash="chip/dram">内存 DRAM</button><button type="button" data-hash="chip/nand">闪存 NAND</button><button type="button" data-hash="chip/nor">NOR 闪存</button><button type="button" data-hash="chip/rcd">内存接口</button><button type="button" data-hash="chip/ctrl">存储控制</button></p><p><b class="power">管电和感知</b><button type="button" data-hash="chip/pmic">电源管理</button><button type="button" data-hash="chip/igbt">硅功率器件</button><button type="button" data-hash="chip/sic">碳化硅器件</button><button type="button" data-hash="chip/rf">射频</button><button type="button" data-hash="chip/signal">信号链</button><button type="button" data-hash="chip/cis">图像传感器</button></p></div>
+      <div class="h-go"><button type="button" class="btn main" data-tour="first">开始参观（39 步）</button><button type="button" class="btn" data-tour="last" hidden></button></div>
       <p class="h-prog" hidden></p>
       <button type="button" class="h-find" data-hash="find" data-type="1"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5"/></svg>搜公司、设备、名词</button>
-      <h3>自己逛</h3>
+      <h3>芯片装在哪</h3>
+      <div class="h-t"><button type="button" data-hash="machine/server">AI 服务器</button><button type="button" data-hash="machine/pc">电脑</button><button type="button" data-hash="machine/car">智能电车</button></div>
+      <h3>芯片怎么造</h3>
       <ul class="h-d">
         <li><button type="button" data-go="design/gate"><b>芯片设计小区</b><span>从一个想法到一份图纸</span></button></li>
         <li><button type="button" data-go="fab/overview"><b>晶圆制造小区</b><span>芯片在这里被“印”出来</span></button></li>
@@ -49,7 +52,7 @@
         <li><button type="button" data-go="packaging/overview"><b>封装测试小区</b><span>出厂前的最后一站</span></button></li>
       </ul>
       <h3>按专题看</h3>
-      <div class="h-t"><button type="button" data-hash="topic/chain">产业链图</button><button type="button" data-hash="topic/cycle">行业周期</button><button type="button" data-hash="topic/control">出口管制时间线</button><button type="button" data-hash="topic/fabs">看晶圆厂项目</button><button type="button" data-hash="topic/local">国产化对比</button><button type="button" data-hash="topic/margin">设计毛利对比</button><button type="button" data-hash="topic/trends">五年走势</button><button type="button" data-hash="find/co">382 家公司</button></div>
+      <div class="h-t"><button type="button" data-hash="topic/chain">产业链图</button><button type="button" data-hash="topic/cycle">行业周期</button><button type="button" data-hash="topic/control">出口管制时间线</button><button type="button" data-hash="topic/fabs">看晶圆厂项目</button><button type="button" data-hash="topic/local">国产化对比</button><button type="button" data-hash="topic/margin">设计毛利对比</button><button type="button" data-hash="topic/trends">五年走势</button><button type="button" data-hash="find/co">388 家公司</button></div>
       <p class="legal">只作行业学习用，不构成投资建议。内容核对于 2026-12-25。</p>
     </div>
   </aside>

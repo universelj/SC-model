@@ -14,7 +14,7 @@ const WORDS = GLOSSARY.flatMap((g, i) => [g.term, ...(g.aka || [])].filter((w) =
 const cache = new Map();
 function matcher(did) {
   if (cache.has(did)) return cache.get(did);
-  const l = WORDS.filter(([, , d]) => d === 'all' || d === did).sort((a, b) => b[0].length - a[0].length);
+  const l = WORDS.filter(([, , d]) => d === 'all' || d === did || did === 'town').sort((a, b) => b[0].length - a[0].length);
   const m = { map: new Map(l.map(([w, i]) => [w, i]).reverse()), re: new RegExp(l.map(([w]) => (/^[\w.]/.test(w) ? '(?<![A-Za-z0-9])' : '') + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (/[\w.]$/.test(w) ? '(?![A-Za-z0-9])' : '')).join('|'), 'g') };
   cache.set(did, m); return m;
 }

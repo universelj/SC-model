@@ -9,20 +9,22 @@ import { glide, ease, easeOut } from './flight.js';
 import { lowMesh, lowMaterial, lift, LIFT } from './low.js';
 import { fetchDistrict, buildDistrict } from './district.js';
 import { DISTRICTS, ORDER, byId } from '../content/map.js';
+import { WALL, TOWN, KINDS, ZONES, MACHINES, CITIES, placeOf } from '../content/town.js';
+import { createTown, glow } from '../town/index.js';
 import { BASE } from '../kit.js';
 
 const BG = 0xece7de, UP = new THREE.Vector3(0, 1, 0), TURN = THREE.MathUtils.degToRad(50), LIVE = 14000; // 机器动画：到站或动手操作后再动 14 秒，然后慢慢停下
-const CITY = { x: 0, z: 10, w: 250, d: 170 }, BOUND = { x0: -135, x1: 135, z0: -85, z1: 105 }; // 平移范围：镜头看的点不跑出城外
+const CITY = { x: 0, z: 84.5, w: 258, d: 310 }, BOUND = { x0: -130, x1: 130, z0: -78, z1: 242 }; // 平移范围：镜头看的点不跑出城外
 const V3 = (a) => new THREE.Vector3(a[0] / 100, a[1] / 100, a[2] / 100);
 const el = (cls, html, fn) => { const d = document.createElement('button'); d.type = 'button'; d.className = cls; d.innerHTML = html; d.tabIndex = -1; d.addEventListener('pointerdown', (e) => e.stopPropagation()); d.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); return d; };
 
-/* ui：{ state() → {did, i, beat, step}, beats(did, i), free() → 没被面板挡住的范围, narrow(), go(did, i), beat(n), back(), flying(on), failed(e) } */
+/* ui：{ state() → {did, i, beat, step, town}, beats(did, i), route(芯片) → 它走过的站, free() → 没被面板挡住的范围, narrow(), go(did, i), visit(地址), beat(n), back(), flying(on), failed(e) }。town 是 chip/hbm、machine/server 这样的地址 */
 export function createWorld({ canvas, baked, ui, motion }) {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch { return null; }
   const lite = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 760; // 手机：不算影子、清晰度低一档
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; // 系统设了“减弱动态效果”：只淡入淡出
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(BG); scene.fog = new THREE.Fog(BG, 260, 520);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(BG); scene.fog = new THREE.Fog(BG, 420, 900);
   Object.assign(renderer, { outputColorSpace: THREE.SRGBColorSpace, toneMapping: THREE.NeutralToneMapping });
   const crisp = Math.min(devicePixelRatio, lite ? 1.5 : 2); renderer.setPixelRatio(crisp);
   const labels = new CSS2DRenderer(); labels.domElement.className = 'labels'; canvas.after(labels.domElement);
@@ -46,12 +48,32 @@ export function createWorld({ canvas, baked, ui, motion }) {
     for (const m of b.marks) { const e = el('pill mark', m.text, () => ui.go(d.id, 0)), o = tag(new CSS2DObject(e), V3(m.w)); o.visible = false; pills.push({ o, e }); }
     V[d.id] = { d, low, st, sign, so, pills, full: null };
   }
+  /* ---------- 新城：18 种芯片、三片芯片广场、三台机器、两座城门的名牌，一打开就全在 ---------- */
+  const town = [], css = Object.fromEntries(KINDS.map((k) => [k.id, k.css])), dot = (k) => `<i class="dot" data-c="${css[k]}" style="background:${css[k]}"></i>`;
+  const note = (list, cls, html, x, y, z, fn, o = {}) => { const e = el(cls, html, fn); e.dataset.free = cls.includes('mark') ? '' : 1; const so = tag(new CSS2DObject(e), new THREE.Vector3(x, y, z)); list.push({ e, o: so, ...o }); };
+  const near = (x, z, w, d) => flyTo(frame(corners({ c: new THREE.Vector3(x, 0, z), q: new THREE.Vector3(w / 2, 1, d / 2) }), new THREE.Vector3(x, 0, z), aslant(true), 0.94, 700));
+  for (const q of ZONES) { for (const c of q.chips) note(town, 'pill chipn', c.name, c.x, 1.4, c.z + 7.2, () => ui.visit(`chip/${c.id}`), { chip: c, key: `chip/${c.id}` }); note(town, 'dsign kind', dot(q.kind) + KINDS.find((k) => k.id === q.kind).name, q.x, 7, q.z - q.d / 2 - 10, () => near(q.x, q.z, q.w + 6, q.d + 14)); }
+  for (const m of MACHINES) note(town, 'dsign mach', m.name, m.x, 0, m.z + m.d / 2 + 1, () => ui.visit(`machine/${m.id}`), { key: `machine/${m.id}` });
+  for (const k of CITIES) note(town, 'dsign town', `${k.name}<i>${k.tag}</i>`, k.x, 0, k.z, () => (k.id === 'old' ? near(0, (WALL.z0 + WALL.z1) / 2, WALL.x * 2, WALL.z1 - WALL.z0) : near(0, (TOWN.z0 + TOWN.z1) / 2, TOWN.x * 2, TOWN.z1 - TOWN.z0)), { at: [[k.x, k.z], k.small || [k.x, k.z]] });
+  for (const k of WALL.gates) note(town, 'pill mark', k.name, k.x, 20, WALL.z1, () => {});
   let sizes = new WeakMap(); // 每块牌子的宽高量一次就记住，换了屏幕宽窄再重量
-  const placeSigns = () => { sizes = new WeakMap(); for (const { d, so, sign, pills } of Object.values(V)) { const { x, z, w, d: dd } = d.plot, n = ui.narrow(); for (const { e, s } of pills) if (s) e.innerHTML = `<i>${s.no}</i><span>${n ? s.short : s.name}</span>`; sign.innerHTML = n ? d.short : `<i>${d.tier}</i>${d.name}`; so.position.set(x, 1.2, z + (d.id === 'materials' ? dd / 2 + 3 : -dd / 2 - 3)); } };
+  // 手机上 18 个芯片名写在讲解栏最上面，模型上只留三片的牌子，不挤成一团
+  const placeSigns = () => { sizes = new WeakMap(); for (const { e, o, chip, at } of town) { const n = ui.narrow(); if (chip) e.textContent = n ? chip.short : chip.name; if (at) [o.position.x, o.position.z] = at[+n]; } for (const { d, so, sign, pills } of Object.values(V)) { const { x, z, w, d: dd } = d.plot, n = ui.narrow(); for (const { e, s } of pills) if (s) e.innerHTML = `<i>${s.no}</i><span>${n ? s.short : s.name}</span>`; sign.innerHTML = n ? d.short : `<i>${d.tier}</i>${d.name}`; so.position.set(x, d.id === 'materials' ? 9 : 1.2, z + (d.id === 'materials' ? 0 : -dd / 2 - 3)); } };
+  /* 选中一颗芯片：只亮它自己的路，沿路几站标上 1、2、3；选中一台机器：标出里面的芯片 */
+  const extra = []; let city = null, lit = null;
+  const raise = () => { if (!city) { city = createTown(); scene.add(city.group); } };
+  const stopsOf = (c) => ui.route(c.id).map(([did, i]) => ({ did, i, s: byId[did].stations[i], p: V[did].st[i].p }));
+  function setPlace(at) {
+    for (const x of extra.splice(0)) scene.remove(x.o), x.e.remove(); if (lit) { scene.remove(lit); lit.traverse((o) => o.geometry?.dispose()); lit = null; }
+    const p = placeOf(at), chip = p?.kind && p, k = chip ? 0.8 : 1; for (const m of [soft, ground.material, ...city.mats]) m.color.copy(m.userData.own ||= m.color.clone()).multiplyScalar(k); // 选中芯片时，全城压暗一点，那条路才显眼
+    city.ink.visible = !chip; if (chip) { const L = stopsOf(chip); lit = glow(L.map((x) => x.p), chip, ui.inside(chip.id), ui.narrow() ? 1.6 : 1); scene.add(lit); L.forEach((x, n) => note(extra, 'pill stop', `<i data-c="${css[chip.kind]}" style="background:${css[chip.kind]}">${n + 1}</i>${ui.narrow() ? x.s.short : x.s.name.replace(/（.+?）/g, '')}`, x.p.x, x.p.y + 2.5, x.p.z, () => ui.go(x.did, x.i))); }
+    else if (p) for (const [id, x, y, z] of p.pins) { const c = placeOf(`chip/${id}`); note(extra, 'pill pin', dot(c.kind) + (id === 'soc' ? '智驾 SoC' : ui.narrow() ? c.short : c.name), p.x + x * p.k, y * p.k, p.z + z * p.k, () => ui.visit(`chip/${id}`)); }
+    const use = chip ? ui.inside(chip.id).map((m) => `machine/${m}`) : []; for (const n of town) { n.o.visible = !at || n.key === at || use.includes(n.key); n.e.classList.toggle('on', n.key === at); }
+  }
 
   /* ---------- 镜头和操作 ---------- */
   const camera = new THREE.PerspectiveCamera(40, 1, 0.3, 1600), controls = new OrbitControls(camera, canvas), target = controls.target;
-  Object.assign(controls, { enableDamping: true, dampingFactor: 0.22, rotateSpeed: 0.32, zoomSpeed: 1.1, minDistance: 4, maxDistance: 760, maxPolarAngle: Math.PI * 0.46, screenSpacePanning: false, zoomToCursor: true });
+  Object.assign(controls, { enableDamping: true, dampingFactor: 0.22, rotateSpeed: 0.32, zoomSpeed: 1.1, minDistance: 4, maxDistance: 1200, maxPolarAngle: Math.PI * 0.46, screenSpacePanning: false, zoomToCursor: true });
   controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }; controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
   const focus = createFocus(renderer, scene, camera, BG, shade), draw = () => focus.render();
 
@@ -86,11 +108,11 @@ export function createWorld({ canvas, baked, ui, motion }) {
     return { pos: c.clone().addScaledVector(dir, d), tgt: c.clone(), d, near: true, off: [-(f.x0 + f.x1 - W) / 2, -(f.y0 + f.y1 - H) / 2] };
   }
   // 全城和小区总览都从西南角斜着往下看：两面墙、屋顶、影子都看得到，才显得出立体。方向一样，点进小区时画面不转圈。竖屏更斜一点，正好占满
-  const aslant = () => { const [a, b] = (ui.narrow() ? [-50, 47] : [-30, 42]).map(THREE.MathUtils.degToRad); return new THREE.Vector3(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)); };
+  const aslant = (city) => { const [a, b] = (city ? (ui.narrow() ? [-20, 46] : [-17, 40]) : ui.narrow() ? [-50, 47] : [-30, 42]).map(THREE.MathUtils.degToRad); return new THREE.Vector3(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)); }; // 全城更正一点：两排才看得出是两排
   function cityView() {
     const n = ui.narrow(), pts = [];
-    for (const { plot: p } of DISTRICTS) for (const a of [-1, 1]) for (const b of [-1, 1]) for (const y of [0, 7]) pts.push(new THREE.Vector3(p.x + (a * p.w) / 2, y, p.z + (b * p.d) / 2));
-    return frame(pts, new THREE.Vector3(0, 0, 10), aslant(), n ? 0.92 : 0.95, 1100);
+    for (const s of [-1, 1]) for (const [x, z, y] of [[WALL.x, WALL.z0, 9], [WALL.x, WALL.z1, 0], [WALL.gates[1].x, WALL.z1, 18], [TOWN.x, TOWN.z1, -2]]) pts.push(new THREE.Vector3(s * x, y, z));
+    return frame(pts, new THREE.Vector3(0, 0, 80), aslant(true), n ? 0.96 : 0.985, 1400);
   }
   // 每个看点指着哪里、从哪边看
   function aims(did, i) {
@@ -103,8 +125,13 @@ export function createWorld({ canvas, baked, ui, motion }) {
       return { p, dir: dir.clone().normalize(), d: b.d, wide: b.a === 'line', road: /^(road|door)$/.test(b.a), dot: /^(road|door)$/.test(b.a) && s.at.gate && V3(s.at.gate) }; // 讲运输路线的圆点放在厂区门口
     }));
   }
-  function viewOf({ did, i, beat, step }) {
-    if (!did) return cityView();
+  function placeView(at) {
+    const p = placeOf(at), d = aslant(true), n = ui.narrow(); if (!p.kind) return frame(corners({ c: new THREE.Vector3(p.x, 8, p.z), q: new THREE.Vector3(p.w * 0.46, 8, p.d * 0.44) }), new THREE.Vector3(p.x, 5, p.z), d, n ? 0.98 : 0.92, 500);
+    const pts = [...stopsOf(p).flatMap((x) => (n ? [-26, 26] : [-13, 13]).map((k) => x.p.clone().setX(x.p.x + k))), ...corners({ c: new THREE.Vector3(p.x, 3, p.z), q: new THREE.Vector3(9, 4, 9) }), new THREE.Vector3(WALL.gates[1].x, 18, WALL.z1), new THREE.Vector3(WALL.gates[1].x + 4, 0, TOWN.road)]; for (const m of ui.inside(p.id)) { const q = placeOf(`machine/${m}`); pts.push(new THREE.Vector3(q.x - 20, 0, q.z + q.d / 2), new THREE.Vector3(q.x + 20, 0, q.z + q.d / 2)); }
+    return frame(pts, new THREE.Vector3(0, 0, 80), d, n ? 0.94 : 0.92, 1400);
+  }
+  function viewOf({ did, i, beat, step, town: at }) {
+    if (!did) return at && step?.view !== 'city' ? placeView(at) : cityView();
     const s = V[did].st[i], A = aims(did, i), whole = () => (s.box ? frame(corners(s.box), s.box.c, i ? s.dir : aslant(), i ? 0.86 : 0.97, i ? 110 : 260) : { ...point(s.p, s.dir, s.dist), near: false });
     if (step && !beat) { // 参观：设备站整台机器摆正中，红点标出正在讲的部件；别的站直接看讲到的地方，个别步骤在 tour-data.js 里单独写了取景
       const a = A[step.at] || A[0], w = step.view; if (w === 'whole' || (!w && (did === 'equip' || !step.at || a.wide))) return whole();
@@ -134,11 +161,12 @@ export function createWorld({ canvas, baked, ui, motion }) {
 
   /* ---------- 精细模型：到了哪个小区补哪个 ---------- */
   let env = null, active = null; const hurry = new Set(); // 人已经到了、正等着看的小区
+  const light = (rest) => import('three/addons/environments/RoomEnvironment.js').then(async ({ RoomEnvironment }) => { await rest(); const p = new THREE.PMREMGenerator(renderer); shade.apart(() => { scene.environment = p.fromScene(new RoomEnvironment(), 0.04).texture; }); scene.environmentIntensity = 0.35; mark(true); });
   async function load(did, soon) { // soon：趁空闲提前搭，不和画面抢时间
     const s = V[did]; if (!soon) hurry.add(did); if (s.full) return s.full;
     return (s.loading ||= (async () => {
       const rest = () => new Promise((r) => { (function go() { if (hurry.has(did)) setTimeout(r); else if (fly) setTimeout(go, 120); else if (behind(0)) setTimeout(go, 40); else if (window.requestIdleCallback) requestIdleCallback((d) => r(d.timeRemaining()), { timeout: 300 }); else setTimeout(r, 16); })(); }); // 镜头在动、显卡在忙，就先停手
-      if (!env) env = import('three/addons/environments/RoomEnvironment.js').then(async ({ RoomEnvironment }) => { await rest(); const p = new THREE.PMREMGenerator(renderer); shade.apart(() => { scene.environment = p.fromScene(new RoomEnvironment(), 0.04).texture; }); scene.environmentIntensity = 0.35; mark(true); });
+      env ||= light(rest);
       const [full] = await Promise.all([buildDistrict(did, baked.d[did], { edge, edgeMin: lite ? 2.6 : 1.6, rest }), env]);
       await renderer.compileAsync(full.group, camera, scene).catch(() => {}); mark(true); await rest();
       const pics = new Set(); full.group.traverse((o) => { for (const m of [o.material || []].flat()) for (const k of ['map', 'emissiveMap']) if (m[k]) pics.add(m[k]); }); let n = 0;
@@ -203,14 +231,14 @@ export function createWorld({ canvas, baked, ui, motion }) {
   }
   // 能放的几层：rise 往上抬多少像素，cost 算挪了多远，wide 左右最多挪多少，line 细线多长
   function layers(a, m) {
-    const near = Math.max(8, a.w / 2 - 9), up = (r0, len) => [0, 1, 2, 3].map((n) => ({ rise: r0 + n * 30, cost: n * 38, wide: near, line: n && Math.max(0, Math.round(n * 30 + len)) })); if (!m) return up(0, -13);
+    const near = Math.max(8, a.w / 2 - 9), up = (r0, len) => [0, 1, 2, 3].map((n) => ({ rise: r0 + n * 30, cost: n * 38, wide: near, line: n && Math.max(0, Math.round(n * 30 + len)) })); if (a.free) return [0, -13, 13, 26, ...(/stop|pin/.test(a.e.className) ? [39, -26, 52, -39, 65, -52, 78] : [])].map((rise) => ({ rise, cost: Math.abs(rise) * 1.2, wide: a.e.classList.contains('town') ? 90 : /stop|pin/.test(a.e.className) ? 94 : /chipn/.test(a.e.className) ? 46 : 30 })); if (!m) return up(0, -13);
     if (!m.big) return [...up(a.y + a.h - m.row - 5, m.top - m.row), { rise: a.y - m.foot + 3, cost: 34, wide: near, foot: true }];
     const l = up(0, -13), roof = l[0].wide = Math.max(near, Math.min(a.x - m.left, m.right - a.x) - 16); for (let n = 1; a.y + a.h + n * 30 <= m.bottom; n++) l.push({ rise: -n * 30, cost: n * 30, wide: roof }); return l;
   }
   // 这块牌子所有放得下的地方，挪得少的排前面。压着别人的模型、放在脚下却又挨着别人的头顶、细线被挡住，都要扣分
   function places(a, w, solid, models) {
-    const out = [], edge = a.s ? Math.min(Math.max(a.x, 5 + w / 2), W - 5 - w / 2) - a.x : 0;
-    for (const l of a.l) for (let k = 0, far = a.s ? l.wide : 0; k <= 2 * far; k += 8) for (const d of k ? [edge - k, edge + k] : [edge]) {
+    const out = [], edge = a.s || a.free ? Math.min(Math.max(a.x, 5 + w / 2), W - 5 - w / 2) - a.x : 0;
+    for (const l of a.l) for (let k = 0, far = a.s || a.free ? l.wide : 0; k <= 2 * far; k += 8) for (const d of k ? [edge - k, edge + k] : [edge]) {
       const x = Math.round(a.x + d), y = Math.round(a.y - l.rise), r = { a, rise: Math.round(l.rise), dx: x - a.x, line: l.line || 0, left: x - w / 2, right: x + w / 2, top: y, bottom: y + a.h }; if (Math.abs(d) > far || (a.s && (r.left < 4 || r.right > W - 4)) || solid.some((q) => cross(r, q))) continue;
       r.cost = l.cost + Math.abs(d) + (a.s && models.some((m) => m.a !== a && cross(r, m, -6, l.foot ? 14 : -6)) ? (l.foot ? 45 : 20) : 0) + (r.line && a.s && solid.some((q) => !q.dot && hits(r, q)) ? 60 : 0); out.push(r); }
     return out.sort((p, q) => p.cost - q.cost);
@@ -225,11 +253,11 @@ export function createWorld({ canvas, baked, ui, motion }) {
   const sizeOf = (e) => { let b = sizes.get(e); if (!b) { e.classList.remove('mini'); b = { w: e.offsetWidth, h: e.offsetHeight }; if (b.w) sizes.set(e, b); } return b; };
   const spot = (o) => { v.copy(o.position).project(camera); return [((v.x + 1) * W) / 2, ((1 - v.y) * H) / 2, Math.abs(v.z) <= 1]; };
   function declutter() {
-    const still = tidy, cur = here.did, list = [], models = [], at = []; tidy = false; camera.updateMatrixWorld(); if (cur) for (const p of V[cur].pills) if (p.o.visible) list.push(p); for (const id of ORDER) if (V[id].so.visible) list.push({ e: V[id].sign, o: V[id].so });
+    const still = tidy, cur = here.did, list = [], models = [], at = []; tidy = false; camera.updateMatrixWorld(); if (cur) for (const p of V[cur].pills) if (p.o.visible) list.push(p); for (const id of ORDER) if (V[id].so.visible) list.push({ e: V[id].sign, o: V[id].so }); if (!cur) { const n = ui.narrow(), rank = ({ e }) => (e.classList.contains('on') ? -1 : /stop|pin/.test(e.className) ? 0 : e.classList.contains('chipn') ? (n ? 4 : 0) : e.classList.contains('town') ? 3 : e.classList.contains('mark') ? 4 : 2); list.push(...[...town, ...extra].filter((x) => { const on = !n || rank(x) < 4; x.e.classList.toggle('hide', !on); return x.o.visible && on; })); list.sort((a, b) => rank(a) - rank(b)); }
     const solid = ui.solid().map((e) => e?.getBoundingClientRect()).filter((r) => r?.width); for (const d of dots) { const [x, y, ok] = spot(d.o); if (ok) solid.push({ left: x - 13, right: x + 13, top: y - 13, bottom: y + 13, dot: true }); }
-    for (const { e, s, o } of list) { const { w, h } = sizeOf(e), [x, y, ok] = spot(o), a = { e, s, w, h, x, y: y - h / 2 }; if (!w) { if (still) { tidy = true; wake(60); } continue; } // 刚露面，还没量到宽窄，下一帧再排
+    for (const { e, s, o } of list) { const { w, h } = sizeOf(e), [x, y, ok] = spot(o), a = { e, s, w, h, x, y: y - h / 2, free: !!e.dataset.free }; if (!w) { if (still) { tidy = true; wake(60); } continue; } // 刚露面，还没量到宽窄，下一帧再排
       if (cur && (!ok || (s ? x < 0 || x > W || y > H : x - w / 2 < 0 || x + w / 2 > W))) { e.classList.add('hide'); continue; } const box = s && V[cur].st[s.index].box; if (box) models.push(a.m = Object.assign(onScreen(box), { a })); at.push(a); }
-    rows(models); for (const a of at) { a.l = a.s ? layers(a, a.m) : layers(a).slice(0, cur ? 4 : 2); a.all = places(a, a.w, solid, models); }
+    rows(models); for (const a of at) { a.l = a.s ? layers(a, a.m) : layers(a).slice(0, a.free ? 11 : cur ? 4 : 2); a.all = places(a, a.w, solid, models); }
     const more = (a) => places(a, MINI, solid, models), by = (f) => at.slice().sort((a, b) => f(a) - f(b)), old = turnsOf?.did === cur ? by((a) => { const i = turnsOf.list.indexOf(a.e); return i < 0 ? 99 : i; }) : at; let p = arrange(old, more);
     if (still && cur && at.length > 1) { const t0 = performance.now(), slow = () => performance.now() - t0 > 12, keep = (q) => { if (q.sum <= p.sum) p = q; return q; }; let seed = 7; const pick = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
       for (let order of [at, by((a) => a.x), by((a) => -a.x), by((a) => a.y), by((a) => -a.y)]) for (let k = 0; k < 12 && !slow(); k++) { const q = keep(arrange(order, more)), turn = new Map(order.map((a, n) => [a, n - q.cost.get(a) / (8 + k)])); order = order.slice().sort((a, b) => turn.get(a) - turn.get(b)); }
@@ -240,7 +268,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
   }
 
   /* ---------- 点模型 ---------- */
-  const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); ray.layers.enable(1); ray.layers.enable(2); let down = null;
+  const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), hull = new THREE.Box3(); ray.layers.enable(1); ray.layers.enable(2); let down = null;
   const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
   const wheel = { left: 0, x: 0, y: 0 }, grab = () => { if (fly) { fly = null; shift(off.tx, off.ty); land(); } live = performance.now() + LIVE; wake(400); };
   canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; grab(); });
@@ -254,6 +282,10 @@ export function createWorld({ canvas, baked, ui, motion }) {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
     const r = canvas.getBoundingClientRect(); ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2); ray.setFromCamera(ptr, camera);
     const pool = [...ORDER.map((id) => V[id].low), ...(active ? V[active].full.picks : [])], hit = ray.intersectObjects(pool, false).find((h) => shown(h.object)), { cityDistrict: did, cityStation: sid } = hit?.object.userData || {};
+    if (!here.did) { // 新城：芯片的台座、机器都能点。挨着的取离镜头最近的那个
+      const best = [...ZONES.flatMap((q) => q.chips.map((c) => [`chip/${c.id}`, c.x, 5, c.z, 9, 6, 7])), ...MACHINES.map((m) => [`machine/${m.id}`, m.x, 9, m.z, m.w / 2, 9, m.d / 2])].map(([k, x, y, z, a, b, c]) => { hull.min.set(x - a, y - b, z - c); hull.max.set(x + a, y + b, z + c); return [k, ray.ray.intersectBox(hull, v) ? v.distanceTo(camera.position) : Infinity]; }).sort((a, b) => a[1] - b[1])[0];
+      if (best[1] < (hit?.distance ?? Infinity)) return ui.visit(best[0]);
+    }
     if (!did) return ui.back(); // 点空白 = 退回上一层
     if (!here.did) return ui.go(did, 0); // 从全城点进去先看总览
     const i = byId[did].stations.findIndex((x) => x.id === sid);
@@ -275,7 +307,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
   }
   function tuneNear() { // 近裁剪面、雾、小零件跟着镜头远近调。近裁剪面离镜头越远，前后关系分得越细，贴得近的两层才不会闪
     const d = camera.position.distanceTo(target), n = THREE.MathUtils.clamp(d * 0.05, 0.3, 10); if (here.did || d < 130) camera.layers.enable(1); else camera.layers.disable(1);
-    scene.fog.near = Math.max(260, d * 1.3); scene.fog.far = Math.max(520, d * 2.6); if (Math.abs(n - camera.near) > 0.05) { camera.near = n; camera.updateProjectionMatrix(); }
+    scene.fog.near = Math.max(420, d * 1.5); scene.fog.far = Math.max(900, d * 3); if (Math.abs(n - camera.near) > 0.05) { camera.near = n; camera.updateProjectionMatrix(); }
   }
   function loop(now) {
     raf = 0; if (behind(pace < 40 ? 2 : 1)) { raf = requestAnimationFrame(loop); return; } // 画得快的机器多排一帧，不影响流畅
@@ -314,7 +346,7 @@ export function createWorld({ canvas, baked, ui, motion }) {
   }
   // 在全城里自己放大到某个小区跟前：把它补成精细的
   async function nearby() {
-    if (here.did || fly || camera.position.distanceTo(target) > 95) return; const my = turn;
+    if (here.did || here.town || fly || camera.position.distanceTo(target) > 95) return; const my = turn;
     const d = DISTRICTS.find(({ plot: p }) => Math.abs(target.x - p.x) < p.w / 2 && Math.abs(target.z - p.z) < p.d / 2); if (!d || active === d.id) return;
     if (await load(d.id) && my === turn && !here.did) { dissolve(); show(d.id); wake(); }
   }
@@ -325,22 +357,22 @@ export function createWorld({ canvas, baked, ui, motion }) {
 
   /* ---------- 对外 ---------- */
   function sync(dur) {
-    const s = ui.state(); here = { ...s }; turn++;
-    for (const [id, d] of Object.entries(V)) { d.so.visible = s.did !== id; d.sign.classList.toggle('dim', !!s.did); for (const p of d.pills) p.o.visible = s.did === id && !s.i && !s.step; }
+    const s = ui.state(); here = { ...s }; turn++; setPlace(s.town);
+    if (s.did) for (const n of town) n.o.visible = false; for (const [id, d] of Object.entries(V)) { d.so.visible = s.did !== id && !s.town; d.sign.classList.toggle('dim', !!s.did); for (const p of d.pills) p.o.visible = s.did === id && !s.i && !s.step; }
     const w = viewOf(here); close = !!w.near; setDots(); paintDots(); if (active && active === s.did) pose(); live = performance.now() + LIVE; flyTo(w, dur);
   }
   const api = {
     sync, wake, resize,
     start() { // 打开就先显示简化模型，不留空白
-      const { did } = ui.state(); here = { did, i: 0, beat: 0, step: null }; resize(); look(CITY); const w = viewOf(here);
-      if (!did) { sync(); jump({ ...w, pos: w.pos.clone().sub(w.tgt).multiplyScalar(calm ? 1 : 1.12).add(w.tgt) }); flyTo(w, 900); return; }
+      const { did } = ui.state(); here = { did, i: 0, beat: 0, step: null }; raise(); resize(); look(CITY); let w = viewOf(here);
+      if (!did) { sync(); w = viewOf(here); jump({ ...w, pos: w.pos.clone().sub(w.tgt).multiplyScalar(calm ? 1 : 1.12).add(w.tgt) }); flyTo(w, 900); return; }
       // 直接打开某一站的链接：先看到整个小区，精细的搭好了再推近；等的时候人又点了别处，就听他的
-      for (const [id, d] of Object.entries(V)) { d.so.visible = false; d.sign.classList.toggle('dim', id !== did); } jump(w); wake(); const my = turn;
+      for (const n of town) n.o.visible = false; for (const [id, d] of Object.entries(V)) { d.so.visible = false; d.sign.classList.toggle('dim', id !== did); } jump(w); wake(); const my = turn;
       hinted(load(did)).then((f) => { if (my !== turn) return; if (f) { dissolve(); show(did); } sync(); });
     },
     relayout(dur = 420) { if (W !== innerWidth || H !== innerHeight) resize(); flyTo(viewOf(here), dur); },
     home: () => flyTo(viewOf(here), 900),
-    zoom(k) { const o = camera.position.clone().sub(target); flyTo({ pos: target.clone().add(o.setLength(THREE.MathUtils.clamp(o.length() * k, 4, 760))), tgt: target.clone() }, 420); },
+    zoom(k) { const o = camera.position.clone().sub(target); flyTo({ pos: target.clone().add(o.setLength(THREE.MathUtils.clamp(o.length() * k, 4, 1200))), tgt: target.clone() }, 420); },
     orbit(a) { const o = camera.position.clone().sub(target); flyTo({ pos: target.clone().add(o.applyAxisAngle(UP, a)), tgt: target.clone() }, 900); },
     setMotion(x) { on = x; live = performance.now() + LIVE; wake(); },
     prefetch: (did) => fetchDistrict(did), prebuild: (did) => (lite ? null : load(did, true)), // 手机内存小，只搭正在看的

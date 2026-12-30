@@ -15,6 +15,7 @@ google|谷歌|美国|OQ:GOOGL|Google|
 amazon|亚马逊|美国|OQ:AMZN|Amazon|
 micron|美光|美国|OQ:MU|Micron|
 sandisk|闪迪|美国|OQ:SNDK|SanDisk|
+rambus|Rambus|美国|OQ:RMBS||
 ti|德州仪器|美国|OQ:TXN|TI|
 adi|亚德诺|美国|OQ:ADI|ADI|
 skyworks|思佳讯|美国|OQ:SWKS|Skyworks|2026-10-05 完成与 Qorvo 合并
@@ -62,6 +63,7 @@ nova|Nova|以色列|OQ:NVMI||
 camtek|Camtek|以色列|OQ:CAMT|康特科技|
 tower|高塔半导体|以色列|OQ:TSEM|Tower、TowerJazz|
 himax|奇景|中国台湾|OQ:HIMX|Himax|
+simo|慧荣科技|中国台湾|OQ:SIMO|Silicon Motion|
 linde|林德|英国|OQ:LIN|Linde|
 nxp|恩智浦|荷兰|OQ:NXPI|NXP|
 tsmc|台积电|中国台湾|TPE:2330 N:TSM|TSMC|
@@ -73,6 +75,9 @@ kyec|京元电子|中国台湾|TPE:2449|KYEC|
 alchip|世芯|中国台湾|TPE:3661|Alchip|
 guc|创意电子|中国台湾|TPE:3443|GUC|
 novatek|联咏|中国台湾|TPE:3034|Novatek|
+winbond|华邦电子|中国台湾|TPE:2344|Winbond|
+macronix|旺宏电子|中国台湾|TPE:2337|Macronix|
+phison|群联电子|中国台湾|TWO:8299|Phison|
 raydium|瑞鼎|中国台湾|TPE:3592|Raydium|
 unimicron|欣兴电子|中国台湾|TPE:3037|欣兴、Unimicron|
 nanyapcb|南亚电路板|中国台湾|TPE:8046|南电|
@@ -236,6 +241,7 @@ centec|盛科通信|中国大陆|SH:688702||
 ingenic|君正股份|中国大陆|SZ:300223|北京君正|
 longsys|江波龙|中国大陆|SZ:301308||
 puya|普冉股份|中国大陆|SH:688766||
+maxio|联芸科技|中国大陆|SH:688449|Maxio|
 vanchip|唯捷创芯|中国大陆|SH:688153||
 galaxycore|格科微|中国大陆|SH:688728||
 smartsens|思特威|中国大陆|SH:688213||
